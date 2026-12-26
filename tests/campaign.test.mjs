@@ -592,3 +592,21 @@ test('audio schedules nodes when available, respects mute, survives failures', t
   broken = true
   assert.equal(playSound('success'), false)
 })
+
+test('replayDay restores the start of the day and keeps earlier campaign days', () => {
+  const c = createCampaign()
+  c.interact('d1_wrong_train_trap')
+  c.interact('d1_haruka_board')
+  c.interact('d1_hotel_hearton')
+  c.interact('d1_sleep_finish')
+  c.nextDay()
+  const start = c.getState()
+  for (let i = 0; i < 2; i++) {
+    c.interact('d2_hida_arrival')
+    c.interact('d2_takayama_hotel')
+    assert.deepEqual(c.replayDay(), start)
+  }
+  assert.equal(start.mode, 'campaign')
+  assert.ok(start.pitfallsTriggered.includes('d1_wrong_train'))
+  assert.ok(c.getDayReport(1))
+})

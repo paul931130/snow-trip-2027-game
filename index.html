@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141d3f">
+  <meta name="description" content="2027/1/8–1/14 日本雪國雙人行的第一人稱行前彩排：走一遍 7 天行程，先把雷踩完。">
+  <title>雪國雙人行前彩排｜2027/1/8–1/14</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141d3f'/%3E%3Cpath d='M4 25 16 6l12 19z' fill='%23f4f8ff'/%3E%3Cpath d='M12 25v-7h8v7z' fill='%23ffc46b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body class="is-title">
+  <canvas id="scene" aria-label="3D 行程場景"></canvas>
+  <div id="frost" aria-hidden="true"></div>
+
+  <main id="hud" inert>
+    <header class="topbar glass">
+      <div class="plate">
+        <strong id="hud-date"></strong>
+        <span id="hud-title"></span>
+      </div>
+      <div class="clock"><time id="hud-clock"></time><span>日本時間</span></div>
+      <div class="weather" id="hud-weather"></div>
+      <div class="meters">
+        <div class="meter meter--warmth" id="meter-warmth" role="meter" aria-label="保暖度" aria-valuemin="0" aria-valuemax="100"><span>保暖</span><i><b></b></i><output></output></div>
+        <div class="meter meter--stamina" id="meter-stamina" role="meter" aria-label="體力" aria-valuemin="0" aria-valuemax="100"><span>體力</span><i><b></b></i><output></output></div>
+      </div>
+      <dl class="money">
+        <div><dt>ICOCA 每人</dt><dd id="hud-icoca"></dd></div>
+        <div><dt>錢包</dt><dd id="hud-yen"></dd></div>
+      </dl>
+      <span class="luggage" id="hud-luggage"></span>
+      <nav class="tools" aria-label="遊戲選單">
+        <button type="button" id="btn-mute" class="tool" aria-pressed="false"></button>
+        <button type="button" id="btn-days" class="tool">選關 <kbd>M</kbd></button>
+        <button type="button" id="btn-pending" class="tool tool--pending">📋 待補齊 (<b data-pending-count></b>) <kbd>Tab</kbd></button>
+      </nav>
+    </header>
+
+    <details class="objectives glass" id="objectives" open>
+      <summary>今天的行程 <span id="objective-count"></span></summary>
+      <ol id="objective-list"></ol>
+      <p class="keys">WASD 走動｜滑鼠環視｜E 互動｜Tab 待補齊</p>
+      <p class="keys keys--more">Shift 快走，方向鍵左右轉身。點畫面鎖定滑鼠，Esc 放開；不鎖定也能按住拖曳。</p>
+    </details>
+
+    <div id="crosshair" aria-hidden="true"></div>
+    <div id="waypoint" aria-hidden="true" hidden><span></span></div>
+    <button type="button" id="prompt" hidden></button>
+    <div id="bubble" role="status" hidden><b></b><p></p></div>
+    <div id="compass" class="glass" hidden><i aria-hidden="true"></i><span id="compass-label"></span><output id="compass-distance"></output></div>
+    <button type="button" id="btn-report" class="primary" hidden>看今天的結算</button>
+    <div id="joystick" aria-hidden="true"><div class="stick-knob"></div></div>
+    <button type="button" id="touch-interact" aria-label="互動" disabled>互動</button>
+  </main>
+
+  <div id="toasts" role="status" aria-live="polite"></div>
+
+  <section id="title" aria-labelledby="game-title">
+    <div class="title-poster">
+      <h1 id="game-title"><span>雪國雙人</span><span>行前彩排</span></h1>
+      <div class="title-copy">
+        <p>2027 年 1 月 8 日到 14 日，大阪、高山、白川鄉、金澤。出發前先用第一人稱走一遍，把會踩的雷先踩完。</p>
+        <div class="title-actions">
+          <button type="button" id="btn-start" class="primary">▶ 開始 7 日連續行前彩排（1/8–1/14）</button>
+          <button type="button" id="btn-title-pending" class="secondary">📋 先填寫／查看待補齊任務卡 (<b data-pending-count></b>)</button>
+        </div>
+      </div>
+    </div>
+    <div class="title-route">
+      <h2>🗓 單日自由選關排練（Day 1 – Day 7）</h2>
+      <div data-day-picker></div>
+    </div>
+  </section>
+
+  <div id="curtain" aria-hidden="true"><div class="curtain-sign"><strong></strong><span></span></div></div>
+
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <dialog id="days" aria-labelledby="days-title">
+    <header class="dialog-head"><h2 id="days-title">選一天排練</h2><button type="button" class="close" data-close aria-label="關閉">✕</button></header>
+    <p class="dialog-note">選任何一天都會改成單日排練，目前的 7 日連續進度不會保留。</p>
+    <div data-day-picker></div>
+    <footer class="dialog-foot"><button type="button" class="secondary" id="btn-restart">從 Day 1 重新開始連續彩排</button></footer>
+  </dialog>
+  <dialog id="pending" aria-labelledby="pending-title"></dialog>
+
+  <noscript>這個遊戲需要開啟 JavaScript。</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

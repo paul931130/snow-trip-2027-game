@@ -1,0 +1,305 @@
+import { buildDayWorld, createCompanion } from './world/index.js'
+import { createCampaign } from './game/campaign.js'
+import { createPendingStore } from './game/pendingStore.js'
+import { playSound as playAudio, setMuted, isMuted } from './game/audio.js'
+import { createController } from './game/controller.js'
+import { $, h, download } from './ui/dom.js'
+import { renderDayPicker, markCurrentDay, renderHud, createFrameHud, toast, clearToasts, playCurtain } from './ui/hud.js'
+import { renderModal, showModalError, renderCustoms, renderPhoto, renderDayReport, renderTripReport } from './ui/modals.js'
+import { createPendingDrawer } from './ui/pendingDrawer.js'
+import { shootPhotos } from './ui/photoShoot.js'
+
+const MUTE_KEY = 'trip-game:muted'
+// 使用者還沒操作過頁面時瀏覽器會擋聲音並在主控台警告，先不播
+const playSound = name => navigator.userActivation?.hasBeenActive === false ? false : playAudio(name)
+
+function boot() {
+  const store = createPendingStore()
+  const campaign = createCampaign({ pendingStore: store })
+  const canvas = $('#scene'), modal = $('#modal'), days = $('#days'), pendingDialog = $('#pending')
+  const dialogs = [modal, days, pendingDialog]
+  const frameHud = createFrameHud()
+
+  let world = null, companion = null
+  let state = campaign.getState()
+  let completed = new Set()
+  let onTitle = true
+  let engineModal = null // 引擎正在等待選擇的 modal id；其他視窗只是展示
+  let previews = null, photo = null
+  let ending = null // 最近一次結算，關掉視窗後還能再打開
+
+  const controller = createController({
+    canvas, joystick: $('#joystick'),
+    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    getSpeedMultiplier: opts => campaign.getSpeedMultiplier(opts),
+    isLuggageStored: () => state.luggageStored,
+    onSlope() {
+      if (onTitle || dialogs.some(d => d.open)) return
+      const outcome = campaign.onSlopeWithLuggage()
+      if (outcome) present(outcome)
+    },
+    onFrame(frame) { if (!onTitle) frameHud.update(frame, completed) }
+  })
+
+  try { setMuted(localStorage.getItem(MUTE_KEY) === '1') } catch { /* 隱私模式不給讀就用預設 */ }
+
+  // ---------- 狀態同步 ----------
+  const mateName = () => store.get().nicknames.mate
+  function targetId() {
+    if (state.dayComplete) return null
+    const next = state.objectives.find(o => !o.completed && !o.missed)?.id ?? null
+    // 上車前要先領回行李，這一步不在目標清單裡
+    return next === 'd3_bus_to_kanazawa' && state.luggageStored ? 'd3_coin_locker' : next
+  }
+  function sync() {
+    state = campaign.getState()
+    completed = new Set(state.completed)
+    companion?.setAppearance(state.companionAppearance)
+    controller.setWorldState({ clock: state.clock, queue: state.queue, icocaBalance: state.icocaBalance })
+    const target = targetId()
+    controller.setTarget(target)
+    renderHud(state, { targetId: target, muted: isMuted() })
+    markCurrentDay(onTitle ? null : state.currentDay)
+  }
+  function applyVisuals(updates) {
+    for (const [id, patch] of Object.entries(updates ?? {})) world.interactables.find(i => i.id === id)?.setVisualState?.(patch)
+  }
+  function enterDay({ curtain = true } = {}) {
+    closeDialogs()
+    clearToasts()
+    frameHud.hush()
+    frameHud.resetPrompt()
+    ending = null
+    state = campaign.getState()
+    if (state.currentDay <= 4 && !state.completed.includes('d4_photo_spot')) photo = null
+    const old = [world, companion]
+    world = buildDayWorld(state.currentDay, store.toWorldConfig())
+    companion = createCompanion(state.companionAppearance)
+    controller.setWorld(world, companion)
+    for (const item of old) item?.dispose()
+    // 帶著足夠餘額進 Day 5 時，儲值目標一開始就是完成
+    for (const id of state.completed) applyVisuals({ [id]: { completed: true } })
+    sync()
+    if (curtain) playCurtain(state)
+  }
+  function leaveTitle() {
+    onTitle = false
+    document.body.classList.remove('is-title')
+    $('#title').hidden = true
+    $('#hud').inert = false
+    refreshEnabled()
+  }
+
+  // ---------- 視窗 ----------
+  function refreshEnabled() { controller.setEnabled(!onTitle && !dialogs.some(d => d.open)) }
+  function open(dialog) {
+    if (dialog !== modal) cancelEngineModal()
+    for (const d of dialogs) if (d !== dialog && d.open) d.close()
+    if (!dialog.open) dialog.showModal()
+    dialog.scrollTop = 0
+    refreshEnabled()
+  }
+  function closeDialogs() { for (const d of dialogs) if (d.open) d.close() }
+  /** 關掉目前視窗；引擎還在等選擇就視為「先離開」。 */
+  function closeModal() {
+    const wasOpen = dialogs.some(d => d.open)
+    closeDialogs()
+    cancelEngineModal()
+    return wasOpen
+  }
+  modal.addEventListener('close', () => {
+    // close 事件是非同步的：換下一個視窗時 modal 可能已經重新打開
+    if (!modal.open) cancelEngineModal()
+    refreshEnabled()
+  })
+  function cancelEngineModal() {
+    if (!engineModal) return
+    const id = engineModal
+    engineModal = null
+    previews = null
+    campaign.applyModalAction(id, 'cancel')
+    sync()
+  }
+  for (const d of [days, pendingDialog]) d.addEventListener('close', refreshEnabled)
+  for (const d of dialogs) d.addEventListener('click', event => {
+    if (event.target === d && d !== modal) d.close() // 點背景關閉；結算和機台不因誤點消失
+  })
+
+  function openPendingDrawer() {
+    drawer.render()
+    open(pendingDialog)
+    pendingDialog.focus()
+    return true
+  }
+  const drawer = createPendingDrawer(pendingDialog, store, { onClose: () => pendingDialog.close() })
+  function openDays() { open(days) }
+
+  // ---------- 引擎回傳 → 畫面 ----------
+  function present(outcome, id = null) {
+    playSound(outcome.sound)
+    applyVisuals(outcome.visualUpdates)
+    sync()
+    if (outcome.warning) toast({ title: '失溫警告', message: outcome.warning, tone: 'danger' })
+    if (outcome.type === 'modal') {
+      const spec = outcome.modalSpec
+      engineModal = spec.id
+      if (spec.kind === 'viewfinder') previews ??= shootPhotos(controller, companion)
+      renderModal(modal, spec, { state, mateName: mateName(), message: outcome.message, say: outcome.companionSay, previews, onChoice: choose })
+      return open(modal)
+    }
+    if (outcome.type === 'dayComplete' || outcome.type === 'tripComplete') {
+      if (outcome.pitfall) toastFor(outcome)
+      ending = outcome
+      return showEnding()
+    }
+    frameHud.say(mateName(), outcome.companionSay)
+    if (id === 'd7_customs_kiosk' && outcome.visualUpdates[id]) {
+      renderCustoms(modal, { outcome, late: completed.has('d7_baggage_drop'), mateName: mateName(), onClose: closeModal })
+      return open(modal)
+    }
+    if (id === 'd4_photo_spot' && outcome.visualUpdates[id]) {
+      renderPhoto(modal, { photo, outcome, mateName: mateName(), onSave: () => download(photo, '兼六園雙人照.jpg'), onClose: closeModal })
+      return open(modal)
+    }
+    toastFor(outcome)
+  }
+  function toastFor(outcome) {
+    toast({ ...outcome, tone: outcome.pitfall ? 'danger' : outcome.error || outcome.sound === 'warning' ? 'warn' : outcome.sound === 'click' ? 'info' : 'good' })
+  }
+  function showEnding() {
+    const common = { message: ending.message, say: ending.companionSay, mateName: mateName(), photo, onReplay: replayDay }
+    if (ending.type === 'tripComplete') {
+      renderTripReport(modal, { ...common, report: campaign.getTripReport(), onRestart: startCampaign, onPending: openPendingDrawer })
+    } else renderDayReport(modal, { ...common, photo: state.currentDay === 4 ? photo : null, report: ending.report, labels: Object.fromEntries(state.objectives.map(o => [o.id, o.label])),
+      nextLabel: '前往下一天 →', onNext: nextDay })
+    open(modal)
+  }
+
+  // ---------- 操作 ----------
+  function interact(id = controller.getNearby()?.id) {
+    if (onTitle) startCampaign()
+    if (!id) return null
+    if (state.dayComplete && ending) { showEnding(); return ending }
+    closeDialogs()
+    cancelEngineModal()
+    const outcome = campaign.interact(id)
+    present(outcome, id)
+    return outcome
+  }
+  function applyModalAction(id, choice) {
+    const wasEngine = engineModal === id
+    const outcome = campaign.applyModalAction(id, choice)
+    if (outcome.error) {
+      if (wasEngine) { playSound(outcome.sound); showModalError(modal, outcome.message) }
+      return outcome
+    }
+    if (outcome.type !== 'modal') {
+      if (id === 'd4_photo_spot' && outcome.visualUpdates[id]) photo = previews?.both_yukitsuri ?? null
+      engineModal = null
+      previews = null
+      closeDialogs()
+    }
+    if (choice === 'cancel' || choice?.action === 'cancel') sync()
+    else present(outcome, id)
+    return outcome
+  }
+  const choose = choice => applyModalAction(engineModal, choice)
+
+  function startCampaign() {
+    campaign.startCampaign()
+    engineModal = previews = photo = null
+    leaveTitle()
+    enterDay()
+    return getState()
+  }
+  function loadDay(day, overrides) {
+    campaign.loadDay(day, overrides)
+    engineModal = previews = photo = null
+    leaveTitle()
+    enterDay()
+    return getState()
+  }
+  function nextDay() {
+    if (!campaign.nextDay()) return false
+    enterDay()
+    return getState()
+  }
+  function replayDay() {
+    campaign.replayDay()
+    engineModal = previews = null
+    leaveTitle()
+    enterDay()
+    return getState()
+  }
+  function getState() {
+    const { x, y, z, yaw } = controller.getPose()
+    return { ...campaign.getState(), playerPos: { x, y, z, yaw }, nearbyInteractable: controller.getNearby()?.id ?? null, modal: engineModal, onTitle }
+  }
+
+  // ---------- 待補齊資料即時套用 ----------
+  store.subscribe(() => {
+    world.updatePending(store.toWorldConfig())
+    sync()
+  })
+
+  // ---------- 輸入 ----------
+  const typing = target => target?.closest?.('input:not([type=checkbox], [type=radio]), textarea, select')
+  addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || typing(event.target)) return
+    const openDialog = dialogs.find(d => d.open)
+    if (event.code === 'KeyM' && (!openDialog || openDialog === days)) {
+      if (openDialog) days.close()
+      else if (!onTitle) openDays()
+      return
+    }
+    if (openDialog || onTitle) return
+    if (event.code === 'Tab' && !event.shiftKey) { event.preventDefault(); openPendingDrawer() }
+    else if (event.code === 'KeyE') { event.preventDefault(); interact() }
+    else if (event.code === 'Space' && !event.target.closest?.('button, summary')) { event.preventDefault(); interact() }
+  })
+  // 鎖定滑鼠時看不到游標，左鍵就是互動；剛取得鎖定的那一下不算
+  canvas.addEventListener('mousedown', event => {
+    if (event.button === 0 && document.pointerLockElement === canvas && !dialogs.some(d => d.open)) interact()
+  })
+  // 滑鼠按過的按鈕不留焦點，空白鍵才會回到「互動」
+  $('#hud').addEventListener('click', event => { if (event.detail > 0) document.activeElement?.blur?.() })
+
+  const on = (selector, fn) => $(selector).addEventListener('click', () => fn())
+  on('#prompt', interact)
+  on('#touch-interact', interact)
+  on('#btn-report', showEnding)
+  on('#btn-start', startCampaign)
+  on('#btn-restart', startCampaign)
+  on('#btn-title-pending', openPendingDrawer)
+  on('#btn-pending', openPendingDrawer)
+  on('#btn-days', openDays)
+  on('#btn-mute', () => {
+    setMuted(!isMuted())
+    try { localStorage.setItem(MUTE_KEY, isMuted() ? '1' : '0') } catch { /* 存不了就只影響這次 */ }
+    playSound('click')
+    sync()
+  })
+  on('#days [data-close]', () => days.close())
+  for (const root of document.querySelectorAll('[data-day-picker]')) {
+    renderDayPicker(root, (day, bare) => loadDay(day, bare ? { winterGear: false } : {}))
+  }
+  if (matchMedia('(max-width: 760px), (max-height: 520px)').matches) $('#objectives').open = false
+
+  enterDay({ curtain: false })
+  refreshEnabled()
+  controller.start()
+
+  window.__TRIP_GAME__ = {
+    getState, loadDay, startCampaign, nextDay, replayDay, interact, applyModalAction, closeModal,
+    openPendingDrawer,
+    listInteractables: () => world.interactables.map(i => ({ id: i.id, label: i.label, sublabel: i.sublabel, kind: i.kind, position: [...i.position], completed: completed.has(i.id) })),
+    moveNear: id => controller.moveNear(id),
+    updatePendingConfig(patch) { store.update(patch); return getState() }
+  }
+}
+
+try { boot() } catch (error) {
+  console.error(error)
+  $('#title').replaceChildren(h('div', { class: 'fatal' }, h('h1', {}, '3D 畫面開不起來'),
+    h('p', {}, '這個瀏覽器沒有啟用 WebGL。請打開瀏覽器設定裡的「硬體加速」，或改用最新版 Chrome、Edge、Safari。')))
+}

@@ -1,0 +1,485 @@
+import * as T from 'three'
+
+export const EYE_HEIGHT = 1.68
+export const PLAYER_RADIUS = 0.36
+
+const SUBSTEP = 0.15
+const MAX_STEP_UP = 0.35
+const WALK = 3.6
+const RUN = 6.2
+const TURN = 1.9
+const PITCH_LIMIT = 1.35
+const STICK_RADIUS = 48
+// 旅伴可以站的位置 [右, 前]：優先站在看得到表情的前方，被牆擋住就換邊，最後才退到身後
+const COMPANION_SPOTS = [[1.8, 2.9], [-1.8, 2.9], [1.7, 1.2], [-1.7, 1.2], [1.3, -1.2]]
+// companion.update 固定站在傳入位置的 (右 1.42, 後 1.1)
+const COMPANION_REACH = Math.hypot(1.42, 1.1)
+const COMPANION_ANGLE = Math.atan2(1.42, 1.1)
+
+const clamp = T.MathUtils.clamp
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+const floorY = item => item.position[1] - 1.1
+
+export function isFree(world, x, z, radius = PLAYER_RADIUS) {
+  const b = world.bounds
+  if (x < b.minX + radius || x > b.maxX - radius || z < b.minZ + radius || z > b.maxZ - radius) return false
+  const y = world.getGroundHeight(x, z)
+  // world.colliders 執行中會增刪（閘門擋板），所以每次重讀
+  for (const c of world.colliders) {
+    if (x < c.minX - radius || x > c.maxX + radius || z < c.minZ - radius || z > c.maxZ + radius) continue
+    if (c.minY !== undefined && c.minY > y + EYE_HEIGHT) continue
+    if (c.maxY !== undefined && c.maxY < y) continue
+    return false
+  }
+  return true
+}
+
+// 由近到遠逐圈掃描
+function* rings(x, z, max, step) {
+  yield [x, z]
+  for (let i = 1; i * step <= max + 1e-9; i++) {
+    const r = i * step
+    const count = Math.max(16, Math.ceil(r * Math.PI * 2 / 0.15))
+    for (let j = 0; j < count; j++) {
+      const a = j / count * Math.PI * 2
+      yield [x + Math.cos(a) * r, z + Math.sin(a) * r]
+    }
+  }
+}
+
+function unstick(world, x, z, radius) {
+  const b = world.bounds
+  const cx = clamp(x, b.minX + radius, b.maxX - radius)
+  const cz = clamp(z, b.minZ + radius, b.maxZ - radius)
+  if (isFree(world, cx, cz, radius)) return { x: cx, z: cz }
+  const y = world.getGroundHeight(cx, cz)
+  let fallback = null
+  for (const [px, pz] of rings(cx, cz, 6, 0.05)) {
+    if (!isFree(world, px, pz, radius)) continue
+    // 優先留在同一高度，避免脫困時瞬移上下坡
+    if (Math.abs(world.getGroundHeight(px, pz) - y) <= MAX_STEP_UP) return { x: px, z: pz }
+    fallback ||= { x: px, z: pz }
+  }
+  return fallback || { x: cx, z: cz }
+}
+
+export function resolveMove(world, from, dx, dz, radius = PLAYER_RADIUS) {
+  let { x, z } = from
+  if (!isFree(world, x, z, radius)) ({ x, z } = unstick(world, x, z, radius))
+  const steps = Math.ceil(Math.hypot(dx, dz) / SUBSTEP)
+  const passable = (nx, nz) => isFree(world, nx, nz, radius) &&
+    Math.abs(world.getGroundHeight(nx, nz) - world.getGroundHeight(x, z)) <= MAX_STEP_UP
+  // 回傳這一軸可前進的比例；撞到時二分逼近，才不會離牆留一段縫
+  const reach = (ax, az) => {
+    if (passable(x + ax, z + az)) return 1
+    let lo = 0, hi = 1
+    for (let i = 0; i < 6; i++) {
+      const mid = (lo + hi) / 2
+      if (passable(x + ax * mid, z + az * mid)) lo = mid
+      else hi = mid
+    }
+    return lo
+  }
+  for (let i = 0; i < steps; i++) {
+    const sx = dx / steps, sz = dz / steps
+    if (sx) x += sx * reach(sx, 0)
+    if (sz) z += sz * reach(0, sz)
+  }
+  return { x, z }
+}
+
+export function bearingTo(from, yaw, position) {
+  const dx = position[0] - from.x, dz = position[2] - from.z
+  const s = Math.sin(yaw), c = Math.cos(yaw)
+  return Math.atan2(dx * c - dz * s, -dx * s - dz * c)
+}
+
+export function nearestInteractable(world, player, yaw) {
+  let best = null, bestScore = Infinity
+  for (const item of world.interactables) {
+    const dist = Math.hypot(item.position[0] - player.x, item.position[2] - player.z)
+    if (dist > item.radius || Math.abs(player.y - floorY(item)) >= 2) continue
+    // 貼得很近時方位沒有意義，所以加權隨距離淡入
+    const score = dist + 1.2 * Math.abs(bearingTo(player, yaw, item.position)) * Math.min(1, dist / 0.6)
+    if (score < bestScore) {
+      best = item
+      bestScore = score
+    }
+  }
+  return best
+}
+
+export function findStandPoint(world, interactable) {
+  const [ix, , iz] = interactable.position
+  const box = new T.Box3()
+  if (interactable.mesh) {
+    interactable.mesh.updateWorldMatrix(true, true)
+    box.setFromObject(interactable.mesh)
+  }
+  const center = box.isEmpty() ? new T.Vector3(ix, 0, iz) : box.getCenter(new T.Vector3())
+  const face = (x, z) => {
+    const inside = !box.isEmpty() && x >= box.min.x && x <= box.max.x && z >= box.min.z && z <= box.max.z
+    const dx = center.x - x, dz = center.z - z
+    return inside || Math.hypot(dx, dz) < 0.6 ? null : Math.atan2(-dx, -dz)
+  }
+  // 機台前只有半公尺時整個畫面都是面板；後面有空間就退一步，看得到全貌
+  const stepBack = point => {
+    if (face(point.x, point.z) === null) return point
+    for (const d of [1.2, 0.8, 0.4]) {
+      const x = point.x + Math.sin(point.yaw) * d, z = point.z + Math.cos(point.yaw) * d
+      if (Math.hypot(x - ix, z - iz) > 1.6) continue
+      const walked = resolveMove(world, point, x - point.x, z - point.z)
+      if (Math.hypot(walked.x - x, walked.z - z) > 0.01) continue
+      const y = world.getGroundHeight(x, z), yaw = face(x, z) ?? 0
+      if (Math.abs(y - floorY(interactable)) < MAX_STEP_UP && nearestInteractable(world, { x, y, z }, yaw) === interactable) return { x, z, yaw }
+    }
+    return point
+  }
+  let fallback = null
+  for (const [x, z] of rings(ix, iz, 1.6, 0.1)) {
+    if (!isFree(world, x, z)) continue
+    const y = world.getGroundHeight(x, z)
+    if (Math.abs(y - floorY(interactable)) >= MAX_STEP_UP) continue
+    const point = { x, z, yaw: face(x, z) ?? 0 }
+    // 互動點彼此靠近時，挑一個站上去真的會選到目標的位置
+    if (nearestInteractable(world, { x, y, z }, point.yaw) === interactable) return stepBack(point)
+    fallback ||= point
+  }
+  return fallback || { ...unstick(world, ix, iz, PLAYER_RADIUS), yaw: face(ix, iz) ?? 0 }
+}
+
+const scratch = new T.Vector3()
+
+export function projectPoint(point, camera, width, height) {
+  scratch.copy(point).applyMatrix4(camera.matrixWorldInverse)
+  const distance = scratch.length()
+  const visible = scratch.z < -camera.near
+  scratch.applyMatrix4(camera.projectionMatrix)
+  return { x: (scratch.x + 1) / 2 * width, y: (1 - scratch.y) / 2 * height, visible, distance }
+}
+
+/** 算出要餵給 companion.update 的「虛擬玩家」，讓旅伴站到想要的位置並面向真正的玩家。 */
+export function companionAnchor(world, player, yaw) {
+  const s = Math.sin(yaw), c = Math.cos(yaw)
+  const spots = COMPANION_SPOTS.map(([right, forward]) => ({
+    x: player.x + c * right - s * forward, z: player.z - s * right - c * forward
+  }))
+  const spot = spots.find(p => isFree(world, p.x, p.z) &&
+    Math.abs(world.getGroundHeight(p.x, p.z) - player.y) < 1.2) ?? spots.at(-1)
+  const dx = spot.x - player.x, dz = spot.z - player.z
+  const k = COMPANION_REACH / Math.hypot(dx, dz)
+  return { spot, position: { x: spot.x - dx * k, y: player.y, z: spot.z - dz * k }, yaw: Math.atan2(dx, dz) - COMPANION_ANGLE }
+}
+
+export function createController(options) {
+  const { canvas, joystick = null, reducedMotion = false } = options
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  renderer.outputColorSpace = T.SRGBColorSpace
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(68, 1, 0.08, 180)
+  camera.rotation.order = 'YXZ'
+
+  const events = new AbortController()
+  const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal })
+  const keys = new Set()
+  const player = { x: 0, y: 0, z: 0 }
+  const velocity = { x: 0, z: 0 }
+  const stick = { id: null, x: 0, y: 0 }
+  const point = new T.Vector3()
+  let world = null, companion = null, worldState = {}, targetId = null, nearby = null
+  let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, motion = 0
+  let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
+
+  const locked = () => document.pointerLockElement === canvas
+  const unlock = () => { if (locked()) document.exitPointerLock?.() }
+
+  function look(dx, dy, speed) {
+    yaw = wrap(yaw - dx * speed)
+    pitch = clamp(pitch - dy * speed, -PITCH_LIMIT, PITCH_LIMIT)
+  }
+
+  function moveStick(e) {
+    const rect = joystick.getBoundingClientRect()
+    let x = e.clientX - rect.left - rect.width / 2
+    let y = e.clientY - rect.top - rect.height / 2
+    const scale = Math.min(1, STICK_RADIUS / (Math.hypot(x, y) || 1))
+    x *= scale
+    y *= scale
+    stick.x = x / STICK_RADIUS
+    stick.y = y / STICK_RADIUS
+    const knob = joystick.querySelector('.stick-knob')
+    if (knob) knob.style.transform = `translate(${x}px, ${y}px)`
+  }
+
+  function resetStick() {
+    stick.id = null
+    stick.x = stick.y = 0
+    const knob = joystick?.querySelector('.stick-knob')
+    if (knob) knob.style.transform = ''
+  }
+
+  function clearInput() {
+    keys.clear()
+    drag = null
+    resetStick()
+  }
+
+  listen(window, 'keydown', e => {
+    if (!enabled || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.target?.isContentEditable || e.target?.closest?.('input, textarea, select, [contenteditable]')) return
+    if (e.code.startsWith('Arrow')) e.preventDefault()
+    keys.add(e.code)
+  })
+  listen(window, 'keyup', e => keys.delete(e.code))
+  listen(window, 'blur', clearInput)
+
+  canvas.style.touchAction = 'none'
+  listen(canvas, 'pointerdown', e => {
+    if (!enabled || drag || locked() || (e.pointerType === 'mouse' && e.button !== 0)) return
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, far: 0, time: e.timeStamp }
+    canvas.setPointerCapture?.(e.pointerId)
+  })
+  listen(canvas, 'pointermove', e => {
+    if (!drag || e.pointerId !== drag.id || locked()) return
+    look(e.clientX - drag.x, e.clientY - drag.y, e.pointerType === 'touch' ? 0.005 : 0.004)
+    drag.x = e.clientX
+    drag.y = e.clientY
+    drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY))
+  })
+  listen(canvas, 'pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return
+    const click = drag.far < 5 && e.timeStamp - drag.time < 350
+    drag = null
+    if (!click || !enabled || e.pointerType === 'touch') return
+    // 瀏覽器可能拒絕鎖定（剛按過 Esc、iframe），拖曳環視仍可用
+    try {
+      canvas.requestPointerLock?.()?.catch?.(() => {})
+    } catch {}
+  })
+  listen(canvas, 'pointercancel', e => { if (drag?.id === e.pointerId) drag = null })
+  // 鎖定是非同步的：完成前視窗已經打開的話，要立刻把游標還給使用者
+  listen(document, 'pointerlockchange', () => { if (!enabled) unlock() })
+  listen(document, 'mousemove', e => {
+    if (!enabled || !locked()) return
+    // 部分瀏覽器鎖定時偶爾回報極大的跳動
+    if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return
+    look(e.movementX, e.movementY, 0.0023)
+  })
+
+  if (joystick) {
+    joystick.style.touchAction = 'none'
+    listen(joystick, 'pointerdown', e => {
+      if (!enabled || stick.id !== null) return
+      e.preventDefault()
+      stick.id = e.pointerId
+      joystick.setPointerCapture?.(e.pointerId)
+      moveStick(e)
+    })
+    listen(joystick, 'pointermove', e => { if (e.pointerId === stick.id) moveStick(e) })
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      listen(joystick, type, e => { if (e.pointerId === stick.id) resetStick() })
+    }
+  }
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight
+    if (!w || !h) return
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
+  observer?.observe(canvas)
+  listen(window, 'resize', resize)
+  resize()
+
+  function placeCamera() {
+    const shaking = !reducedMotion && onSlope && !options.isLuggageStored?.()
+    const bob = reducedMotion ? 0 : Math.sin(phase * 2) * 0.028 * motion
+    const sway = shaking ? Math.sin(phase) * 0.04 * motion : 0
+    const jolt = shaking ? Math.sin(phase * 3.3) * 0.03 * motion : 0
+    camera.position.set(
+      player.x + Math.cos(yaw) * sway,
+      ground + EYE_HEIGHT + bob + jolt,
+      player.z - Math.sin(yaw) * sway
+    )
+    camera.rotation.set(pitch, yaw, shaking ? Math.sin(phase) * 0.018 * motion : 0)
+    camera.updateMatrixWorld()
+  }
+
+  function move(dt) {
+    const down = (...codes) => codes.some(code => keys.has(code)) ? 1 : 0
+    const turnInput = enabled ? down('ArrowLeft', 'KeyQ') - down('ArrowRight', 'KeyR') : 0
+    turn += (turnInput * TURN - turn) * (1 - Math.exp(-14 * dt))
+    yaw = wrap(yaw + turn * dt)
+
+    let forward = 0, side = 0
+    if (enabled) {
+      forward = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') - stick.y
+      side = down('KeyD') - down('KeyA') + stick.x
+    }
+    const length = Math.max(1, Math.hypot(forward, side))
+    const speed = (down('ShiftLeft', 'ShiftRight') ? RUN : WALK) *
+      (options.getSpeedMultiplier?.({ onSlope }) ?? 1) / length
+    const s = Math.sin(yaw), c = Math.cos(yaw)
+    const ease = 1 - Math.exp(-10 * dt)
+    velocity.x += ((-s * forward + c * side) * speed - velocity.x) * ease
+    velocity.z += ((-c * forward - s * side) * speed - velocity.z) * ease
+    if (!enabled) velocity.x = velocity.z = 0
+
+    const next = resolveMove(world, player, velocity.x * dt, velocity.z * dt, PLAYER_RADIUS)
+    const dx = next.x - player.x, dz = next.z - player.z
+    // 被牆擋住的分量要歸零，否則離開牆面時會突然加速
+    if (Math.abs(dx) < Math.abs(velocity.x * dt) - 1e-6) velocity.x = dx / dt
+    if (Math.abs(dz) < Math.abs(velocity.z * dt) - 1e-6) velocity.z = dz / dt
+    player.x = next.x
+    player.z = next.z
+    player.y = world.getGroundHeight(player.x, player.z)
+
+    const travel = Math.hypot(dx, dz)
+    motion += (Math.min(1, travel / (dt * WALK)) - motion) * ease
+    phase += Math.min(travel, RUN * dt) * 3.6
+    ground += (player.y - ground) * (1 - Math.exp(-12 * dt))
+  }
+
+  function report() {
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    const project = () => projectPoint(point, camera, width, height)
+    let prompt = null, bubble = null, target = null
+    if (nearby) {
+      point.fromArray(nearby.position).y += 0.5
+      prompt = project()
+    }
+    if (companion) {
+      companion.group.updateMatrixWorld(true)
+      companion.getAnchorWorldPosition(point)
+      bubble = project()
+    }
+    const goal = targetId && world.interactables.find(item => item.id === targetId)
+    if (goal) {
+      point.fromArray(goal.position)
+      target = {
+        id: goal.id,
+        label: goal.label,
+        bearing: bearingTo(player, yaw, goal.position),
+        distance: Math.hypot(goal.position[0] - player.x, goal.position[2] - player.z),
+        screen: project()
+      }
+    }
+    options.onFrame?.({
+      nearby, prompt, bubble, target, yaw, onSlope,
+      moving: Math.hypot(velocity.x, velocity.z) > 0.15,
+      pointerLocked: locked()
+    })
+  }
+
+  function step(dt) {
+    if (!world) return
+    dt = clamp(dt, 0, 0.1)
+    elapsed += dt
+    if (dt > 0) move(dt)
+    onSlope = world.day === 3 && player.y > 0.15
+    if (onSlope && !options.isLuggageStored?.()) options.onSlope?.()
+    if (companion) {
+      const anchor = companionAnchor(world, player, yaw)
+      companion.update(dt, elapsed, anchor.position, anchor.yaw, world.getGroundHeight)
+    }
+    world.update(dt, elapsed, worldState)
+    placeCamera()
+    nearby = nearestInteractable(world, player, yaw)
+    report()
+    renderer.render(scene, camera)
+  }
+
+  function setPose(pose) {
+    player.x = pose.x ?? player.x
+    player.z = pose.z ?? player.z
+    yaw = wrap(pose.yaw ?? yaw)
+    pitch = clamp(pose.pitch ?? 0, -PITCH_LIMIT, PITCH_LIMIT)
+    velocity.x = velocity.z = turn = motion = 0
+    if (!world) return
+    player.y = ground = world.getGroundHeight(player.x, player.z)
+    onSlope = world.day === 3 && player.y > 0.15
+    placeCamera()
+    nearby = nearestInteractable(world, player, yaw)
+  }
+
+  function loop(time) {
+    if (!running) return
+    frame = requestAnimationFrame(loop)
+    const dt = last ? Math.max(0, (time - last) / 1000) : 0
+    last = time
+    step(dt)
+  }
+
+  function stop() {
+    running = false
+    cancelAnimationFrame(frame)
+  }
+
+  return {
+    renderer, scene, camera,
+    setWorld(nextWorld, nextCompanion = null) {
+      world?.group.removeFromParent()
+      companion?.group.removeFromParent()
+      world = nextWorld
+      companion = nextCompanion
+      nearby = targetId = null
+      clearInput()
+      if (!world) return
+      scene.background = new T.Color(world.sky.background)
+      scene.fog = new T.Fog(world.sky.fogColor, world.sky.fogNear, world.sky.fogFar)
+      scene.add(world.group)
+      if (companion) scene.add(companion.group)
+      const [x, , z] = world.spawn.position
+      setPose({ x, z, yaw: world.spawn.yaw, pitch: 0 })
+    },
+    setWorldState(state) { worldState = state },
+    setEnabled(value) {
+      enabled = !!value
+      if (enabled) return
+      clearInput()
+      velocity.x = velocity.z = turn = 0
+      unlock()
+    },
+    setTarget(id) { targetId = id },
+    setPose,
+    moveNear(id) {
+      const item = world?.interactables.find(entry => entry.id === id)
+      if (!item) return false
+      setPose({ ...findStandPoint(world, item), pitch: 0 })
+      return true
+    },
+    getPose: () => ({ x: player.x, y: player.y, z: player.z, yaw, pitch }),
+    getNearby: () => nearby,
+    capture({ width = 960 } = {}) {
+      // 先重畫，確保截到的是目前視角
+      renderer.render(scene, camera)
+      if (canvas.width <= width) return canvas.toDataURL('image/jpeg', 0.85)
+      const small = document.createElement('canvas')
+      small.width = width
+      small.height = Math.max(1, Math.round(canvas.height * width / canvas.width))
+      small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height)
+      return small.toDataURL('image/jpeg', 0.85)
+    },
+    start() {
+      if (running) return
+      running = true
+      last = 0
+      frame = requestAnimationFrame(loop)
+    },
+    stop,
+    step,
+    dispose() {
+      stop()
+      events.abort()
+      observer?.disconnect()
+      clearInput()
+      unlock()
+      renderer.dispose()
+    }
+  }
+}

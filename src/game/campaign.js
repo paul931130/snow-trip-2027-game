@@ -101,6 +101,7 @@ function gearSet(base, override) {
 export function createCampaign({ pendingStore = null, pendingConfig = {}, day, initial = {} } = {}) {
   let localPending = mergePending(defaultPending(), pendingConfig)
   let s
+  let checkpoint // 當天開始前的狀態，供「重玩本關」還原
   const pending = () => pendingStore ? pendingStore.get() : localPending
 
   // ---------- 狀態工具 ----------
@@ -202,6 +203,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
 
   // ---------- 開始某一天 ----------
   function begin(dayNumber) {
+    checkpoint = { day: dayNumber, state: structuredClone(s) }
     const previous = s.day
     Object.assign(s, {
       day: dayNumber, clock: minutes(DAYS[dayNumber].start), touched: false, dayDone: false, done: [], missed: [], modal: null,
@@ -675,6 +677,13 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       if (!s.dayDone || s.day === 7) return false
       begin(s.day + 1)
       return true
+    },
+    /** 重玩當天：回到這天開始前的狀態，連續闖關的前幾天進度不受影響。 */
+    replayDay() {
+      const { day: dayNumber, state } = checkpoint
+      s = state
+      begin(dayNumber)
+      return api.getState()
     },
     interact(id) {
       sync()
