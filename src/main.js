@@ -247,14 +247,19 @@ function boot() {
   addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || typing(event.target)) return
     const openDialog = dialogs.find(d => d.open)
+    if (event.code === 'Tab' && !event.shiftKey && (!openDialog || openDialog === pendingDialog)) {
+      event.preventDefault()
+      if (openDialog) pendingDialog.close()
+      else openPendingDrawer()
+      return
+    }
     if (event.code === 'KeyM' && (!openDialog || openDialog === days)) {
       if (openDialog) days.close()
       else if (!onTitle) openDays()
       return
     }
     if (openDialog || onTitle) return
-    if (event.code === 'Tab' && !event.shiftKey) { event.preventDefault(); openPendingDrawer() }
-    else if (event.code === 'KeyE') { event.preventDefault(); interact() }
+    if (event.code === 'KeyE') { event.preventDefault(); interact() }
     else if (event.code === 'Space' && !event.target.closest?.('button, summary')) { event.preventDefault(); interact() }
   })
   // 鎖定滑鼠時看不到游標，左鍵就是互動；剛取得鎖定的那一下不算

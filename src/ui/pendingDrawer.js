@@ -38,7 +38,7 @@ export function createPendingDrawer(root, store, { onClose }) {
       try {
         await store.setImage(key, file)
         await showImage(key, box)
-        const kept = !!globalThis.indexedDB
+        const kept = !!store.imagesPersistent
         say(kept ? '截圖已存在這台裝置，不會上傳。' : '這個瀏覽器不能保存圖片，重新整理後截圖會消失，請先匯出。', !kept)
       }
       catch (error) { say(error.message || '截圖存不進去，請換一張較小的圖片。', true) }

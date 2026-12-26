@@ -129,8 +129,12 @@ function browserStorage() {
   try { return globalThis.localStorage ?? null } catch { return null }
 }
 
+function browserIndexedDB() {
+  try { return globalThis.indexedDB ?? null } catch { return null }
+}
+
 /** IndexedDB 圖片庫；沒有 IndexedDB（Node、隱私模式）時退回記憶體。 */
-export function createImageStore(idb = globalThis.indexedDB) {
+export function createImageStore(idb = browserIndexedDB()) {
   const memory = new Map()
   let opening = null
   function open() {
@@ -201,6 +205,7 @@ export function createPendingStore({ storage = browserStorage(), images = create
   const store = {
     get: () => structuredClone(data),
     get persistent() { return persistent },
+    get imagesPersistent() { return images.persistent !== false },
     update: patch => structuredClone(commit(mergePending(data, patch))),
     reset: () => structuredClone(commit(defaultPending())),
     unresolvedCount: () => listUnresolved(data).length,

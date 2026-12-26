@@ -106,8 +106,10 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
 
   // ---------- 狀態工具 ----------
   const did = id => s.done.includes(id)
+  const skipped = id => s.skipped.includes(id)
   const passed = id => did(id) || s.missed.includes(id)
   const complete = id => { if (!did(id)) s.done.push(id) }
+  const skip = id => { if (!did(id) && !s.missed.includes(id) && !skipped(id)) s.skipped.push(id) }
   const missingGear = () => GEAR_KEYS.filter(k => !s.winterGear[k]).length
   const warmthMax = () => 100 - 10 * missingGear()
   const snowy = () => s.day >= 2 && s.day <= 4
@@ -206,7 +208,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
     checkpoint = { day: dayNumber, state: structuredClone(s) }
     const previous = s.day
     Object.assign(s, {
-      day: dayNumber, clock: minutes(DAYS[dayNumber].start), touched: false, dayDone: false, done: [], missed: [], modal: null,
+      day: dayNumber, clock: minutes(DAYS[dayNumber].start), touched: false, dayDone: false, done: [], missed: [], skipped: [], modal: null,
       // 金澤與大阪灣都住兩晚，Day 4／Day 6 行李留在住宿。
       luggageStored: dayNumber === 4 || dayNumber === 6,
       slopeWarned: false, wearingKimono: false, coupons: [], customsScanned: false, queue: 8
@@ -342,6 +344,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       const missed = s.clock > minutes('09:50')
       if (missed) step(110, -15)
       else { step(0, -3); until('10:40') }
+      skip('d3_miyagawa_market')
       complete(id)
       if (missed) return fall('d3_missed_0950', `錯過 09:50，改等候補班次，${clockText(s.clock)} 才到白川鄉。`,
         '時間少了好多，15:55 的車一定要趕上！', 'warning', marked(id))
@@ -382,11 +385,14 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       const data = pending(), slot = kimonoSlot(data)
       const open = ['kimonoTime', 'kimonoPrice'].filter(key => !isResolved(data, key))
       if (open.length) record('d4_kimono_unconfirmed')
-      const slots = [...new Set(['09:00', '10:30', ...(slot ? [slot] : [])])]
+      const allSlots = [...new Set(['09:00', '10:30', ...(slot ? [slot] : [])])]
+      const validSlots = allSlots.filter(v => minutes(v) + 60 >= s.clock)
+      const slots = validSlots.length ? validSlots : [slot ?? allSlots[allSlots.length - 1]]
+      const defaultSlot = slots.includes(slot) ? slot : slots[0]
       return modal({
         id, title: '花戀和服＋攝影',
         fields: [
-          { key: 'slot', label: '著裝時段', type: 'radio', value: slot ?? '09:00', options: slots.map(value => ({ value, label: value })) },
+          { key: 'slot', label: '著裝時段', type: 'radio', value: defaultSlot, options: slots.map(value => ({ value, label: value })) },
           { key: 'innerwear', label: '和服內搭', type: 'radio', value: 'low_collar', options: [
             { value: 'low_collar', label: '低領發熱衣' }, { value: 'high_collar', label: '高領發熱衣' }] }
         ],
@@ -449,6 +455,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       s.icocaBalance -= ICOCA_FARE
       step(0, -5)
       until('16:15')
+      skip('d5_omicho_brunch')
       complete(id)
       return toast('閘門開啟', `每人扣款 ${money(ICOCA_FARE)}，餘額 ${money(s.icocaBalance)}。搭上 15:19 早特7，前往敦賀轉乘。`,
         '到敦賀要跟著「在來線特急」的指標走。', 'gate_open', { [id]: { open: true, error: false, completed: true } })
@@ -583,8 +590,9 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
     },
     d4_karen_kimono(id, { slot, innerwear }) {
       const data = pending()
+      const before = s.clock
       const delay = Math.max(0, s.clock - s.dayStart - 30)
-      s.clock = minutes(slot) + delay
+      s.clock = Math.max(before - 60, minutes(slot) + delay)
       step(60, -4)
       s.wearingKimono = true
       complete(id)
@@ -694,7 +702,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       if (EXPIRES[id] && did(EXPIRES[id])) return info('不需要了', '已經搭上正確的班次，不用再來這裡。')
       const [required, reason] = NEEDS[id] ?? [[], '']
       if (!required.every(passed)) return info('順序還沒到', reason, reason)
-      if (s.missed.includes(id)) return info('已經錯過', '今天來不及了，繼續下一站吧。')
+      if (s.missed.includes(id) || skipped(id)) return info('已經錯過', '今天來不及了，繼續下一站吧。')
       return run(() => HANDLERS[id](id))
     },
     /**
@@ -745,7 +753,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
         coupons: s.coupons, customsScanned: s.customsScanned, queue: s.queue, dayComplete: s.dayDone,
         companionAppearance: { hasThermal: thermal, hasBeanie: beanie, hasScarfGloves: scarfGloves, hasSocks: socks, wearingKimono: s.wearingKimono },
         completed: s.done, pitfallsTriggered: s.pitfalls.map(p => p.id), pitfallsAvoided: s.avoided,
-        objectives: objectives.map(o => ({ ...o, completed: did(o.id), missed: s.missed.includes(o.id) })),
+        objectives: objectives.map(o => ({ ...o, completed: did(o.id), missed: s.missed.includes(o.id) || skipped(o.id) })),
         pendingItems: items, pendingCount: items.filter(i => !i.resolved).length
       })
     }

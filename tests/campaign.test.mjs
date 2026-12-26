@@ -610,3 +610,51 @@ test('replayDay restores the start of the day and keeps earlier campaign days', 
   assert.ok(start.pitfallsTriggered.includes('d1_wrong_train'))
   assert.ok(c.getDayReport(1))
 })
+
+
+test('Day 3 & Day 5: boarding transit marks skipped earlier stop un-interactable', () => {
+  const d3 = practice(3)
+  d3.interact('d3_bus_to_shirakawa')
+  assert.equal(d3.getState().clock, '10:40')
+  assert.equal(d3.getState().objectives.find(o => o.id === 'd3_miyagawa_market').missed, true)
+  const afterBoard = d3.getState()
+  const attempt = d3.interact('d3_miyagawa_market')
+  assert.equal(attempt.type, 'toast')
+  assert.ok(!hit(d3, 'd3_missed_0950'))
+  assert.deepEqual(d3.getState(), afterBoard)
+
+  const d5 = practice(5)
+  d5.interact('d5_icoca_charger')
+  d5.applyModalAction('d5_icoca_charger', 2000)
+  d5.interact('d5_shinkansen_gate')
+  assert.equal(d5.getState().objectives.find(o => o.id === 'd5_omicho_brunch').missed, true)
+  const d5After = d5.getState()
+  d5.interact('d5_omicho_brunch')
+  assert.deepEqual(d5.getState(), d5After)
+})
+
+test('Day 4: late confirmed kimono slot hides past slots and never rolls clock backward', () => {
+  const game = practice(4, {}, { ...CONFIRMED, kimonoTime: { status: 'custom', custom: '13:00' } })
+  assert.equal(game.getState().clock, '12:30')
+  const { modalSpec } = game.interact('d4_karen_kimono')
+  const slotField = modalSpec.fields.find(f => f.key === 'slot')
+  assert.deepEqual(slotField.options.map(o => o.value), ['13:00'])
+  assert.equal(game.applyModalAction('d4_karen_kimono', { slot: '09:00', innerwear: 'low_collar' }).error, true)
+  game.applyModalAction('d4_karen_kimono', { slot: '13:00', innerwear: 'low_collar' })
+  assert.equal(game.getState().clock, '14:00')
+})
+
+test('pendingStore survives SecurityError when globalThis.indexedDB getter throws', t => {
+  const desc = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  Object.defineProperty(globalThis, 'indexedDB', {
+    configurable: true,
+    get() { throw new Error('SecurityError: The operation is insecure.') }
+  })
+  t.after(() => {
+    if (desc) Object.defineProperty(globalThis, 'indexedDB', desc)
+    else delete globalThis.indexedDB
+  })
+  const store = createPendingStore({ storage: null })
+  assert.equal(store.imagesPersistent, false)
+  assert.equal(store.unresolvedCount(), 5)
+})
