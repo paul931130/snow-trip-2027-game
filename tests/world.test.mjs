@@ -1,0 +1,226 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { buildDayWorld, createCompanion } from '../src/world/index.js'
+import { DynamicSign, surface } from '../src/world/materials.js'
+
+const ids = [
+  'haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
+  'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
+  'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker observatory_view gassho_village bus_to_kanazawa',
+  'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
+  'omicho_brunch icoca_charger shinkansen_gate tsuruga_wrong_exit tsuruga_thunderbird',
+  'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
+  'customs_kiosk baggage_drop security_boarding'
+]
+function free(w,x,z,r=.32) {
+  const b=w.bounds
+  return x>=b.minX+r && x<=b.maxX-r && z>=b.minZ+r && z<=b.maxZ-r &&
+    !w.colliders.some(c=>x>=c.minX-r && x<=c.maxX+r && z>=c.minZ-r && z<=c.maxZ+r)
+}
+
+// Flood-fill the walkable floor, rejecting cliffs as well as obstacles.
+function reachable(w) {
+  const [sx,,sz]=w.spawn.position
+  const queue=[[sx,sz]], seen=new Set([sx+','+sz])
+  for(const [x,z] of queue) {
+    for(const [a,b] of [[x-.25,z],[x+.25,z],[x,z-.25],[x,z+.25]]) {
+      const key=a+','+b
+      if(seen.has(key) || !free(w,a,b) || Math.abs(w.getGroundHeight(x,z)-w.getGroundHeight(a,b))>.15) continue
+      seen.add(key)
+      queue.push([a,b])
+    }
+  }
+  return queue
+}
+function checkGeometry(root) {
+  root.updateMatrixWorld(true)
+  let count=0
+  root.traverse(o=>{
+    if(!o.geometry) return
+    count++
+    assert.ok(o.matrixWorld.elements.every(Number.isFinite))
+    const pos=o.geometry.attributes.position
+    assert.ok(pos.count>0 && pos.array.every(Number.isFinite),o.name)
+    if(o.isInstancedMesh) assert.ok(o.instanceMatrix.array.every(Number.isFinite))
+  })
+  assert.ok(count>60)
+}
+function labels(w) {
+  const lines=[]
+  w.group.traverse(o=>{if(o instanceof DynamicSign) lines.push(o.userData.text)})
+  return lines.join('\n')
+}
+for(const [i,row] of ids.entries()) test('Day '+(i+1)+' geometry, paths, animation and cleanup',()=>{
+  const w=buildDayWorld(i+1)
+  assert.equal(w.day,i+1)
+  assert.ok(w.group.isGroup && w.sky.fogFar>w.sky.fogNear)
+  assert.ok(Number.isFinite(w.spawn.yaw))
+  const [sx,sy,sz]=w.spawn.position
+  assert.ok(free(w,sx,sz))
+  assert.equal(sy,w.getGroundHeight(sx,sz))
+  assert.deepEqual(w.interactables.map(o=>o.id).sort(),row.split(' ').map(id=>'d'+w.day+'_'+id).sort())
+  for(const c of w.colliders) assert.ok(c.maxX>c.minX && c.maxZ>c.minZ)
+  const paths=reachable(w)
+  for(const item of w.interactables) {
+    const [x,y,z]=item.position
+    assert.ok(item.mesh.isObject3D && w.group.getObjectById(item.mesh.id) && item.label)
+    assert.ok(['transit','hotel','shop','kiosk','trap','sight','photo','gate'].includes(item.kind))
+    assert.ok(free(w,x,z),item.id)
+    assert.ok(paths.some(([a,b])=>Math.hypot(a-x,b-z,w.getGroundHeight(a,b)+1.68-y)<item.radius*.6),item.id)
+    item.setVisualState({completed:true,purchased:true,open:true})
+  }
+  w.updatePending({})
+  w.update(1/60,1)
+  w.update(.1,2,{clock:'16:30',icocaBalance:1200})
+  checkGeometry(w.group)
+  const resources=new Set()
+  w.group.traverse(o=>{
+    if(o.geometry) resources.add(o.geometry)
+    if(o.material) resources.add(o.material)
+    if(o.material?.map) resources.add(o.material.map)
+    if(o.isInstancedMesh) resources.add(o)
+  })
+  for(const r of resources) r.addEventListener('dispose',()=>assert.ok(resources.delete(r)))
+  w.dispose()
+  assert.equal(resources.size,0)
+  w.dispose()
+})
+test('live hotel and studio signs accept incremental edits and clearing',()=>{
+  for(const [day,key] of [[2,'takayamaHotel'],[3,'kanazawaHotel'],[4,'kanazawaHotel'],[5,'osakaBayHotel']]) {
+    const w=buildDayWorld(day,{[key]:'測試旅館'})
+    assert.match(labels(w),/測試旅館/)
+    w.updatePending({[key]:'雪山小屋',kimonoTime:'10:30'})
+    w.updatePending({kimonoPrice:12345})
+    assert.match(labels(w),/雪山小屋/)
+    assert.doesNotMatch(labels(w),/測試旅館/)
+    if(day===4) assert.match(labels(w),/10:30\n雙人總額.*12,345/)
+    w.updatePending({[key]:'',kimonoTime:'',kimonoPrice:null})
+    assert.doesNotMatch(labels(w),/雪山小屋|12,345/)
+    w.dispose()
+  }
+})
+test('Shiroyama ascent is continuous, unobstructed and above village',()=>{
+  const w=buildDayWorld(3)
+  const [x,,z]=w.interactables.find(i=>i.id==='d3_observatory_view').position
+  const [vx,,vz]=w.interactables.find(i=>i.id==='d3_gassho_village').position
+  let h=w.getGroundHeight(vx,vz)
+  assert.ok(w.getGroundHeight(x,z)-h>=5.5)
+  for(let a=-19;a>=z;a-=.125) {
+    const next=w.getGroundHeight(x,a)
+    assert.ok(free(w,x,a) && next>=h && next-h<.06)
+    h=next
+  }
+  const bank=w.interactables.find(i=>i.id==='d3_coin_locker')
+  for(const stored of [true,false]) {
+    bank.setVisualState({stored})
+    assert.equal(bank.mesh.userData.stored,stored)
+    assert.match(labels(w),stored?/已寄放/:/可寄放/)
+  }
+  w.dispose()
+})
+test('gate changes both hinge angles, LED, screen and collision',()=>{
+  const w=buildDayWorld(5)
+  const gate=w.interactables.find(o=>o.kind==='gate')
+  const [left,right,led]=['flap-left','flap-right','gate-led'].map(name=>gate.mesh.getObjectByName(name))
+  gate.setVisualState({error:true,label:'餘額不足'})
+  assert.equal(led.material.color.getHex(),0xff3131)
+  assert.match(labels(w),/餘額不足/)
+  gate.setVisualState({open:true})
+  w.update(.025,1)
+  assert.ok(Math.abs(left.rotation.y)>0 && Math.abs(left.rotation.y)<1)
+  w.update(.7,1.7)
+  assert.ok(Math.abs(left.rotation.y)>1.55 && left.rotation.y===-right.rotation.y)
+  assert.equal(led.material.color.getHex(),0x39ff96)
+  assert.ok(free(w,0,-18))
+  gate.setVisualState({open:false})
+  w.update(.7,2.4)
+  assert.ok(Math.abs(left.rotation.y)<.01 && !free(w,0,-18))
+  w.dispose()
+})
+test('winter gear, kimono, camera clearance, terrain and anchor',()=>{
+  const a=createCompanion({hasBeanie:true})
+  checkGeometry(a.group)
+  const visible=name=>a.group.getObjectByName(name).visible
+  assert.ok(visible('hasBeanie'))
+  for(const key of ['hasBeanie','hasThermal','hasSocks','hasScarfGloves']) {
+    a.setAppearance({[key]:false})
+    assert.equal(visible(key),false)
+    a.setAppearance({[key]:true})
+    assert.equal(visible(key),true)
+  }
+  a.setAppearance({wearingKimono:true})
+  assert.ok(visible('wearingKimono') && !visible('hasBeanie'))
+  a.setAppearance({wearingKimono:false})
+  assert.ok(visible('hasBeanie'))
+  const player={x:0,y:0,z:0},ground=(x,z)=>x*.1+z*.2+3
+  for(let i=0;i<240;i++) {
+    if(i<75) player.z-=.04
+    a.update(1/60,i/60,player,i<80?0:Math.PI,ground)
+    const {x,y,z}=a.group.position
+    assert.equal(y,ground(x,z))
+    assert.ok(Math.hypot(x-player.x,z-player.z)>.99)
+  }
+  assert.ok(Math.abs(Math.hypot(a.group.position.x,a.group.position.z-player.z)-1.8)<.02)
+  const anchor=new T.Vector3()
+  assert.equal(a.getAnchorWorldPosition(anchor),anchor)
+  assert.ok(anchor.y>a.group.position.y+1.6)
+  a.dispose()
+  a.dispose()
+})
+test('headless materials and unsupported days',()=>{
+  assert.equal(typeof document,'undefined')
+  for(const key of ['cedar','lattice','thatch','tenji','neon','stone','cobbles','ice','terrazzo']) {
+    const m=surface(key)
+    assert.ok(m.isMeshStandardMaterial && m.map.isDataTexture)
+    m.map.dispose()
+    m.dispose()
+  }
+  for(const day of [0,8,2.5]) assert.throws(()=>buildDayWorld(day),RangeError)
+})
+
+test('bridge crest, pine rigging, snowfall and twilight',()=>{
+  const garden=buildDayWorld(4)
+  assert.equal(garden.getGroundHeight(0,-46),.9)
+  for(let x=-4;x<=4;x+=.25) {
+    assert.ok(free(garden,x,-46))
+    assert.ok(garden.getGroundHeight(x,-46)>=0)
+  }
+  const pine=garden.interactables.find(o=>o.id==='d4_kenrokuen_yukitsuri').mesh
+  const ropes=pine.children.filter(o=>o.name==='雪吊縄')
+  assert.ok(ropes.length>=24 && ropes.every(o=>o.scale.y>5))
+  garden.dispose()
+  const w=buildDayWorld(2)
+  const flakes=w.group.children.find(o=>o.isPoints).geometry.attributes.position
+  const y=flakes.getY(0)
+  const sun=w.group.children.find(o=>o.isDirectionalLight)
+  w.update(.05,1,{clock:'12:14'})
+  assert.notEqual(flakes.getY(0),y)
+  const noon=sun.intensity
+  w.update(.05,2,{clock:'18:15',queue:7})
+  assert.ok(sun.intensity<noon)
+  assert.match(labels(w),/18:15.*候位 7 組/)
+  w.dispose()
+})
+
+test('Canvas sign redraws in place only when its text changes',()=>{
+  const drawn=[]
+  const ctx={fillRect(){},strokeRect(){},fillText(text){drawn.push(text)}}
+  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  try {
+    const sign=new DynamicSign('高山駅')
+    const map=sign.children[1].material.map
+    assert.ok(map.isCanvasTexture)
+    const version=map.version
+    sign.setText('高山駅')
+    assert.equal(map.version,version)
+    sign.setText('金澤\n旅館')
+    assert.deepEqual(drawn,['高山駅','金澤','旅館'])
+    assert.equal(sign.children[1].material.map,map)
+    assert.equal(map.version,version+1)
+    map.dispose()
+    sign.children.forEach(o=>{o.geometry.dispose();o.material.dispose()})
+  } finally {
+    delete globalThis.document
+  }
+})
