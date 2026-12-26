@@ -61,6 +61,21 @@ const upTo = (day, id) => {
 }
 const hit = (game, id) => game.getState().pitfallsTriggered.includes(id)
 
+test('skipping an activity does not earn its avoidance credit', () => {
+  for (const [day, steps, risk] of [
+    [1, ['d1_haruka_board', 'd1_hotel_hearton', 'd1_sleep_finish'], 'd1_shopping_with_luggage'],
+    [3, OPTIMAL[3].slice(1), 'd3_missed_0950'],
+    [6, OPTIMAL[6].slice(1), 'd6_kaiyukan_closed']
+  ]) {
+    const game = practice(day)
+    const { report } = run(game, steps)
+    assert.ok(!report.avoided.includes(risk), risk)
+    assert.ok(!game.getState().pitfallsAvoided.includes(risk), risk)
+    assert.ok(!hit(game, risk), risk)
+    assert.ok(report.avoided.length > 0)
+  }
+})
+
 // ---------- 最佳路線 ----------
 for (let day = 1; day <= 7; day++) test(`Day ${day} optimal practice run earns S`, () => {
   const game = practice(day)

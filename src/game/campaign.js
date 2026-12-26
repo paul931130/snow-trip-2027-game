@@ -174,7 +174,16 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
   }
   function closeDay() {
     const hits = s.pitfalls.filter(p => p.day === s.day).map(describe)
-    const avoided = Object.keys(PITFALLS).filter(id => PITFALLS[id].day === s.day && !s.pitfalls.some(p => p.id === id))
+    // 可略過的活動必須實際做過，才有機會避開對應的風險。
+    const avoided = Object.keys(PITFALLS).filter(id => {
+      if (PITFALLS[id].day !== s.day || s.pitfalls.some(p => p.id === id)) return false
+      switch (id) {
+        case 'd1_shopping_with_luggage': return s.done.some(task => task.startsWith('d1_gear_'))
+        case 'd3_missed_0950': return did('d3_miyagawa_market')
+        case 'd6_kaiyukan_closed': return did('d6_kaiyukan_notice')
+        default: return true
+      }
+    })
     s.avoided.push(...avoided)
     const skipped = DAYS[s.day].objectives.map(o => o.id).filter(id => !passed(id))
     s.reports[s.day] = {

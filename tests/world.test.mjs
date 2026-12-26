@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { buildDayWorld, createCompanion } from '../src/world/index.js'
+import { findStandPoint, nearestInteractable, PLAYER_RADIUS } from '../src/game/controller.js'
 import { DynamicSign, surface } from '../src/world/materials.js'
 
 const ids = [
@@ -186,7 +187,15 @@ test('bridge crest, pine rigging, snowfall and twilight',()=>{
     assert.ok(free(garden,x,-46))
     assert.ok(garden.getGroundHeight(x,-46)>=0)
   }
-  const pine=garden.interactables.find(o=>o.id==='d4_kenrokuen_yukitsuri').mesh
+  const sight=garden.interactables.find(o=>o.id==='d4_kenrokuen_yukitsuri')
+  const pine=sight.mesh
+  const {x,z,yaw}=findStandPoint(garden,sight)
+  const player={x,y:garden.getGroundHeight(x,z),z}
+  assert.equal(nearestInteractable(garden,player,yaw)?.id,sight.id)
+  const canopy=new T.Box3().setFromObject(pine)
+  for(const point of [new T.Vector3(...sight.position),new T.Vector3(x,player.y,z)]) {
+    assert.ok(canopy.distanceToPoint(point)>PLAYER_RADIUS,'viewpoint must clear the pine canopy')
+  }
   const ropes=pine.children.filter(o=>o.name==='雪吊縄')
   assert.ok(ropes.length>=24 && ropes.every(o=>o.scale.y>5))
   garden.dispose()

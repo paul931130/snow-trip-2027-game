@@ -33,7 +33,7 @@ export default function day4({group,world,solid,put,mark,side,lodging,banner,red
   }
   put(kotojitoro(),-4.65,-49,1.6,1.6)
   const pine = put(yukitsuri(),0,-56,2.4,2.4)
-  mark('d4_kenrokuen_yukitsuri','兼六園唐崎松雪吊','sight',pine,0,-53.4)
+  mark('d4_kenrokuen_yukitsuri','兼六園唐崎松雪吊','sight',pine,4.8,-51.6)
   const camera = put(new T.Group(),-5.4,-40,1.4,1.4)
   for(let i=0;i<3;i++) rod(camera,0x303342,[.65*Math.cos(i*2.094),0,.65*Math.sin(i*2.094)],[0,1.42,0],.034)
   box(camera,0x182332,0,1.53,0,.49,.32,.24)
