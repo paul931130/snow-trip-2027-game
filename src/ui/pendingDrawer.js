@@ -103,20 +103,38 @@ export function createPendingDrawer(root, store, { onClose }) {
     say(failure ?? '已匯入，場景也更新了。檔案裡沒附截圖的住宿，會保留原本的截圖，請核對。', !!failure)
   }
 
+  let resetArmed = false
+  async function resetAll(btn) {
+    if (!resetArmed) {
+      resetArmed = true
+      btn.textContent = '再按一次確認清空'
+      say('再按一次「確認清空」，就會把五項待補齊與截圖還原成預設值。', true)
+      return
+    }
+    resetArmed = false
+    store.reset()
+    for (const key of HOTEL_KEYS) await store.removeImage(key).catch(() => {})
+    render()
+    say('已還原成預設的 5 項待補齊狀態。')
+  }
+
   function render() {
+    resetArmed = false
     const data = store.get()
     status = h('p', { class: 'drawer-status', role: 'status' })
     body = h('div', { class: 'drawer-body' },
       PENDING_ITEMS.map(item => HOTEL_KEYS.includes(item.key) ? hotel(item, data) : item.kind === 'time' ? time(item, data) : price(item, data)),
       h('section', { class: 'pending-card' }, h('h3', {}, '遊戲裡的稱呼'), h('label', {}, '旅伴的暱稱', h('input', { type: 'text', name: 'mate', maxlength: 12, autocomplete: 'off',
         value: data.nicknames.mate, oninput: e => save({ nicknames: { mate: e.target.value } }) }))))
+    const resetBtn = h('button', { type: 'button', class: 'secondary', onclick: () => resetAll(resetBtn) }, '重設預設值')
     root.replaceChildren(
       h('header', { class: 'dialog-head' }, h('h2', { id: 'pending-title' }, '📋 待補齊任務卡'), h('button', { type: 'button', class: 'close', onclick: onClose, 'aria-label': '關閉' }, '✕')),
       h('p', { class: 'dialog-note' }, '邊填邊存，招牌、對話和 Day 4 的時間會馬上跟著變。資料只留在這台裝置。'),
       body,
       h('footer', { class: 'dialog-foot' }, status,
         h('button', { type: 'button', class: 'secondary', onclick: exportFile }, '匯出 JSON'),
-        h('label', { class: 'secondary' }, h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', onchange: importFile }), '匯入 JSON')))
+        h('label', { class: 'secondary' }, h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', onchange: importFile }), '匯入 JSON'),
+        resetBtn))
     root.querySelector('.dialog-foot').inert = body.inert = importing
     badges()
     for (const box of body.querySelectorAll('[data-shot]')) showImage(box.dataset.shot, box)

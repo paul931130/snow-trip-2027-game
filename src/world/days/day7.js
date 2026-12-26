@@ -41,7 +41,7 @@ export default function day7({group,put,mark,banner,solid}){
     }
   }
   const security=put(boarding(),0,-21)
-  for(const s of [-1,1]) solid(s*2.25,-21,2.52,2,'安檢輸送帶')
+  for(const s of [-1,1]) solid(s*2.55,-21,2.15,1.85,'安檢輸送帶')
   mark('d7_security_boarding','通過安檢並登機','gate',security,0,-19.42)
   banner('↑　登機門　BOARDING　19:55 桃園',-27,7,3.55,0x154580)
   for(const s of [-1,1]){

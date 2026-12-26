@@ -91,7 +91,8 @@ export function machine(type) {
 export function lockers() {
   const g = group('coin-lockers')
   const steel = surface('metal')
-  box(g,ink,0,1.2,-.06,4,2.4,.87)
+  box(g,0x3d5570,0,1.2,-.06,4,2.4,.87)
+  box(g,steel,0,2.44,.04,4.16,.08,1.08)
   for(let i=0;i<6;i++) for(let j=0;j<2;j++) {
     const x=(i-2.5)*.654, y=.617+j*1.105
     box(g,i===2?teal:milk,x,y,.4,.633,1.084,.09)
