@@ -47,7 +47,10 @@ function boot() {
   const mateName = () => store.get().nicknames.mate
   function targetId() {
     if (state.dayComplete) return null
-    const next = state.objectives.find(o => !o.completed && !o.missed)?.id ?? null
+    // 已經拖著行李上過展望台，就不再往回指寄物櫃
+    const climbed = state.completed.includes('d3_observatory_view')
+    const next = state.objectives.find(o => !o.completed && !o.missed &&
+      !(o.id === 'd3_coin_locker' && climbed))?.id ?? null
     // 上車前要先領回行李，這一步不在目標清單裡
     return next === 'd3_bus_to_kanazawa' && state.luggageStored ? 'd3_coin_locker' : next
   }

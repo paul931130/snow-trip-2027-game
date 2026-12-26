@@ -70,7 +70,7 @@ export const PITFALLS = {
   },
   d6_kaiyukan_closed: {
     day: 6, severity: 'major', title: '休館日跑去海遊館',
-    tip: '1/13（三）海遊館休館，這天只排購物。想去就改到 1/12 傍晚，並先查官網營業日。'
+    tip: '1/13（三）海遊館休館，這天只排購物。官網對 1/12、1/14 是否休館說法不一，改期前先查官網或打電話確認。'
   },
   d6_mixed_checkout: {
     day: 6, severity: 'major', title: '消耗品和衣服混在同一筆結帳',

@@ -658,3 +658,34 @@ test('pendingStore survives SecurityError when globalThis.indexedDB getter throw
   assert.equal(store.imagesPersistent, false)
   assert.equal(store.unresolvedCount(), 5)
 })
+
+// ---------- 分界時間與評級門檻 ----------
+test('time cutoffs hold right at the boundary', () => {
+  // 味藏天國：16:20 收手後再去放行李，16:40 仍是頭批
+  const d2 = practice(2)
+  run(d2, ['d2_hida_arrival', ['d2_sanmachi_stroll', 'quick'], 'd2_takayama_hotel', ['d2_ajikura_ticket', 'take']])
+  assert.equal(d2.getState().clock, '17:30')
+
+  // 15:55 巴士：剛好 15:55 趕上，16:05 錯過
+  for (const [toggles, missed] of [[5, false], [7, true]]) {
+    const d3 = practice(3)
+    run(d3, [...OPTIMAL[3].slice(0, 5), ...Array(toggles).fill('d3_coin_locker'), 'd3_bus_to_kanazawa'])
+    assert.equal(hit(d3, 'd3_missed_1555'), missed)
+  }
+
+  // 和服 17:00 歸還：12:30 著裝剛好準時，12:31 逾時
+  for (const [slot, late] of [['12:30', false], ['12:31', true]]) {
+    const d4 = practice(4, {}, { ...CONFIRMED, kimonoTime: slot })
+    run(d4, [['d4_karen_kimono', { slot, innerwear: 'low_collar' }], ...OPTIMAL[4].slice(1)])
+    assert.equal(hit(d4, 'd4_late_return'), late)
+  }
+})
+test('B and C grades split at 65 points', () => {
+  const start = ['d3_direct_kanazawa_trap', ['d3_miyagawa_market', 'linger'], 'd3_bus_to_shirakawa', 'd3_observatory_view']
+  for (const [extra, score, grade] of [[['d3_coin_locker', 'd3_coin_locker'], 67, 'B'], [[], 64, 'C']]) {
+    const game = practice(3)
+    run(game, [...start, ...extra, ['d3_gassho_village', 'return'], 'd3_bus_to_kanazawa'])
+    assert.equal(game.getDayReport(3).score, score)
+    assert.equal(game.getDayReport(3).grade, grade)
+  }
+})
