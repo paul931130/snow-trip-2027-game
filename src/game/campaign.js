@@ -1,0 +1,747 @@
+// 7 日行程狀態機：不碰 DOM、不用亂數與系統時間，同樣的操作一定得到同樣的結果。
+// 店內消費、候補班次與體力數值都是遊戲模擬值；行程表上的時刻與 ICOCA ¥2,310 依 SPEC.md。
+import { PITFALLS, SEVERITY_POINTS } from './pitfalls.js'
+import { defaultPending, displayValue, isResolved, kimonoSlot, listItems, mergePending } from './pendingStore.js'
+
+export const ICOCA_FARE = 2310
+export const ICOCA_DEFAULT = 1200
+const ICOCA_LIMIT = 20000
+const TOP_UPS = [500, 1000, 2000, 3000]
+const SKIP_POINTS = 3
+const START_YEN = 100000
+const GEAR_KEYS = ['thermal', 'beanie', 'scarfGloves', 'socks']
+
+export const DAYS = [null,
+  { date: '1/8（五）', city: '大阪', title: '抵達關西＆梅田防寒採買', start: '17:55', temperature: 6, weather: '晴',
+    objectives: [['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
+      ['d1_gear_thermal', '買發熱衣'], ['d1_gear_beanie', '買毛帽'], ['d1_gear_scarf_gloves', '買手套圍巾'],
+      ['d1_gear_socks', '買羊毛襪'], ['d1_sleep_finish', '回房休息']] },
+  { date: '1/9（六）', city: '高山', title: '味藏天國整理券＆飛驒之里點燈', start: '08:00', temperature: -2, weather: '雪',
+    objectives: [['d2_hida_arrival', '12:14 抵達高山'], ['d2_takayama_hotel', '高山住宿寄放行李'],
+      ['d2_sanmachi_stroll', '逛三町古街'], ['d2_ajikura_ticket', '16:30 領味藏天國整理券'],
+      ['d2_hidanosato_lightup', '飛驒之里點燈（17:30–20:30）'], ['d2_taxi_return', '搭計程車回住宿']] },
+  { date: '1/10（日）', city: '白川鄉 → 金澤', title: '朝市、展望台與 15:55 巴士', start: '08:30', temperature: -4, weather: '雪',
+    objectives: [['d3_miyagawa_market', '宮川朝市快速逛'], ['d3_bus_to_shirakawa', '搭 09:50 巴士往白川鄉'],
+      ['d3_coin_locker', '先寄放行李'], ['d3_observatory_view', '上城山展望台'], ['d3_gassho_village', '逛合掌村'],
+      ['d3_bus_to_kanazawa', '領行李，搭 15:55 巴士往金澤']] },
+  { date: '1/11（一）', city: '金澤', title: '花戀和服、東茶屋街與兼六園雪吊', start: '08:30', temperature: 1, weather: '小雪',
+    objectives: [['d4_karen_kimono', '花戀和服著裝、確認時段與金額'], ['d4_higashi_chaya', '逛東茶屋街'],
+      ['d4_kenrokuen_yukitsuri', '看兼六園雪吊'], ['d4_photo_spot', '拍雙人照'], ['d4_kimono_return', '歸還和服']] },
+  { date: '1/12（二）', city: '金澤 → 大阪', title: '近江町早午餐與敦賀轉乘', start: '10:00', temperature: 4, weather: '陰',
+    objectives: [['d5_omicho_brunch', '近江町市場早午餐'], ['d5_icoca_charger', '兩張 ICOCA 都儲到 ¥2,310 以上'],
+      ['d5_shinkansen_gate', '進站搭 15:19 新幹線'], ['d5_tsuruga_thunderbird', '敦賀轉乘雷鳥號，18:09 抵大阪']] },
+  { date: '1/13（三）', city: '大阪', title: '優惠券與分開結帳', start: '10:30', temperature: 7, weather: '晴',
+    objectives: [['d6_coupon_counter', '領齊優惠券'], ['d6_pick_consumables', '挑選消耗品'], ['d6_pick_clothes', '挑選衣服'],
+      ['d6_taxfree_register', '分開結帳並套用優惠券']] },
+  { date: '1/14（四）', city: '關西機場 → 桃園', title: '託運前先刷海關退稅機台', start: '16:30', temperature: 8, weather: '晴',
+    objectives: [['d7_customs_kiosk', '海關機台刷兩人護照'], ['d7_baggage_drop', '託運行李、領登機證'],
+      ['d7_security_boarding', '通過安檢，搭 19:55 班機']] }
+].map((d, i) => d && { day: i, ...d, objectives: d.objectives.map(([id, label]) => ({ id, label })) })
+
+// 前置條件：全部完成（或已錯過）才會觸發互動點。
+const NEEDS = {
+  d1_hotel_hearton: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去飯店。'],
+  d1_gear_thermal: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
+  d1_gear_beanie: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
+  d1_gear_scarf_gloves: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
+  d1_gear_socks: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
+  d1_sleep_finish: [['d1_haruka_board', 'd1_hotel_hearton'], '先到哈頓西梅田辦理入住，才有房間可以休息。'],
+  d2_takayama_hotel: [['d2_hida_arrival'], '先在高山站下車。'],
+  d2_sanmachi_stroll: [['d2_hida_arrival'], '先在高山站下車。'],
+  d2_ajikura_ticket: [['d2_sanmachi_stroll'], '16:30 才開始發整理券，先去三町古街逛逛。'],
+  d2_hidanosato_lightup: [['d2_ajikura_ticket'], '點燈 17:30 才開始，先處理味藏天國的晚餐。'],
+  d2_night_bus_trap: [['d2_hidanosato_lightup'], '這裡是回程的巴士站牌。先去看點燈，回程方式晚點再決定。'],
+  d2_taxi_return: [['d2_hidanosato_lightup'], '還沒看飛驒之里點燈，先別急著回去。'],
+  d3_coin_locker: [['d3_bus_to_shirakawa'], '寄物櫃在白川鄉，先搭巴士過去。'],
+  d3_observatory_view: [['d3_bus_to_shirakawa'], '展望台在白川鄉，先搭巴士過去。'],
+  d3_gassho_village: [['d3_observatory_view'], '趁體力還好先上展望台，再回來慢慢逛合掌村。'],
+  d3_bus_to_kanazawa: [['d3_gassho_village'], '往金澤的巴士是 15:55，先把展望台和合掌村逛完。'],
+  d4_higashi_chaya: [['d4_karen_kimono'], '先到花戀換好和服，再去東茶屋街。'],
+  d4_kenrokuen_yukitsuri: [['d4_karen_kimono'], '先到花戀換好和服，再去兼六園。'],
+  d4_photo_spot: [['d4_karen_kimono', 'd4_kenrokuen_yukitsuri'], '先換好和服、看過雪吊，再來找拍照角度。'],
+  d4_kimono_return: [['d4_karen_kimono', 'd4_higashi_chaya', 'd4_kenrokuen_yukitsuri', 'd4_photo_spot'],
+    '歸還前先確認：東茶屋街、兼六園雪吊和雙人照都完成了嗎？'],
+  d5_tsuruga_wrong_exit: [['d5_shinkansen_gate'], '先從金澤刷進新幹線改札，搭到敦賀。'],
+  d5_tsuruga_thunderbird: [['d5_shinkansen_gate'], '先從金澤刷進新幹線改札，搭到敦賀。'],
+  d6_taxfree_register: [['d6_pick_consumables', 'd6_pick_clothes'], '消耗品和衣服都挑好，再來結帳。'],
+  d7_security_boarding: [['d7_baggage_drop'], '還沒託運行李、領登機證，不能進安檢。']
+}
+// 陷阱過了這個階段就不再有意義。
+const EXPIRES = { d1_wrong_train_trap: 'd1_haruka_board', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
+const REPEATABLE = new Set(['d3_coin_locker', 'd5_icoca_charger', 'd6_kaiyukan_notice'])
+
+const minutes = text => Number(text.slice(0, 2)) * 60 + Number(text.slice(3))
+const clockText = value => {
+  const n = ((value % 1440) + 1440) % 1440
+  return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
+}
+const money = n => '¥' + n.toLocaleString('en-US')
+const clamp = (v, max) => Math.max(0, Math.min(max, v))
+const total = list => list.reduce((sum, n) => sum + n, 0)
+// 只要踩到「重大」等級，最高就是 B。
+const grade = (score, critical) => {
+  if (score >= 85 && !critical) return score >= 98 ? 'S' : 'A'
+  return score >= 65 ? 'B' : 'C'
+}
+
+function gearSet(base, override) {
+  const gear = Object.fromEntries(GEAR_KEYS.map(k => [k, base]))
+  if (typeof override === 'boolean') for (const k of GEAR_KEYS) gear[k] = override
+  else for (const k of GEAR_KEYS) if (override && k in override) gear[k] = !!override[k]
+  return gear
+}
+
+/**
+ * options:
+ *   pendingStore  createPendingStore() 的結果；修改會即時反映。
+ *   pendingConfig 沒有 store 時的待補齊資料（patch 或 toWorldConfig 形狀）。
+ *   day           指定時直接進入該日的單日排練；省略則從 Day 1 連續闖關。
+ *   initial       起始值覆寫 { winterGear, icocaBalance, yen, stamina, warmth }
+ */
+export function createCampaign({ pendingStore = null, pendingConfig = {}, day, initial = {} } = {}) {
+  let localPending = mergePending(defaultPending(), pendingConfig)
+  let s
+  const pending = () => pendingStore ? pendingStore.get() : localPending
+
+  // ---------- 狀態工具 ----------
+  const did = id => s.done.includes(id)
+  const passed = id => did(id) || s.missed.includes(id)
+  const complete = id => { if (!did(id)) s.done.push(id) }
+  const missingGear = () => GEAR_KEYS.filter(k => !s.winterGear[k]).length
+  const warmthMax = () => 100 - 10 * missingGear()
+  const snowy = () => s.day >= 2 && s.day <= 4
+  const record = id => {
+    if (!s.pitfalls.some(p => p.id === id)) s.pitfalls.push({ id, day: s.day, clock: clockText(s.clock) })
+  }
+  const until = time => { s.clock = Math.max(s.clock, minutes(time)) }
+
+  /** 花時間的行動：推進時鐘、增減體力與保暖；雪國裝備不足會額外流失。 */
+  function step(duration, stamina = 0, warmth = 0) {
+    s.touched = true
+    s.clock += duration
+    if (snowy()) {
+      const missing = missingGear()
+      stamina -= 2 * missing
+      warmth -= 2 + 4 * missing
+      s.cold = missing > 0
+    }
+    s.stamina = clamp(s.stamina + stamina, 100)
+    s.warmth = clamp(s.warmth + warmth, warmthMax())
+  }
+  /** 先付現金，不足的部分刷卡。 */
+  function pay(amount) {
+    const cash = Math.min(s.yen, amount)
+    s.yen -= cash
+    s.cardSpent += amount - cash
+  }
+  /** Day 4 還沒開始行動時，起點時間跟著待補齊卡的和服時段走（提前 30 分鐘）。 */
+  function sync() {
+    if (s.day !== 4 || s.touched) return
+    const slot = kimonoSlot(pending())
+    s.clock = s.dayStart = slot ? Math.max(0, minutes(slot) - 30) : minutes(DAYS[4].start)
+  }
+
+  // ---------- 回傳格式 ----------
+  const outcome = (type, title, message, companionSay, sound, visualUpdates = {}, extra = {}) =>
+    ({ type, title, message, companionSay, sound, visualUpdates, modalSpec: null, ...extra })
+  const toast = (...args) => outcome('toast', ...args)
+  const refuse = message => toast('現在還不行', message, '', 'error', {}, { error: true })
+  const info = (title, message, say = '') => toast(title, message, say, 'click')
+  const marked = (id, more) => ({ [id]: { completed: true, ...more } })
+  function modal(modalSpec, message, say, sound = 'click', extra = {}) {
+    s.modal = modalSpec
+    return outcome('modal', modalSpec.title, message, say, sound, {}, { ...extra, modalSpec: structuredClone(modalSpec) })
+  }
+  /** 單選 modal：每個 action 都是一個送出按鈕。 */
+  const choices = (id, title, options) => ({
+    id, title, fields: [],
+    actions: options.map(([value, label, hint = '']) => ({ value, label, hint }))
+  })
+  function fall(id, message, say, sound = 'warning', visualUpdates = {}, extra = {}) {
+    record(id)
+    const { title, severity, tip } = PITFALLS[id]
+    return toast(title, message, say, sound, visualUpdates, { pitfall: id, severity, tip, ...extra })
+  }
+
+  // ---------- 結算 ----------
+  const describe = p => ({ ...p, title: PITFALLS[p.id].title, tip: PITFALLS[p.id].tip, severity: PITFALLS[p.id].severity })
+  function score(pitfalls, skipped) {
+    const value = Math.max(0, 100 - total(pitfalls.map(p => SEVERITY_POINTS[p.severity])) - SKIP_POINTS * skipped)
+    return { score: value, grade: grade(value, pitfalls.some(p => p.severity === 'critical')) }
+  }
+  function closeDay() {
+    const hits = s.pitfalls.filter(p => p.day === s.day).map(describe)
+    const avoided = Object.keys(PITFALLS).filter(id => PITFALLS[id].day === s.day && !s.pitfalls.some(p => p.id === id))
+    s.avoided.push(...avoided)
+    const skipped = DAYS[s.day].objectives.map(o => o.id).filter(id => !passed(id))
+    s.reports[s.day] = {
+      day: s.day, date: DAYS[s.day].date, title: DAYS[s.day].title, ...score(hits, skipped.length),
+      pitfalls: hits, avoided, skipped, clock: clockText(s.clock)
+    }
+    s.dayDone = true
+    return s.reports[s.day]
+  }
+  function tripReport() {
+    const played = Object.values(s.reports)
+    const pitfalls = s.pitfalls.map(describe)
+    return structuredClone({
+      mode: s.mode, ...score(pitfalls, total(played.map(r => r.skipped.length))),
+      days: DAYS.slice(1).map(d => s.reports[d.day] ??
+        { day: d.day, date: d.date, title: d.title, grade: null, score: null, pitfalls: [], avoided: [], skipped: [] }),
+      pitfalls, avoided: s.avoided.map(id => describe({ id, day: PITFALLS[id].day })),
+      pendingItems: listItems(pending()).filter(i => !i.resolved),
+      yen: s.yen, cardSpent: s.cardSpent, icocaBalance: s.icocaBalance, stamina: s.stamina, warmth: s.warmth
+    })
+  }
+  function finish(id, message, say, sound = 'success') {
+    complete(id)
+    const report = closeDay()
+    return outcome('dayComplete', `Day ${s.day} 完成｜評價 ${report.grade}`, message, say, sound, marked(id),
+      { report: structuredClone(report) })
+  }
+
+  // ---------- 開始某一天 ----------
+  function begin(dayNumber) {
+    const previous = s.day
+    Object.assign(s, {
+      day: dayNumber, clock: minutes(DAYS[dayNumber].start), touched: false, dayDone: false, done: [], missed: [], modal: null,
+      // 金澤與大阪灣都住兩晚，Day 4／Day 6 行李留在住宿。
+      luggageStored: dayNumber === 4 || dayNumber === 6,
+      slopeWarned: false, wearingKimono: false, coupons: [], customsScanned: false, queue: 8
+    })
+    s.dayStart = s.clock
+    if (previous) { // 睡一晚
+      s.stamina = clamp(s.stamina + 45, 100)
+      s.warmth = clamp(s.warmth + 30, warmthMax())
+    }
+    if (snowy() && missingGear()) record('missing_winter_gear')
+    if (dayNumber === 5) {
+      if (s.icocaBalance < ICOCA_FARE) s.icocaBalance = ICOCA_DEFAULT
+      else complete('d5_icoca_charger')
+    }
+    sync()
+  }
+  function reset(mode, dayNumber, overrides = {}) {
+    s = {
+      mode, day: 0, winterGear: gearSet(dayNumber > 1, overrides.winterGear), stamina: overrides.stamina ?? 100,
+      warmth: 0, icocaBalance: overrides.icocaBalance ?? ICOCA_DEFAULT, yen: overrides.yen ?? START_YEN, cardSpent: 0,
+      pitfalls: [], avoided: [], reports: {}, cold: false
+    }
+    s.warmth = clamp(overrides.warmth ?? 100, warmthMax())
+    begin(dayNumber)
+  }
+
+  // ---------- 互動點 ----------
+  const gear = (key, label, price) => id => {
+    const heavy = !s.luggageStored
+    s.winterGear[key] = true
+    pay(price)
+    step(20, heavy ? -10 : -5, 10)
+    complete(id)
+    const visual = marked(id, { purchased: true })
+    const message = `買好兩人份的${label}，保暖上限提高到 ${warmthMax()}。`
+    if (heavy) return fall('d1_shopping_with_luggage', message + '但拖著大行李逛街，體力消耗加倍。',
+      '行李好重……先去哈頓西梅田放行李好不好？', 'warning', visual)
+    return toast(label + '入手', message, missingGear() ? '還有防寒裝備沒買齊，繼續逛！' : '四件都齊了，明天不怕冷！', 'pickup', visual)
+  }
+
+  const HANDLERS = {
+    // Day 1
+    d1_haruka_board(id) {
+      step(75, -5)
+      complete(id)
+      return toast('搭上 JR 特急 HARUKA', '順利抵達大阪站，從西梅田方向出站。', '先去飯店放行李，再去買防寒裝備！', 'train', marked(id))
+    },
+    d1_wrong_train_trap(id) {
+      step(40, -12)
+      complete(id)
+      return fall('d1_wrong_train', '這是往難波的南海電鐵，發現後折返，多花了 40 分鐘。', '我們要找的是 JR 的 HARUKA 啦！')
+    },
+    d1_hotel_hearton(id) {
+      step(15, 5)
+      s.luggageStored = true
+      complete(id)
+      return toast('哈頓西梅田入住完成', '大行李放進房間，走路恢復正常速度。', '輕鬆多了！去買發熱衣、毛帽、手套圍巾和羊毛襪吧。', 'chime', marked(id))
+    },
+    d1_gear_thermal: gear('thermal', '發熱衣', 5000),
+    d1_gear_beanie: gear('beanie', '毛帽', 3000),
+    d1_gear_scarf_gloves: gear('scarfGloves', '手套圍巾', 5000),
+    d1_gear_socks: gear('socks', '羊毛襪', 2000),
+    d1_sleep_finish(id) {
+      const missing = missingGear()
+      if (missing) record('missing_winter_gear')
+      s.touched = true
+      return finish(id, missing ? `防寒裝備還缺 ${missing} 項，接下來三天在雪國會持續失溫。` : '防寒四件買齊，早點休息，明天前往高山。',
+        missing ? '總覺得漏買了什麼……明天會不會很冷？' : '裝備齊全！晚安，明天見。', missing ? 'warning' : 'success')
+    },
+
+    // Day 2
+    d2_hida_arrival(id) {
+      step(0, -5)
+      until('12:14')
+      complete(id)
+      return toast('12:14 抵達高山', '新幹線轉特急飛驒號，準時到站。', '好多雪！先去住宿寄放行李。', 'train', marked(id))
+    },
+    d2_takayama_hotel(id) {
+      step(20, 5, 4)
+      s.luggageStored = true
+      complete(id)
+      const named = isResolved(pending(), 'takayamaHotel')
+      return toast('行李寄放完成', `${displayValue(pending(), 'takayamaHotel')}：行李已寄放。${named ? '' : '住宿名稱還沒填，記得補進待補齊任務卡。'}`,
+        '記得 16:30 要領味藏天國的整理券！', 'chime', marked(id))
+    },
+    d2_sanmachi_stroll: id => modal(choices(id, '三町古街怎麼逛？', [
+      ['quick', '逛到 16:20 就去排隊', '趕上 16:30 發券'],
+      ['linger', '每間都逛，逛到 16:55', '可能錯過發券'],
+      ['cancel', '先不逛']
+    ]), '酒藏、煎餅、飛驒牛串都好香。味藏天國 16:30 發整理券。', '要不要先設個 16:10 的鬧鐘？'),
+    d2_ajikura_ticket(id) {
+      const late = s.clock > minutes('16:45')
+      return modal(choices(id, '味藏天國｜整理券', late
+        ? [['wait', '等最後一輪（約 20:45 吃完）', '會錯過點燈入場'], ['skip', '放棄晚餐，先去看點燈', '路上買點東西吃'], ['cancel', '先離開']]
+        : [['take', '領 16:30 整理券（2 位）', '吃飛驒牛晚餐'], ['cancel', '先離開']]),
+      `現在 ${clockText(s.clock)}，前面有 ${s.queue} 組。` + (late ? '熱門時段已經額滿，只剩最後一輪候位。' : '還在頭批名單內。'),
+      late ? '太晚來了……點燈只到 20:30 耶。' : '趕上了！快按「領整理券」。')
+    },
+    d2_hidanosato_lightup(id) {
+      if (s.clock > minutes('20:30')) {
+        step(20, -8, -6)
+        s.missed.push(id)
+        return fall('d2_missed_lightup', '點燈入場到 20:30 為止，抵達時已經結束。', '燈都關了……下次先看點燈再吃飯。')
+      }
+      step(20)
+      until('17:50')
+      step(70, -8, -6)
+      complete(id)
+      return toast('飛驒之里點燈', '暖黃燈光打在合掌屋的雪頂上，倒映在結冰的水池。', '太美了！等等直接搭計程車回去吧。', 'chime', marked(id))
+    },
+    d2_night_bus_trap(id) {
+      step(40, -15, -25)
+      complete(id)
+      return fall('d2_night_bus', '晚上已經沒有巴士，在雪地白等了 40 分鐘。', '好冷……旁邊就有計程車，我們搭車回去！')
+    },
+    d2_taxi_return(id) {
+      step(15, 0, 10)
+      pay(3000)
+      s.luggageStored = true
+      return finish(id, `搭計程車平安回到${displayValue(pending(), 'takayamaHotel')}。`, '明天朝市只能快逛，09:50 要上車喔。')
+    },
+
+    // Day 3
+    d3_miyagawa_market: id => modal(choices(id, '宮川朝市逛多久？', [
+      ['quick', '快速逛，09:20 離開', '趕上 09:50 巴士'], ['linger', '慢慢逛到 10:00', '會錯過巴士'], ['cancel', '先不逛']
+    ]), '蘋果、漬物、熱牛奶……攤位沿著河邊排開。巴士 09:50 發車。', '快逛就好，巴士不等人！'),
+    d3_direct_kanazawa_trap(id) {
+      step(10, -10)
+      complete(id)
+      return fall('d3_direct_kanazawa', '這班直達金澤、不停白川鄉。上車前驗票被司機攔下，趕緊換月台。', '站牌要有「白川郷」才對！')
+    },
+    d3_bus_to_shirakawa(id) {
+      const missed = s.clock > minutes('09:50')
+      if (missed) step(110, -15)
+      else { step(0, -3); until('10:40') }
+      complete(id)
+      if (missed) return fall('d3_missed_0950', `錯過 09:50，改等候補班次，${clockText(s.clock)} 才到白川鄉。`,
+        '時間少了好多，15:55 的車一定要趕上！', 'warning', marked(id))
+      return toast('10:40 抵達白川鄉', '09:50 的巴士準時發車、準時抵達。', '第一件事：先去寄行李！', 'train', marked(id))
+    },
+    d3_coin_locker(id) {
+      s.luggageStored = !s.luggageStored
+      s.slopeWarned = false
+      const stored = s.luggageStored
+      if (stored) { pay(1000); complete(id) }
+      step(5)
+      return toast(stored ? '行李已寄放' : '行李已取回', stored ? '寄物櫃上鎖了，可以輕鬆上展望台。' : '兩個行李箱都拿回來了。',
+        stored ? '出發去展望台！' : '東西都拿齊了嗎？', 'locker', { [id]: { stored, locked: stored, completed: stored } })
+    },
+    d3_observatory_view(id) {
+      const dragging = !s.luggageStored
+      step(dragging ? 90 : 60, dragging ? -40 : -10)
+      complete(id)
+      if (dragging) return fall('d3_luggage_on_slope', '拖著行李箱爬上雪坡，一路打滑，體力大量流失。',
+        '下次一定要先去巴士站寄行李！', 'warning', marked(id))
+      return toast('城山展望台', '整片合掌聚落和飄雪的山谷就在腳下。', '哇——快拍照！', 'shutter', marked(id))
+    },
+    d3_gassho_village: id => modal(choices(id, '合掌村逛到幾點？', [
+      ['return', '15:30 往回走', '有時間領行李、排隊上車'], ['linger', '再多拍幾張，16:00 才走', '會錯過 15:55 巴士'], ['cancel', '先不逛']
+    ]), '茅草屋頂積著厚厚的雪。往金澤的預約巴士 15:55 發車。', '15:45 前要領好行李到月台喔。'),
+    d3_bus_to_kanazawa(id) {
+      if (s.luggageStored) return toast('行李還在寄物櫃！', '兩個行李箱還鎖在寄物櫃裡，先去領回來再上車。',
+        '等一下！我們的行李還在寄物櫃！', 'warning', { d3_coin_locker: { stored: true, locked: true } })
+      const missed = s.clock > minutes('15:55')
+      if (missed) { record('d3_missed_1555'); step(150, -15, -10) }
+      else { step(0, -3); until('17:20') }
+      return finish(id, `${missed ? '等到後面的候補班次，' : ''}${clockText(s.clock)} 抵達金澤，入住${displayValue(pending(), 'kanazawaHotel')}。`,
+        missed ? '好險還有位子……下次要早點回車站。' : '準時到金澤！明天穿和服，好期待。', missed ? 'warning' : 'train')
+    },
+
+    // Day 4
+    d4_karen_kimono(id) {
+      const data = pending(), slot = kimonoSlot(data)
+      const open = ['kimonoTime', 'kimonoPrice'].filter(key => !isResolved(data, key))
+      if (open.length) record('d4_kimono_unconfirmed')
+      const slots = [...new Set(['09:00', '10:30', ...(slot ? [slot] : [])])]
+      return modal({
+        id, title: '花戀和服＋攝影',
+        fields: [
+          { key: 'slot', label: '著裝時段', type: 'radio', value: slot ?? '09:00', options: slots.map(value => ({ value, label: value })) },
+          { key: 'innerwear', label: '和服內搭', type: 'radio', value: 'low_collar', options: [
+            { value: 'low_collar', label: '低領發熱衣' }, { value: 'high_collar', label: '高領發熱衣' }] }
+        ],
+        actions: [{ value: 'confirm', label: '開始著裝', hint: '' }, { value: 'cancel', label: '等一下', hint: '' }]
+      }, `時段：${displayValue(data, 'kimonoTime')}\n雙人總額：${displayValue(data, 'kimonoPrice')}` +
+        (open.length ? '\n店長提醒：還有項目待確認，出發前請跟店家拍板。這次先選一個時段模擬動線。' : ''),
+      open.length ? '時段和金額要記得跟店家確認喔。' : '都確認好了，來挑和服吧！', 'chime',
+      open.length ? { pitfall: 'd4_kimono_unconfirmed', severity: 'reminder', tip: PITFALLS.d4_kimono_unconfirmed.tip } : {})
+    },
+    d4_thin_shoes_trap(id) {
+      step(20, -15, -8)
+      complete(id)
+      return fall('d4_thin_shoes', '薄底草履一踩雪就打滑，腳也凍僵了，只好回店裡換鞋。', '換防滑草履加厚足袋比較安全！')
+    },
+    d4_higashi_chaya(id) {
+      step(90, -8)
+      pay(2000)
+      complete(id)
+      return toast('東茶屋街', '紅褐色木格窗的茶屋街，吃了金箔冰淇淋。', '穿和服走在這裡超有氣氛！', 'chime', marked(id))
+    },
+    d4_kenrokuen_yukitsuri(id) {
+      step(60, -8)
+      pay(700)
+      complete(id)
+      return toast('兼六園・唐崎松雪吊', '一根根繩索從柱頂放射而下，撐起整棵松樹。', '去取景點請攝影師幫我們拍一張！', 'chime', marked(id))
+    },
+    d4_photo_spot: id => modal({ ...choices(id, '選一個構圖', [
+      ['both_yukitsuri', '兩人在前、雪吊完整入鏡', '唐崎松放在畫面中央'], ['too_close', '貼近拍臉', '背景只剩雪'],
+      ['backlit', '背對太陽', '臉會變黑'], ['cancel', '先不拍']
+    ]), kind: 'viewfinder' }, '攝影師架好相機，等你決定構圖。', '要把雪吊整個拍進去！'),
+    d4_kimono_return(id) {
+      step(30, 0, 5)
+      const late = s.clock > minutes('17:00')
+      if (late) record('d4_late_return')
+      s.wearingKimono = false
+      return finish(id, late ? `${clockText(s.clock)} 才歸還，超過了 17:00（遊戲模擬的歸還時間）。` : `${clockText(s.clock)} 準時歸還和服。`,
+        late ? '店家等我們好久，真不好意思……' : '照片一定很好看！', late ? 'warning' : 'success')
+    },
+
+    // Day 5
+    d5_omicho_brunch(id) {
+      step(90, 25, 5)
+      pay(6000)
+      complete(id)
+      return toast('近江町海鮮早午餐', '海鮮丼和現烤扇貝下肚，體力回復。', '吃飽了！上車前先看一下 ICOCA 餘額。', 'success', marked(id, { purchased: true }))
+    },
+    d5_icoca_charger: id => modal({
+      ...choices(id, 'ICOCA 儲值｜チャージ', [
+        ...TOP_UPS.map(n => [n, `每張 +${money(n)}`, `兩張共付 ${money(2 * n)}`]), ['cancel', '結束']
+      ]), kind: 'icoca', balance: s.icocaBalance, required: ICOCA_FARE
+    }, `兩張卡目前各有 ${money(s.icocaBalance)}，這趟每人需要 ${money(ICOCA_FARE)}。`, '兩張卡都要儲到夠喔！'),
+    d5_shinkansen_gate(id) {
+      if (s.icocaBalance < ICOCA_FARE) {
+        // 浪費轉乘時間，但不會拖過 15:19 發車而卡關。
+        step(0, -4)
+        s.clock = Math.max(s.clock, Math.min(s.clock + 5, minutes('15:14')))
+        return fall('d5_icoca_short', `嗶嗶——残高不足。每人需要 ${money(ICOCA_FARE)}，目前各只有 ${money(s.icocaBalance)}。`,
+          '閘門關起來了！快去旁邊的儲值機加值。', 'gate_error', { [id]: { error: true, open: false } })
+      }
+      s.icocaBalance -= ICOCA_FARE
+      step(0, -5)
+      until('16:15')
+      complete(id)
+      return toast('閘門開啟', `每人扣款 ${money(ICOCA_FARE)}，餘額 ${money(s.icocaBalance)}。搭上 15:19 早特7，前往敦賀轉乘。`,
+        '到敦賀要跟著「在來線特急」的指標走。', 'gate_open', { [id]: { open: true, error: false, completed: true } })
+    },
+    d5_tsuruga_wrong_exit(id) {
+      step(10, -8)
+      complete(id)
+      return fall('d5_wrong_exit', '站務員攔下你們：這裡是一般出口，轉乘雷鳥號要走在來線特急通道。', '走錯了！指標要看「サンダーバード」。', 'gate_error')
+    },
+    d5_tsuruga_thunderbird(id) {
+      step(0, 5)
+      until('18:09')
+      return finish(id, `18:09 抵達大阪，入住${displayValue(pending(), 'osakaBayHotel')}。`, '順利轉乘！明天是購物日。', 'train')
+    },
+
+    // Day 6
+    d6_kaiyukan_notice(id) {
+      complete(id)
+      return toast('海遊館休館公告', '公告寫著：1/13（三）海遊館休館日。', '還好有先看！今天專心購物。', 'paper', marked(id))
+    },
+    d6_kaiyukan_trap(id) {
+      step(120, -20)
+      complete(id)
+      return fall('d6_kaiyukan_closed', '海遊館今天公休！白跑一趟大阪港，浪費 2 小時。', '門是關的……公告明明就寫在車站。')
+    },
+    d6_coupon_counter(id) {
+      step(10)
+      s.coupons = ['umeda', 'drugstore', 'electronics']
+      complete(id)
+      return toast('優惠券到手', '領到梅田券、藥妝優惠券和電器優惠券。', '結帳前記得一次拿出來！', 'paper', marked(id))
+    },
+    d6_pick_consumables(id) {
+      step(45, -6)
+      complete(id)
+      return toast('消耗品挑好了', '藥妝、保健品和零食放進第一個籃子。', '衣服要另外放一籃喔。', 'pickup', marked(id, { purchased: true }))
+    },
+    d6_pick_clothes(id) {
+      step(45, -6)
+      complete(id)
+      return toast('衣服挑好了', '外套和鞋包放進第二個籃子。', '這件外套明天就想穿！', 'pickup', marked(id, { purchased: true }))
+    },
+    d6_taxfree_register(id) {
+      const owned = s.coupons.length > 0
+      return modal({
+        id, title: '免稅結帳',
+        fields: [
+          { key: 'checkout', label: '結帳方式', type: 'radio', value: 'separate', options: [
+            { value: 'separate', label: '消耗品與衣服分開結帳' }, { value: 'mixed', label: '全部混在一起結帳' }] },
+          { key: 'coupons', label: '套用梅田券＋藥妝電器優惠券', type: 'toggle', value: owned, disabled: !owned }
+        ],
+        actions: [{ value: 'confirm', label: '結帳', hint: '' }, { value: 'cancel', label: '再逛一下', hint: '' }]
+      }, '兩個籃子都放上櫃台了。' + (owned ? '優惠券也準備好了。' : '你還沒領優惠券。'),
+      owned ? '分兩筆結，優惠券也別忘了。' : '服務台好像可以領優惠券？')
+    },
+
+    // Day 7
+    d7_customs_kiosk(id) {
+      step(10, -2)
+      s.customsScanned = true
+      complete(id)
+      if (did('d7_baggage_drop')) return toast('海關機台已掃描', '兩本護照刷完了，但免稅品已經在託運行李裡；如果被要求查驗，就拿不出商品。',
+        '順序反了……希望不要被抽到查驗。', 'warning', marked(id))
+      return toast('海關確認完成', '兩人護照掃描完成，商品還在手上，可以接受查驗。', '現在可以去託運行李了！', 'scan', marked(id))
+    },
+    d7_baggage_drop(id) {
+      step(20, -3)
+      s.luggageStored = true
+      complete(id)
+      if (!s.customsScanned) return fall('d7_baggage_before_customs',
+        '重大踩雷警告：免稅品已經進了託運輸送帶！海關機台若要求現場查驗，就無法出示商品，可能拿不到退稅。',
+        '等等！我們還沒刷海關機台！', 'warning', marked(id))
+      return toast('行李託運完成', '兩個行李箱上了輸送帶，也領到登機證。', '海關刷過了，安心託運！', 'success', marked(id))
+    },
+    d7_security_boarding(id) {
+      step(0, -5)
+      until('22:30')
+      complete(id)
+      closeDay()
+      const report = tripReport()
+      return outcome('tripComplete', `平安抵達桃園｜總評 ${report.grade}`,
+        `19:55 從關西機場起飛，22:30 抵達桃園。${report.pitfalls.length ? `這趟踩到 ${report.pitfalls.length} 個雷，看看出發前要補強什麼。` : '全程零踩雷！'}`,
+        '到家了！真正的旅行也要這麼順利。', 'fanfare', marked(id), { report })
+    }
+  }
+
+  // ---------- modal 選項（choice 已驗證過） ----------
+  const MODALS = {
+    d2_sanmachi_stroll(id, choice) {
+      const extra = s.luggageStored ? 0 : -10
+      step(0, -8 + extra)
+      until(choice === 'quick' ? '16:20' : '16:55')
+      pay(1500)
+      complete(id)
+      if (choice === 'quick') {
+        s.queue = 6
+        return toast('三町古街散步', '吃了醬油煎餅，16:20 準時收手。', '走吧，去領整理券！', 'chime', marked(id))
+      }
+      s.queue = 42
+      return fall('d2_late_ajikura', '逛到 16:55，味藏天國的頭批整理券已經發完了。', '糟了，整理券！快過去看看。', 'warning', marked(id))
+    },
+    d2_ajikura_ticket(id, choice) {
+      if (choice === 'skip') {
+        step(20)
+        s.missed.push(id)
+        return info('放棄排隊', '買了熱包子邊走邊吃，直接前往飛驒之里。', '至少點燈趕得上！')
+      }
+      step(0, 20, 8)
+      until(choice === 'take' ? '17:30' : '20:45')
+      pay(12000)
+      s.queue = 0
+      complete(id)
+      return choice === 'take'
+        ? toast('整理券到手', '16:30 頭批入座，吃完飛驒牛晚餐是 17:30。', '好好吃！接著去看點燈。', 'success', marked(id))
+        : toast('終於吃到了', '等到最後一輪，吃完已經 20:45。', '好吃是好吃……可是點燈是不是結束了？', 'chime', marked(id))
+    },
+    d3_miyagawa_market(id, choice) {
+      step(0, -3)
+      until(choice === 'quick' ? '09:20' : '10:00')
+      pay(1500)
+      complete(id)
+      return choice === 'quick'
+        ? toast('朝市快逛完成', '買了蘋果和熱牛奶，09:20 往巴士中心走。', '時間剛好！認明「白川郷」的站牌。', 'pickup', marked(id))
+        : fall('d3_missed_0950', '逛到 10:00，09:50 的巴士已經開走了。', '巴士！巴士開走了啦！', 'warning', marked(id))
+    },
+    d3_gassho_village(id, choice) {
+      step(60, s.luggageStored ? -8 : -18)
+      until(choice === 'return' ? '15:30' : '16:00')
+      complete(id)
+      return choice === 'return'
+        ? toast('合掌村散步', '15:30 開始往巴士總站走。', s.luggageStored ? '先去領行李，再去排隊。' : '去月台排隊吧。', 'chime', marked(id))
+        : fall('d3_missed_1555', '拍到 16:00 才發現，15:55 往金澤的巴士已經開走了。', '不是說 15:45 要回到車站嗎！', 'warning', marked(id))
+    },
+    d4_karen_kimono(id, { slot, innerwear }) {
+      const data = pending()
+      const delay = Math.max(0, s.clock - s.dayStart - 30)
+      s.clock = minutes(slot) + delay
+      step(60, -4)
+      s.wearingKimono = true
+      complete(id)
+      const priced = data.kimonoPrice.amount > 0
+      if (priced) pay(data.kimonoPrice.amount)
+      const message = `${slot} 開始著裝，${clockText(s.clock)} 出門。` +
+        (priced ? `雙人總額 ${displayValue(data, 'kimonoPrice')}。` : '金額待確認，這次先不扣款。')
+      if (innerwear === 'high_collar') return fall('d4_innerwear_exposed', message + '高領發熱衣從領口露出來了。',
+        '照片會拍到裡面的領子耶……', 'warning', marked(id))
+      return toast('和服著裝完成', message, '好看！記得換防滑草履。', 'success', marked(id))
+    },
+    d4_photo_spot(id, choice) {
+      if (choice !== 'both_yukitsuri') {
+        const spec = s.modal
+        step(10, -2)
+        return modal(spec, choice === 'too_close' ? '太近了，雪吊完全沒入鏡。換個構圖再拍一張。' : '逆光，兩個人的臉都是黑的。換個構圖再拍一張。',
+          '再試一次！', 'shutter')
+      }
+      step(30, -3)
+      complete(id)
+      return toast('雙人照完成', '兩人和唐崎松雪吊一起入鏡，完美。', '這張要洗出來！', 'shutter', marked(id))
+    },
+    d5_icoca_charger(id, amount) {
+      if (s.icocaBalance + amount > ICOCA_LIMIT) return refuse(`每張卡最多只能存 ${money(ICOCA_LIMIT)}。`)
+      const cost = amount * 2
+      const short = Math.max(0, cost - s.yen)
+      const withdrawn = Math.ceil(short / 10000) * 10000
+      s.yen += withdrawn - cost
+      s.touched = true
+      s.icocaBalance += amount
+      const enough = s.icocaBalance >= ICOCA_FARE
+      if (enough) complete(id)
+      return toast('儲值完成', `${withdrawn ? `現金不足，先到 ATM 提領 ${money(withdrawn)}。` : ''}兩張卡各加 ${money(amount)}，現在各有 ${money(s.icocaBalance)}。`,
+        enough ? '兩張都夠了，可以進站！' : `還差 ${money(ICOCA_FARE - s.icocaBalance)}，再加一次吧。`, 'coin',
+        { [id]: { balance: s.icocaBalance, completed: enough } })
+    },
+    d6_taxfree_register(id, { checkout, coupons }) {
+      if (coupons && !s.coupons.length) return refuse('手上還沒有優惠券，先去優惠券服務台領取。')
+      step(20, -4)
+      const mixed = checkout === 'mixed'
+      const cost = coupons ? 27000 : 30000
+      pay(cost)
+      if (mixed) record('d6_mixed_checkout')
+      if (!coupons) record('d6_coupons_unused')
+      return finish(id, [
+        `結帳 ${money(cost)}（遊戲模擬金額）。`,
+        mixed ? '消耗品和衣服混在同一筆，收據、分裝和海關查驗都會變麻煩。' : '消耗品和衣服分成兩筆，收據清楚、行李也好整理。',
+        coupons ? '優惠券全部用上了。' : '優惠券沒有用到，多花了錢。'
+      ].join(''), mixed ? '全混在一起，明天海關要看怎麼找啊？' : coupons ? '分得清清楚楚，還省了一筆！' : '啊，優惠券忘記用了……',
+      mixed || !coupons ? 'warning' : 'coin')
+    }
+  }
+
+  /** 依目前 modal 的 fields／actions 檢查選項；無效回傳 undefined。 */
+  function readChoice(spec, choice) {
+    if (!spec.fields.length) {
+      const value = choice !== null && typeof choice === 'object' ? choice.action : choice
+      if (value === null || value === undefined) return undefined
+      return spec.actions.find(a => String(a.value) === String(value))?.value
+    }
+    if (choice === null || typeof choice !== 'object') return undefined
+    const result = {}
+    for (const field of spec.fields) {
+      const value = choice[field.key]
+      if (field.type === 'toggle') result[field.key] = value === true
+      else if (field.options.some(o => o.value === value)) result[field.key] = value
+      else return undefined
+    }
+    return result
+  }
+  function run(action) {
+    s.cold = false
+    const result = action()
+    if (s.cold) result.warning = `防寒裝備不足失溫警告：還缺 ${missingGear()} 項，保暖度和體力持續下降。`
+    return result
+  }
+
+  // ---------- 對外介面 ----------
+  const api = {
+    /** 重新開始 7 日連續闖關。 */
+    startCampaign() { reset('campaign', 1, initial); return api.getState() },
+    /** 單日排練：Day 2 起預設防寒裝備齊全，可用 overrides 覆寫。 */
+    loadDay(dayNumber, overrides = {}) {
+      if (!Number.isInteger(dayNumber) || !DAYS[dayNumber]) throw new RangeError('關卡必須是 1–7')
+      reset('practice', dayNumber, overrides)
+      return api.getState()
+    },
+    /** 當天結算後進入隔天，狀態全部繼承；還沒完成或已是最後一天回傳 false。 */
+    nextDay() {
+      if (!s.dayDone || s.day === 7) return false
+      begin(s.day + 1)
+      return true
+    },
+    interact(id) {
+      sync()
+      if (!Object.hasOwn(HANDLERS, id) || !id.startsWith(`d${s.day}_`)) return refuse('今天的場景沒有這個互動點。')
+      if (s.dayDone) return info('今天已經結束', '看完結算就可以前往下一天。')
+      s.modal = null
+      if (did(id) && !REPEATABLE.has(id)) return info('已經完成', '這裡已經處理好了，繼續下一站吧。')
+      if (EXPIRES[id] && did(EXPIRES[id])) return info('不需要了', '已經搭上正確的班次，不用再來這裡。')
+      const [required, reason] = NEEDS[id] ?? [[], '']
+      if (!required.every(passed)) return info('順序還沒到', reason, reason)
+      if (s.missed.includes(id)) return info('已經錯過', '今天來不及了，繼續下一站吧。')
+      return run(() => HANDLERS[id](id))
+    },
+    /**
+     * 送出 modal 選項。單選 modal 給 action 值（或 { action }）；
+     * 有 fields 的 modal 給 { [field.key]: 值 }；任何 modal 都可以給 'cancel'。
+     */
+    applyModalAction(modalId, choice) {
+      const spec = s.modal
+      if (!spec || spec.id !== modalId) return refuse('這個視窗已經關閉，請重新互動。')
+      if (choice === 'cancel' || choice?.action === 'cancel') {
+        s.modal = null
+        return info('先離開', '準備好再回來。')
+      }
+      const value = readChoice(spec, choice)
+      if (value === undefined) return refuse('沒有這個選項。')
+      return run(() => {
+        const result = MODALS[modalId](modalId, value)
+        if (!result.error && result.type !== 'modal') s.modal = null
+        return result
+      })
+    },
+    /** 玩家踏上 Day 3 雪坡時呼叫（可每幀呼叫）：拖著行李只警告一次，其餘回傳 null。 */
+    onSlopeWithLuggage() {
+      if (s.day !== 3 || s.dayDone || s.luggageStored || s.slopeWarned || did('d3_observatory_view')) return null
+      s.slopeWarned = true
+      s.stamina = clamp(s.stamina - 5, 100)
+      return toast('雪坡太滑了！', '拖著大行李箱爬坡，速度只剩 35%，再往上會消耗大量體力。', '先去巴士站寄行李！', 'warning')
+    },
+    /** 移動速度倍率：已寄放 1、平地拖行 0.75、雪坡拖行 0.35。 */
+    getSpeedMultiplier: ({ onSlope = false } = {}) => s.luggageStored ? 1 : onSlope ? .35 : .75,
+    updatePendingConfig(patch) {
+      if (pendingStore) pendingStore.update(patch)
+      else localPending = mergePending(localPending, patch)
+      return api.getState()
+    },
+    getDayReport: dayNumber => structuredClone(s.reports[dayNumber] ?? null),
+    getTripReport: tripReport,
+    getState() {
+      sync()
+      const { date, city, title, temperature, weather, objectives } = DAYS[s.day]
+      const items = listItems(pending())
+      const { thermal, beanie, scarfGloves, socks } = s.winterGear
+      return structuredClone({
+        mode: s.mode, currentDay: s.day, dayTitle: title, date, city, temperature, weather, clock: clockText(s.clock),
+        warmth: s.warmth, warmthMax: warmthMax(), stamina: s.stamina,
+        icocaBalance: s.icocaBalance, yen: s.yen, cardSpent: s.cardSpent,
+        luggageStored: s.luggageStored, winterGear: s.winterGear, wearingKimono: s.wearingKimono,
+        coupons: s.coupons, customsScanned: s.customsScanned, queue: s.queue, dayComplete: s.dayDone,
+        companionAppearance: { hasThermal: thermal, hasBeanie: beanie, hasScarfGloves: scarfGloves, hasSocks: socks, wearingKimono: s.wearingKimono },
+        completed: s.done, pitfallsTriggered: s.pitfalls.map(p => p.id), pitfallsAvoided: s.avoided,
+        objectives: objectives.map(o => ({ ...o, completed: did(o.id), missed: s.missed.includes(o.id) })),
+        pendingItems: items, pendingCount: items.filter(i => !i.resolved).length
+      })
+    }
+  }
+  if (day === undefined) api.startCampaign()
+  else api.loadDay(day, initial)
+  return api
+}
