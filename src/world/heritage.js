@@ -46,6 +46,32 @@ function paperLantern(g, x, y, z, paper) {
   for (const d of sides) rod(g, ink, [x,y+d*.34,z], [x,y+d*.4,z], .108)
 }
 
+function icicles(g,x,y,z,n,alongZ=false) {
+  const cone=new T.ConeGeometry(.047,1,5).rotateZ(Math.PI)
+  const ice=new T.MeshStandardMaterial({color:0xc5e5fc,roughness:.12})
+  for(let i=-n;i<=n;i++){
+    const h=.22+.14*Math.sin(i*5.1+x)
+    sculpt(g,cone,ice,x+(alongZ?0:i*.34),y-h/2,z+(alongZ?i*.34:0)).scale.y=h
+  }
+}
+
+export function steam(x=0,y=0,z=0) {
+  const g=model('湯気')
+  const puffs=Array.from({length:5},()=>{
+    const puff=ball(g,new T.MeshBasicMaterial({color:0xffeee2,transparent:true,depthWrite:false}),x,y,z,.12)
+    puff.userData.moving=true
+    return puff
+  })
+  g.tick=(_,t)=>puffs.forEach((puff,i)=>{
+    const u=(t*.31+i/5)%1
+    puff.position.set(x+.61*u*u,y+1.85*u,z+.1*Math.sin(6*u))
+    puff.scale.setScalar(.08+.39*u)
+    puff.material.opacity=.39*(1-u)
+  })
+  g.tick(0,0)
+  return g
+}
+
 export function machiya(text, red = false) {
   const g = model(red ? '東茶屋・木虫籠' : '三町・町家')
   const timber = surface(red ? 'lattice' : 'cedar')
@@ -60,6 +86,11 @@ export function machiya(text, red = false) {
     for (const x of [-1.9,0,1.9]) {
       const count = red ? 16 : 10
       box(g,pane,x,y,1.98, 1.75,1.53,.05)
+      for(const dy of [-.24,0,.24]) box(g,bark,x,y+dy,2.014,1.75,.024,.014)
+      if(y>3) {
+        box(g,frame,x,y-.84,2.17,1.86,.11,.42)
+        box(g,frost,x,y-.77,2.29,1.79,.052,.16)
+      }
       for (let i=1; i<count; i++) {
         box(g,frame,x+1.76*(i/count-.5),y,2.05, red?.052:.079,1.56,.09)
       }
@@ -96,6 +127,21 @@ export function machiya(text, red = false) {
   sign.position.set(0,2.69,2.41)
   g.add(sign)
   paperLantern(g,2.34,2,2.48,glow(0xff6531))
+  icicles(g,0,5.14,2.55,8)
+  if(/酒|蔵|藏/.test(text)){
+    for(const x of [-2.35,-1.59]){
+      rod(g,0xd8bd86,[x,.03,2.43],[x,.79,2.43],.36)
+      for(const y of [.12,.21,.63,.72]) rod(g,bark,[x,y,2.43],[x,y+.04,2.43],.37)
+      ball(g,0x9e372a,x,.42,2.79,.14,.14,.019)
+    }
+  }
+  if(/牛|寿司|鮨|焼/.test(text)){
+    box(g,bark,1.69,.43,2.43,1.28,.86,.65)
+    box(g,ink,1.69,.9,2.43,1,.08,.46)
+    const plume=steam(1.69,.95,2.43)
+    g.add(plume)
+    g.tick=plume.tick
+  }
   rod(g,bark,[-2,2.91,2.47],[-2,2.31,2.47],.025)
   ball(g,0x464c26,-2,2.16,2.47,.355,.36,.355)
   for (let i=0;i<26;i++) {
@@ -145,34 +191,20 @@ export function gassho(lit = false) {
   for (let i=-3;i<=3;i++) for(const d of sides) {
     rod(g,bark,[d*.4,7.26,i*.89],[-d*.24,8.1,i*.89],.05)
   }
+  for(const s of sides) icicles(g,s*3.22,2.24,0,8,true)
+  box(g,ink,1,6.75,-1,.48,1.94,.48)
+  box(g,frost,1,7.75,-1,.62,.11,.62)
+  const smoke=steam(1,7.86,-1)
+  g.add(smoke)
+  g.tick=smoke.tick
   if(lit){
-    const icicle=new T.ConeGeometry(.065,1,5)
-    const ice=new T.MeshStandardMaterial({color:0xbfeaff})
-    icicle.rotateZ(Math.PI)
-    for(const s of sides) for(let i=-6;i<=6;i++){
-      const length=.29+.16*Math.cos(i*7.7)
-      sculpt(g,icicle,ice,s*3.22,2.24-length/2,i*.46).scale.y=length
-    }
-    box(g,ink,1,6.75,-1,.48,1.94,.48)
-    box(g,frost,1,7.75,-1,.62,.11,.62)
-    const puffs=Array.from({length:4},()=>{
-      const smoke=new T.MeshBasicMaterial({color:0xffeee2,transparent:true,depthWrite:false})
-      const puff=ball(g,smoke,1,7.86,-1,.22)
-      puff.userData.moving=true
-      return puff
-    })
     const spot=new T.SpotLight(0xffac52,105,12,.72,.72)
     spot.position.set(3.8,.51,4.2)
     spot.target.position.set(.85,3.7,.52)
     g.add(spot,spot.target)
     g.tick=(_,t)=>{
       spot.intensity=105+3*Math.sin(t*2.6)
-      puffs.forEach((puff,i)=>{
-        const u=(t*.22+i/4)%1
-        puff.position.set(1+u*u,7.86+2.4*u,-1+.13*Math.sin(6*u))
-        puff.scale.setScalar(.14+.46*u)
-        puff.material.opacity=.4*(1-u)
-      })
+      smoke.tick(_,t)
     }
   }
   return g
@@ -199,6 +231,12 @@ export function yukitsuri() {
     const h=2.08+.51*Math.sin(a*3)+.25*Math.cos(a*7)
     const fork=[.63*r*Math.cos(a),h-.32,.52*r*Math.sin(a)]
     rod(g,bark,trunk[1+i%2],fork,.107)
+    if(i%4===0){
+      const [x,y,z]=fork
+      rod(g,0xa47845,[x,0,z],fork,.055)
+      rod(g,ink,[x,y-.19,z],[x,y-.11,z],.071)
+      ball(g,frost,x,.04,z,.34,.14,.31)
+    }
     for(const d of sides) {
       const b=a+d*tau/64
       const x=r*Math.cos(b), z=r*.84*Math.sin(b), y=h+d*.13
@@ -247,10 +285,70 @@ export function kotojitoro() {
   frustum(g,stone,2.28,.18,.12,.12)
   ball(g,stone,0,2.41,0,.13,.14,.13)
   frustum(g,stone,2.55,.089,.001,.14)
+  ball(g,frost,0,2.54,0,.12,.09,.12)
+  for(const h of [1.39,1.78]) frustum(g,stone,h,.36,.36,.032,6)
   return g
 }
 
 export const archHeight = x => .9*(1-(x/4)**2)
+
+function snowRoof(g,w,d,y){
+  for(const s of sides){
+    const angle=s*.38
+    for(const [dy,color] of [[0,ink],[.14,frost]]){
+      box(g,color,0,y+dy,s*d/4,w,.16,d/2/Math.cos(angle)+.06).rotation.x=angle
+    }
+    icicles(g,0,y-d*.1,s*d/2,Math.floor(w/.74))
+  }
+  rod(g,frost,[-w/2,y+d*.1+.16,0],[w/2,y+d*.1+.16,0],.15)
+}
+
+export function waterPavilion(ctx,x,z){
+  const g=model('内橋亭'), wood=surface('cedar')
+  for(const u of [-2.24,0,2.24]) for(const v of [-1.8,1.8]){
+    rod(g,bark,[u,0,v],[u,3.24,v],.1)
+    for(const d of sides) rod(g,bark,[u,.25,v],[u+d*.55,.86,v],.055)
+  }
+  box(g,wood,0,.94,0,5,.2,4)
+  box(g,wood,0,2,-.37,3.95,2,2.58)
+  for(const s of sides){
+    box(g,bark,0,1.56,s*1.86,5,.08,.1)
+    box(g,glow(0xffcf8b),0,2.1,s*1.31-.37,3.8,1.52,.05)
+    for(let i=-8;i<=8;i++){
+      box(g,bark,i*.23,2.1,s*1.36-.37,.04,1.59,.05)
+      box(g,bark,i*.28,1.29,s*1.86,.045,.55,.05)
+    }
+    for(const h of [1.65,2,2.35,2.7]) box(g,bark,0,h,s*1.36-.37,3.84,.04,.05)
+    paperLantern(g,s*1.86,2.36,1.64,glow(0xff9840))
+  }
+  snowRoof(g,5.85,4.82,3.55)
+  return ctx.put(g,x,z,5,4)
+}
+
+function gate(ctx,x,z,red){
+  const g=model(red?'鳥居':'冠木門'), wood=red?0xb53b23:surface('cedar')
+  for(const s of sides){
+    const u=2.2*s
+    ctx.solid(x+u,z,.62,.62,g.name)
+    box(g,surface('stone'),u,.2,0,.62,.4,.62)
+    rod(g,wood,[u,.4,0],[u,4,0],.21)
+    for(const y of [.51,2.86,3.77]) rod(g,ink,[u,y,0],[u,y+.14,0],.226)
+    if(!red) paperLantern(g,u*.79,2.47,.31,glow(0xffba59))
+  }
+  box(g,wood,0,3.17,0,5.61,.25,.26)
+  box(g,wood,0,3.65,0,.4,.78,.26)
+  box(g,wood,0,4,0,6.15,.29,.42)
+  if(red){
+    for(let i=-6;i<=6;i++){
+      box(g,ink,i*.49,4.2+.008*i*i,0,.51,.17,.62).rotation.z=.033*i
+      box(g,frost,i*.49,4.32+.008*i*i,0,.51,.11,.58).rotation.z=.033*i
+    }
+  } else snowRoof(g,6.44,2.19,4.18)
+  return ctx.put(g,x,z)
+}
+
+export const timberGate=(ctx,x,z)=>gate(ctx,x,z,false)
+export const toriiGate=(ctx,x,z)=>gate(ctx,x,z,true)
 
 export function bridge() {
   const g=model('石橋'), stone=surface('stone')
@@ -266,6 +364,7 @@ export function bridge() {
   }
   for(let i=-4;i<=4;i++) for(const d of sides) {
     box(g,bark,i,archHeight(i)+.42,d*1.23,.13,.96,.13)
+    box(g,0xb38d51,i,archHeight(i)+.86,d*1.23,.17,.065,.17)
     ball(g,frost,i,archHeight(i)+.93,d*1.23,.109,.07,.109)
   }
   return g
@@ -279,6 +378,7 @@ export function pond(rx,rz) {
   for(let i=0;i<38;i++) {
     const a=i*tau/38
     const x=rx*Math.cos(a), z=rz*Math.sin(a)
+    if(Math.abs(z)<1.4) continue // Clear the bridge landings.
     const r=.29+.13*Math.sin(5*a)
     ball(g,0x536478,x,.032,z,r,.19,r*.81)
     ball(g,frost,x,.144,z,r*.95,.124,r*.77)
@@ -292,4 +392,38 @@ export function pond(rx,rz) {
   }
   g.tick=(_,t)=>{ shimmer.opacity=.48+.11*Math.sin(1.65*t) }
   return g
+}
+
+// The zone floor is continuous. Bring the water skin just above it and
+// split the full-width snow caps into two parapets along the X-span bridge.
+export function exposeRiver({group}) {
+  const water=group.children.find(mesh=>mesh.userData.moving)
+  const bankWidth=.48
+  for(const bank of [...group.children]){
+    if(bank===water || bank.scale.y!==.7 || bank.scale.z<5) continue
+    bank.position.x=(bank.scale.x-bankWidth)/2
+    bank.scale.x=bankWidth
+    const opposite=bank.clone()
+    opposite.position.x*=-1
+    group.add(opposite)
+  }
+  water.scale.x-=2*bankWidth
+  water.scale.y=.035
+  const length=water.scale.z
+  const streaks=Array.from({length:Math.ceil(length*.8)},(_,i)=>{
+    const x=Math.sin(i*13.7)*water.scale.x*.45
+    const line=box(group,0x78a5b4,x,0,0,.045,.006,.32+.13*Math.sin(i))
+    line.userData.moving=true
+    return line
+  })
+  const ripple=group.tick
+  group.tick=(dt,t)=>{
+    ripple(dt,t)
+    water.position.y+=.292
+    streaks.forEach((line,i)=>{
+      line.position.y=water.position.y+.02
+      line.position.z=(i*7.31+t*(.65+.12*Math.sin(i)))%length-length/2
+    })
+  }
+  group.tick(0,0)
 }
