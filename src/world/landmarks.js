@@ -130,3 +130,70 @@ export function beacon(){
  p.setVisualState=s=>m.color.set(s.error?0xff5959:s.completed||s.purchased?0x41ffbd:0xffcc66)
  return p
 }
+
+export function streetLamp(){
+  const g = new T.Group(), light = glow(0xffe7aa)
+  rod(g, steel, [0,0,0], [0,5,0], .085)
+  rod(g, glass, [0,0,0], [0,.62,0], .15)
+  rod(g, steel, [0,4,0], [0,4.85,.87], .04)
+  box(g, steel, 0,4.85,.65, .12,.12,1.4)
+  box(g, glass, 0,4.81,1.26, .52,.16,.86)
+  box(g, light, 0,4.71,1.26, .46,.07,.8)
+  for(const y of [1.2,1.34]) box(g,0xf6b737,0,y,0,.18,.07,.18)
+  return g
+}
+
+export function tsuzumimon(){
+  const g = new T.Group(), cedar = 0x9f4724, amber = 0xd58242
+  for(const side of [-1,1]){
+    const x = side*5
+    box(g, steel, x,.16,0, 2,.32,2)
+    // Interwoven timber follows the waist of a hand drum.
+    for(let j=0;j<20;j++){
+      const angle = j*Math.PI/10
+      const point = i => {
+        const t = i/8, a = angle + side*t*1.65
+        const radius = .55 + 2.1*(t-.4)**2
+        return [x+Math.cos(a)*radius, .3+t*6.3, Math.sin(a)*radius]
+      }
+      for(let i=0;i<8;i++) rod(g,j%2 ? cedar : amber,point(i),point(i+1),.103)
+    }
+    for(let i=0;i<3;i++) box(g,cedar,x,6.36+i*.24,0,2.8+i*.85,.22,3+i*.65)
+  }
+  const rise = x => 7.12 + .016*x*x
+  for(let i=-16;i<16;i++){
+    const x = (i+.5)*.5
+    for(const z of [-1.86,0,1.86]){
+      box(g,cedar,x,rise(x),z,.53,.56,.28).rotation.z=Math.atan(.032*x)
+    }
+    box(g,amber,x,rise(x)+.32,0,.32,.22,4.6)
+    box(g,0x403630,x,rise(x)+.5,0,.53,.15,4.8).rotation.z=Math.atan(.032*x)
+  }
+  return g
+}
+
+export function arcadeCanopy(width,length){
+  const g = new T.Group(), r = width/2, bays = Math.ceil(length/5)
+  const roof = new T.MeshStandardMaterial({
+    color:0xbdeaff, transparent:true, opacity:.36, depthWrite:false, side:T.DoubleSide
+  })
+  const vault = part(g,new T.CylinderGeometry(r,r,length,32,1,true,-Math.PI/2,Math.PI),roof,0,5,0)
+  vault.rotation.x = -Math.PI/2
+  vault.scale.z = .58
+  const lamp = glow(0xfff2cf)
+  for(let i=0;i<=bays;i++){
+    const z = length*(i/bays-.5)
+    const rib = part(g,new T.TorusGeometry(r,.092,6,32,Math.PI),ivory,0,5,z)
+    rib.scale.y = .58
+    for(const x of [-r,r]) box(g,ivory,x,2.5,z,.22,5,.22)
+    if(i%2===1){
+      for(const x of [-.34,.34]) rod(g,steel,[x,5+r*.58,z],[x,4.9,z],.018)
+      box(g,lamp,0,4.83,z,1.2,.14,.36)
+    }
+  }
+  for(let i=0;i<=8;i++){
+    const a = i*Math.PI/8
+    box(g,steel,r*Math.cos(a),5+r*.58*Math.sin(a),0,.08,.1,length)
+  }
+  return g
+}

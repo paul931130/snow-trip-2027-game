@@ -340,3 +340,30 @@ export function terminal(){
     rod(g,steel,[s*13,y,-20],[s*13,y,20],.043)
   return g
 }
+
+export function vendingMachine() {
+  const g = group('自動販売機')
+  const red = 0xc51c31, cold = glow(0x66dcff), hot = glow(0xff7331)
+  shell(g, red, 0, .98, 0, 1.28, 1.88, .74)
+  box(g, ink, 0, .06, 0, 1.2, .12, .7)
+  box(g, glow(0xe5f6ff), 0, 1.36, .375, 1.15, .92, .03)
+  const cans = [blue, teal, gold, red, milk, 0x713829, 0x8ac347]
+  for (let row = 0; row < 3; row++) {
+    const y = 1.06 + row * .3
+    box(g, ink, 0, y - .12, .435, 1.14, .065, .105)
+    for (let i = 0; i < cans.length; i++) {
+      const x = (i - 3) * .155
+      rod(g, cans[(i + row * 2) % cans.length], [x,y-.085,.435], [x,y+.075,.435], .053)
+      rod(g, milk, [x,y+.075,.435], [x,y+.087,.435], .05)
+      box(g, milk, x, y, .487, .068, .026, .005)
+      ball(g, row ? cold : hot, x, y-.12, .49, .042, .016, .009)
+    }
+  }
+  panel(g, 'あったかい　¥140', -.205, .76, .383, .69, .14, red)
+  shell(g, ink, .37, .68, .405, .34, .32, .1)
+  box(g, cold, .37, .75, .46, .22, .06, .01)
+  box(g, gold, .37, .61, .46, .15, .035, .02)
+  shell(g, ink, 0, .305, .382, 1.04, .27, .045)
+  box(g, 0x394452, 0, .32, .408, .94, .16, .012)
+  return g
+}
