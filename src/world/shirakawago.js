@@ -137,5 +137,100 @@ function farmhouse(batch,index) {
 export function shirakawago(group) {
   const batch=workshop()
   terminal(batch,group)
+  valley(batch,group)
   return index=>farmhouse(batch,index)
+}
+
+// Only the perimeter outside the playable rectangle receives raised terrain.
+// The far bank rises gradually so the second and third rows remain visible.
+function valley(batch,group) {
+  let state=1001
+  const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+  const {block,peak,tip,finish}=batch(group,'荻町遠景')
+  block(0xc8d8e6,2,-.37,-34,160,.6,205)
+  function cedar(x,y,z,h) {
+    block(timber,x,y+h*.23,z,.12,h*.46,.12)
+    for(let i=0;i<3;i++) {
+      const r=h*(.204-i*.036)
+      tip(i===0?0x182f2f:0x29413f,x,y+h*(.4+i*.18),z,r,h*.48,r)
+      tip(i===2?frost:shade,x,y+h*(.46+i*.18),z,r*.88,h*.398,r*.88)
+    }
+  }
+  for(const s of sides) {
+    for(let row=0;row<4;row++) {
+      const x=2+s*(22+row*8), y=row*1.38
+      block(row%2?0xc6d7e7:0xd4e1eb,x,y-.88,-34,8.04,1.7,114)
+      for(let i=0;i<15;i++) {
+        const z=-84+i*7.2+random()*2
+        if(random()<.29 || (s<0 && row===0)) {
+          cedar(x,y,z,3+random()*6)
+          cedar(x-2,y,z+2,2+random()*4)
+          continue
+        }
+        const w=2.9+random(), h=1.5+random()*.54, rise=w*(.45+random()*.35)
+        const angle=Math.atan2(2*rise,w)
+        block(timber,x,y+h*.47,z,4.3,h,w)
+        peak(0x50362b,x,y+h+rise*.5,z,w,rise,4.3,0,0,Math.PI/2)
+        for(const d of sides) {
+          block(trim,x,y+h+rise*.45,z+d*w*.27,4.85,.31,Math.hypot(w/2,rise)*1.17,0,d*angle)
+          block(frost,x,y+h+rise*.45+.23,z+d*w*.27,4.9,.24,Math.hypot(w/2,rise)*1.18,0,d*angle)
+          for(let k=-1;k<=1;k++) block(0xc5ab83,x+d*2.16,y+h*.63,z+k*.85,.04,.62,.56)
+          block(0xb59670,x+d*2.16,y+h+rise*.27,z,.04,.45,1.1)
+        }
+      }
+    }
+    for(let i=0;i<55;i++) {
+      cedar(2+s*(16.9+random()*1.6),-.1,-81+i*1.68,1+random()*(s<0?9:2.4))
+      cedar(-45+random()*93,0,s>0?10+random()*5:-80-random()*5,4+random()*11)
+    }
+  }
+  finish()
+
+  // Faceted ridges around the long axis of the valley, with an uneven tree line.
+  const vertices=[], colors=[]
+  function triangle(a,b,c,tint) {
+    vertices.push(...a,...b,...c)
+    const color=new T.Color(tint).multiplyScalar(.73+random()*.42)
+    for(let i=0;i<3;i++) colors.push(color.r,color.g,color.b)
+  }
+  for(let layer=0;layer<2;layer++) {
+    const rows=[]
+    for(let i=0;i<120;i++) {
+      const a=Math.PI*i/60, r=48+layer*15+3*Math.cos(a*9)
+      const top=16+layer*12+5*Math.sin(a*7)+2*Math.cos(a*13)+random()*3
+      rows.push([0,.42,.78,1].map(f=>[
+        2+(r+f*8)*Math.cos(a),-1+f*top,-34+(r+40+f*12)*Math.sin(a)
+      ]))
+    }
+    rows.forEach((row,i)=>{
+      const next=rows[(i+1)%rows.length]
+      for(let j=0;j<3;j++) {
+        const tint=layer?[0x607687,0x8497a7,0xccddea][j]:[0x243940,0x354c57,0x546875][j]
+        triangle(row[j],next[j],row[j+1],tint)
+        triangle(next[j],next[j+1],row[j+1],tint)
+      }
+    })
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  group.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
+}
+
+export function snowTrail(path,height) {
+  const {block,drift,finish}=workshop()(path,'城山雪道')
+  for(const s of sides) {
+    for(let i=0;i<44;i++) {
+      const z=-20.25-i*.5,y=height(z),x=-7.5+s*(1.92+.12*Math.sin(i*.39))
+      const lean=Math.atan2(height(z-.25)-height(z+.25),.5)
+      drift(i%4===0?0xc6d7ea:frost,x,y+.05,z,.51,.26+.12*Math.cos(i*.71),.68,0,lean)
+      block(0xb5c7d6,-7.5+s*.77+.18*Math.sin(i*.23),y+.012,z,.39,.014,.5/Math.cos(lean),0,lean)
+      if(i%2===0) drift(0x95adbf,-7.5+s*.16+.16*Math.sin(i*.32),y+.01,z+s*.21,.089,.02,.19,0,lean)
+    }
+    for(let i=0;i<27;i++) {
+      const z=-24-i*1.63
+      drift(frost,1.47+s*(1.66+.24*Math.sin(i)),.05,z,.86,.21+.16*Math.cos(i*3),1.59)
+    }
+  }
+  finish()
 }

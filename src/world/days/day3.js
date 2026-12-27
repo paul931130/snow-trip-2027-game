@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { box, rod, ball, surface } from '../materials.js'
 import { vehicle, lockers, sign } from '../landmarks.js'
-import { shirakawago } from '../shirakawago.js'
+import { shirakawago, snowTrail } from '../shirakawago.js'
 import { stall, stop } from '../shops.js'
 
 function trail({setGroundHeight,group,solid,mark,put}) {
@@ -13,6 +13,7 @@ function trail({setGroundHeight,group,solid,mark,put}) {
     const t = T.MathUtils.clamp((-z-20)/22,0,1)
     return 6*t*t*(3-2*t)
   }
+  snowTrail(path,height)
   setGroundHeight((x,z) => x>=-10 && x<=-5 && z>=-48 ? height(z) : 0)
   for(let i=0;i<44;i++) {
     const z = -20-i*.5, y = height(z), next = height(z-.5)
@@ -32,11 +33,11 @@ function trail({setGroundHeight,group,solid,mark,put}) {
   for(const x of [-10,-5]) {
     solid(x,-34,.55,28.4,'步道護欄')
     for(const z of [-42,-44,-46,-48]) {
-      box(path,cedar,x,3.52,z,.21,7.04,.21)
+      box(path,cedar,x,3.48,z,.115,6.96,.115)
       if(z>-48) rod(path,0x684230,[x,.2,z],[x,5.7,z-2],.11)
     }
-    box(path,cedar,x,6.85,-45,.19,.17,6)
-    box(path,snow,x,6.95,-45,.17,.05,6)
+    box(path,cedar,x,6.85,-45,.15,.09,6)
+    box(path,snow,x,6.91,-45,.14,.04,6)
   }
   solid(-7.5,-48,5,.45,'展望台')
 
@@ -103,8 +104,9 @@ export default function day3(ctx) {
   const village=ctx.zone({
     id:'d3_shirakawago',title:'白川鄉合掌聚落・相逢橋與城山展望台',
     index:1,offset:[0,0],minX:-14,maxX:18,minZ:-75,maxZ:6,
-    spawn:[1.5,-10,0],snowy:true,floorType:'snow',backdrop:'alps-snow',
-    light:{ambient:1.22,sun:1.7,ground:0x8995a6}
+    spawn:[1.5,-10,0],snowy:true,floorType:'snow',backdrop:null,
+    sky:{background:0x91bbd8,fogNear:21,fogFar:108,fogColor:0xc2d6e7},
+    light:{ambient:.96,sun:1.42,ground:0x8995a6}
   })
   const {group,put,side,banner,mark,lodging,solid}=village
   const farmhouse=shirakawago(group)
