@@ -213,3 +213,47 @@ export function stop(text) {
   for(let i=0;i<5;i++) box(g,i===0?0xc14236:navy,0,1.134-.078*i,.117,.732,.022,.017)
   return g
 }
+
+// Local +Z faces the street. Rotate the collision footprints with the shop.
+export function walkInStore(ctx,x,z,width,depth,title,color,turn=0,lobby=false) {
+  const g=ctx.put(new T.Group(),x,z,0,0,turn*Math.PI/2)
+  const a=width/2,b=depth/2,wing=a-2
+  const glass=new T.MeshStandardMaterial({color:0xbbeaff,transparent:true,opacity:.21,depthWrite:false})
+  function wall(mat,u,v,w,d,h=4.6) {
+    box(g,mat,u,h/2,v,w,h,d)
+    if(turn) ctx.solid(x+turn*v,z-turn*u,d,w,title)
+    else ctx.solid(x+u,z+v,w,d,title)
+  }
+  const trim=lobby?surface('cedar'):ivory
+  wall(trim,0,-b,width,.22)
+  box(g,ivory,0,4.65,0,width,.18,depth)
+  box(g,surface(lobby?'cedar':'terrazzo',5,6),0,.012,0,width,.02,depth)
+  panel(g,title,0,3.86,b+.16,width,1.28,color,0xffffff)
+  for(const s of sides){
+    wall(trim,s*a,0,.2,depth)
+    wall(glass,s*(2+wing/2),b,wing,.14)
+    for(const u of [2,a,(a+2)/2]) box(g,navy,s*u,1.65,b,.09,3.3,.19)
+    box(g,glow(0xfff4dc),s*(2+wing/2),1,b+.09,wing,.05,.02)
+    for(let v=2-b;v<b;v+=3.5) box(g,glow(lobby?0xffdd99:0xfffaff),s*a*.48,4.53,v,2,.06,1.1)
+    if(lobby) continue
+    const u=s*(a-.5)
+    wall(navy,u,0,.72,depth-6,2.25)
+    for(let i=0;i<5;i++){
+      const y=.32+i*.42
+      box(g,ivory,u,y,0,.93,.055,depth-6)
+      for(let j=0;j<Math.floor((depth-6)/.57);j++)
+        box(g,colors[(i+j)%6],u-s*.39,y+.17,3.3-b+j*.57,.13,.29,.49)
+    }
+    box(g,new T.MeshStandardMaterial({color:0x96b6cc,metalness:.55,roughness:.08}),s*(a-2),1.44,-b+.14,2,2.7,.06)
+    if(title.includes('藥')) continue
+    const mx=s*(a-1.55),mz=b-1.3
+    wall(navy,mx,mz,1,1,.15)
+    ball(g,ivory,mx,1.91,mz,.17,.21,.18)
+    ball(g,color,mx,1.29,mz,.32,.5,.21)
+    for(const t of sides){
+      rod(g,navy,[mx+t*.14,.16,mz],[mx+t*.12,1,mz],.105)
+      rod(g,color,[mx+t*.26,1.59,mz],[mx+t*.42,.94,mz],.098)
+    }
+  }
+  return g
+}
