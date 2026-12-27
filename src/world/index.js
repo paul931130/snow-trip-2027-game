@@ -3,7 +3,9 @@ import { box, ball, rod, surface, glow, disposeTree, softMap, withSurfaces } fro
 import { place, sign, beacon, snowfall } from './landmarks.js'
 import { hotel } from './shops.js'
 import { ambientPerson } from './npcs.js'
+import { createSkyBackdrop } from './atmosphere.js'
 export { createRideVignette } from './rideVignette.js'
+export { parkedAirliner, buildWalkableFlightBoarding, buildRiverBridge } from './cabins.js'
 import day1 from './days/day1.js'
 import day2 from './days/day2.js'
 import day3 from './days/day3.js'
@@ -20,18 +22,20 @@ function batch(root) {
   for (const child of root.children) {
     if (!child.isMesh || child.name || child.userData.moving || child.material.transparent) continue
     const g = child.geometry, m = child.material
-    if (!['BoxGeometry','CylinderGeometry','SphereGeometry'].includes(g.type)) continue
+    if (!['BoxGeometry', 'CylinderGeometry', 'SphereGeometry'].includes(g.type)) continue
     const key = g.type + JSON.stringify(g.parameters) + (m.map || !m.isMeshStandardMaterial ? m.uuid :
-      [m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,m.metalness,m.roughness].join('/'))
+      [m.color.getHex(), m.emissive.getHex(), m.emissiveIntensity, m.metalness, m.roughness].join('/'))
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(child)
   }
   for (const list of groups.values()) {
     if (list.length < 3) continue
     const instances = new T.InstancedMesh(list[0].geometry, list[0].material, list.length)
-    list.forEach((mesh,i) => {
+    instances.castShadow = true
+    instances.receiveShadow = true
+    list.forEach((mesh, i) => {
       mesh.updateMatrix()
-      instances.setMatrixAt(i,mesh.matrix)
+      instances.setMatrixAt(i, mesh.matrix)
       mesh.removeFromParent()
     })
     root.add(instances)
@@ -39,141 +43,269 @@ function batch(root) {
 }
 
 export function buildDayWorld(dayNumber, pendingConfig = {}) {
-  return withSurfaces(()=>assemble(dayNumber,pendingConfig))
+  return withSurfaces(() => assemble(dayNumber, pendingConfig))
 }
 
-function assemble(dayNumber,pendingConfig) {
-  const build = [null,day1,day2,day3,day4,day5,day6,day7][dayNumber]
+function assemble(dayNumber, pendingConfig) {
+  const build = [null, day1, day2, day3, day4, day5, day6, day7][dayNumber]
   if (!Number.isInteger(dayNumber) || !build) throw new RangeError('Expected day 1–7')
-  const end = [0,48,62,74,59,66,43,32][dayNumber]
+  const end = [0, 48, 62, 74, 59, 66, 43, 32][dayNumber]
   const snowy = dayNumber >= 2 && dayNumber <= 4
   const night = dayNumber <= 2
-  const group = new T.Group(), colliders = [], interactables = [], redraw = [], ticks = []
-  const bounds = {minX:-12,maxX:12,minZ:-end,maxZ:6}
+  const group = new T.Group(), colliders = [], interactables = [], redraw = [], ticks = [], zones = []
+  const bounds = { minX: -12, maxX: 12, minZ: -end, maxZ: 6 }
   const pending = {}
-  const sky = {
-    background:[0,0x172243,0x384469,0xbad9ef,0xc6def2,0xb8d4e2,0xffdcc2,0x91caee][dayNumber],
-    fogColor: night ? 0x475178 : 0xdce9f4, fogNear: snowy ? 16 : 26, fogFar: snowy ? 69 : 85
+  const defaultSky = {
+    background: [0, 0x172243, 0x384469, 0xbad9ef, 0xc6def2, 0xb8d4e2, 0xffdcc2, 0x91caee][dayNumber],
+    fogColor: night ? 0x475178 : 0xdce9f4,
+    fogNear: snowy ? 18 : 28,
+    fogFar: snowy ? 78 : 96
   }
+  const sky = { ...defaultSky }
+  let baseGroundHeight = () => 0
+  const zoneGroundFns = []
+
+  const key = new T.DirectionalLight(night ? 0xffddba : 0xffeed6, night ? 1.45 : 2.15)
+  key.position.set(-14, 24, 12)
+  key.castShadow = true
+  key.shadow.mapSize.set(2048, 2048)
+  key.shadow.camera.near = 1
+  key.shadow.camera.far = 90
+  key.shadow.camera.left = -36
+  key.shadow.camera.right = 36
+  key.shadow.camera.top = 36
+  key.shadow.camera.bottom = -36
+  key.shadow.bias = -0.0006
+  const hemi = new T.HemisphereLight(night ? 0xb5cfff : 0xeaf6ff, night ? 0x75657a : 0xb8a6a1, night ? 1.45 : 1.86)
+  group.add(key, key.target, hemi)
+
   const world = {
-    day:dayNumber,group,sky,bounds,colliders,interactables,
-    spawn:{position:[0,0,4],yaw:0},getGroundHeight:()=>0,
+    day: dayNumber, group, sky, bounds, colliders, interactables, zones,
+    activeZone: null,
+    snowy,
+    spawn: { position: [0, 0, 4], yaw: 0 },
+    getGroundHeight(x, z) {
+      for (const zf of zoneGroundFns) {
+        if (x >= zf.bounds.minX - 1 && x <= zf.bounds.maxX + 1 && z >= zf.bounds.minZ - 1 && z <= zf.bounds.maxZ + 1) {
+          return zf.fn(x - zf.ox, z - zf.oz)
+        }
+      }
+      return baseGroundHeight(x, z)
+    },
+    getZone(id) {
+      return zones.find(z => z.id === id) || null
+    },
+    getZoneAt(x, z, pad = 1.0) {
+      return zones.find(zn =>
+        x >= zn.bounds.minX - pad && x <= zn.bounds.maxX + pad &&
+        z >= zn.bounds.minZ - pad && z <= zn.bounds.maxZ + pad
+      ) || null
+    },
+    setZone(id) {
+      const target = zones.find(z => z.id === id)
+      if (!target) return null
+      world.activeZone = target.id
+      Object.assign(bounds, target.bounds)
+      Object.assign(sky, target.sky)
+      world.snowy = !!target.snowy
+      // Move directional shadow frustum over the active zone center!
+      const cx = (target.bounds.minX + target.bounds.maxX) / 2
+      const cz = (target.bounds.minZ + target.bounds.maxZ) / 2
+      key.position.set(cx - 14, 24, cz + 12)
+      key.target.position.set(cx, 0, cz)
+      key.target.updateMatrixWorld()
+      return target
+    },
     updatePending(patch) {
-      Object.assign(pending,patch)
+      Object.assign(pending, patch)
       for (const fn of redraw) fn(pending)
     },
-    update(dt,elapsed,state={}) {
-      for (const tick of ticks) tick(dt,elapsed,state)
+    update(dt, elapsed, state = {}) {
+      for (const tick of ticks) tick(dt, elapsed, state)
     },
     dispose() {
-      ticks.length = redraw.length = 0
+      ticks.length = redraw.length = zoneGroundFns.length = 0
       group.removeFromParent()
       disposeTree(group)
     }
   }
-  function solid(x,z,w,d,label) {
-    const c = {minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,label}
-    colliders.push(c)
-    return c
-  }
-  const shade = new T.MeshBasicMaterial({map:softMap(),color:0x182334,transparent:true,opacity:.44,depthWrite:false})
-  function put(mesh,x,z,w=0,d=0,yaw=0,y=0) {
-    if (w && d) {
-      solid(x,z,w,d,mesh.name)
-      const shadow = new T.Mesh(new T.PlaneGeometry(w*1.65,d*1.65),shade)
-      shadow.rotation.x=-Math.PI/2
-      place(group,shadow,x,y+.016,z)
+
+  const shade = new T.MeshBasicMaterial({ map: softMap(), color: 0x182334, transparent: true, opacity: 0.42, depthWrite: false })
+
+  function makeScopedHelpers(targetGroup, ox = 0, oz = 0, zoneId = null) {
+    function solid(lx, lz, w, d, label, extra = {}) {
+      const x = ox + lx, z = oz + lz
+      const c = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, label, ...extra }
+      colliders.push(c)
+      return c
     }
-    return place(group,mesh,x,y,z,yaw)
-  }
-  function mark(id,label,kind,mesh,x,z,sublabel='') {
-    const y = world.getGroundHeight(x,z)
-    const ring = put(beacon(),x,z,0,0,0,y)
-    interactables.push({id,label,kind,mesh,position:[x,y+1.1,z],radius:3,sublabel,
-      setVisualState(patch) {
-        mesh.setVisualState?.(patch)
-        ring.setVisualState(patch)
+    function put(mesh, lx, lz, w = 0, d = 0, yaw = 0, y = 0) {
+      const x = ox + lx, z = oz + lz
+      if (w && d) {
+        solid(lx, lz, w, d, mesh.name)
+        const shadow = new T.Mesh(new T.PlaneGeometry(w * 1.55, d * 1.55), shade)
+        shadow.rotation.x = -Math.PI / 2
+        place(targetGroup, shadow, lx, y + 0.016, lz)
       }
-    })
-  }
-  function side(mesh,x,z,width,depth) {
-    return put(mesh,x,z,depth,width,-Math.sign(x)*Math.PI/2)
-  }
-  function lodging(key,fallback,x,z) {
-    const facade = side(hotel(fallback),x,z,7,4)
-    redraw.push(p=>{
-      const value = p[key]
-      facade.setText((typeof value==='string'?value:value?.name)?.trim() || fallback)
-    })
-    return facade
-  }
-  function banner(text,z,w=6,y=4.1,bg=0x123454) {
-    const board = sign(group,text,0,y,z,w,.89,bg)
-    for (const s of [-1,1]) {
-      rod(group,0x34445a,[s*11.7,0,z-.18],[s*11.7,y+.6,z-.18],.1)
-      solid(s*11.7,z-.18,.27,.27,'柱')
+      return place(targetGroup, mesh, lx, y, lz, yaw)
     }
-    box(group,0x3c5261,0,y+.53,z-.18,23.5,.16,.2)
-    return board
-  }
-  function paving(x,z,w,d,type='tenji') {
-    box(group,surface(type,w/.64,d/.64),x,.006,z,w,.012,d)
-  }
-  const key = new T.DirectionalLight(night?0xffddba:0xffeed6,night?1.35:2.05)
-  key.position.set(-12,19,9)
-  group.add(key,new T.HemisphereLight(night?0xb5cfff:0xeaf6ff,night?0x75657a:0xb8a6a1,night?1.45:1.86))
-  const floor = surface(snowy?'cobbles':'terrazzo',9,(end+10)/3)
-  box(group,floor,0,-.16,(6-end)/2,30,.32,end+12)
-  if (snowy) {
-    put(snowfall(32,end+12),0,(6-end)/2)
-    const snow = surface('snow')
-    for (const s of [-1,1]) {
-      for(let i=0;i<end/4+4;i++) {
-        const z = 9-4*i
-        ball(group,snow,16*s,0,z,3.7,1.2+.6*Math.sin(i),4)
-        const h=5+2*Math.sin(37*i+s)
-        for(let j=0;j<3;j++) {
-          const cone = new T.ConeGeometry(2-j*.4,h*.56,9)
-          place(group,new T.Mesh(cone,new T.MeshStandardMaterial({color:0x234c4f})),s*15,h*(.32+.2*j),z)
-          place(group,new T.Mesh(cone,snow),s*15,h*(.37+.2*j),z)
+    function mark(id, label, kind, mesh, lx, lz, sublabel = '', radius = 3) {
+      const x = ox + lx, z = oz + lz
+      const y = world.getGroundHeight(x, z)
+      const ring = put(beacon(), lx, lz, 0, 0, 0, y)
+      interactables.push({
+        id, label, kind, mesh, zoneId,
+        position: [x, y + 1.1, z],
+        radius, sublabel,
+        setVisualState(patch) {
+          mesh.setVisualState?.(patch)
+          ring.setVisualState(patch)
         }
-        ball(group,snow,32*s,-6,z,13,15+5*Math.cos(i),8)
+      })
+    }
+    function side(mesh, lx, lz, width, depth) {
+      return put(mesh, lx, lz, depth, width, -Math.sign(lx || 1) * Math.PI / 2)
+    }
+    function lodging(keyName, fallback, lx, lz, yawOverride = null) {
+      const facade = yawOverride === null
+        ? side(hotel(fallback), lx, lz, 7, 4)
+        : put(hotel(fallback), lx, lz, 7, 4, yawOverride)
+      redraw.push(p => {
+        const value = p[keyName]
+        facade.setText((typeof value === 'string' ? value : value?.name)?.trim() || fallback)
+      })
+      return facade
+    }
+    function banner(text, lz, w = 6, y = 4.1, bg = 0x123454, lx = 0, spanW = 23.5) {
+      const board = sign(targetGroup, text, lx, y, lz, w, 0.89, bg)
+      const half = spanW / 2 - 0.05
+      for (const s of [-1, 1]) {
+        rod(targetGroup, 0x34445a, [lx + s * half, 0, lz - 0.18], [lx + s * half, y + 0.6, lz - 0.18], 0.1)
+        solid(lx + s * half, lz - 0.18, 0.27, 0.27, '柱')
+      }
+      box(targetGroup, 0x3c5261, lx, y + 0.53, lz - 0.18, spanW, 0.16, 0.2)
+      return board
+    }
+    function paving(lx, lz, w, d, type = 'tenji') {
+      box(targetGroup, surface(type, Math.max(1, w / 0.64), Math.max(1, d / 0.64)), lx, 0.008, lz, w, 0.014, d)
+    }
+    function npc(role, lx, lz, range = 0) {
+      put(ambientPerson(role, lx, lz, range), lx, lz)
+    }
+    return { group: targetGroup, ox, oz, solid, put, mark, side, lodging, banner, paving, npc }
+  }
+
+  /**
+   * Creates a physically separated, self-contained 360° 3D Zone (260m apart by default)
+   * with its own floor, sky/fog preset, panoramic horizon backdrop, and local coordinates!
+   */
+  function zone({
+    id,
+    title = id,
+    index = zones.length,
+    offset = [index * 260, 0],
+    minX = -14,
+    maxX = 14,
+    minZ = -36,
+    maxZ = 8,
+    spawn = [0, 4, 0], // [localX, localZ, yaw]
+    floorType = snowy ? 'cobbles' : 'terrazzo',
+    backdrop = snowy ? (night ? 'alps-night' : 'alps-snow') : (night ? 'osaka-night' : 'osaka-sunset'),
+    snowy: zoneSnowy = snowy,
+    indoor = false,
+    sky: zoneSky = {}
+  }) {
+    const [ox, oz] = offset
+    const zGroup = new T.Group()
+    zGroup.name = `zone-${id}`
+    zGroup.position.set(ox, 0, oz)
+    group.add(zGroup)
+
+    const w = maxX - minX, d = maxZ - minZ
+    const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2
+    box(zGroup, surface(floorType, Math.max(2, w / 3.2), Math.max(2, d / 3.2)), cx, -0.16, cz, w + 8, 0.32, d + 8)
+
+    if (!indoor && backdrop) {
+      const horizon = createSkyBackdrop(backdrop, Math.max(w, d) * 0.85 + 28)
+      horizon.position.set(cx, 0, cz)
+      zGroup.add(horizon)
+    }
+    if (zoneSnowy && !indoor) {
+      const flakes = snowfall(w + 10, d + 10)
+      place(zGroup, flakes, cx, 0, cz)
+    }
+
+    const zBounds = { minX: ox + minX, maxX: ox + maxX, minZ: oz + minZ, maxZ: oz + maxZ }
+    const mergedSky = { ...defaultSky, ...zoneSky }
+    const helpers = makeScopedHelpers(zGroup, ox, oz, id)
+    const descriptor = {
+      id,
+      title,
+      index,
+      offset: [ox, oz],
+      localBounds: { minX, maxX, minZ, maxZ },
+      bounds: zBounds,
+      sky: mergedSky,
+      snowy: zoneSnowy,
+      indoor,
+      spawn: {
+        position: [ox + spawn[0], 0, oz + spawn[1]],
+        yaw: spawn[2] ?? 0
       }
     }
-  } else if (dayNumber!==7) {
-    const lamps = glow(0xfff2ce)
-    for (const s of [-1,1]) for(let z=6;z>-end-5;z-=6) {
-      const height = dayNumber===1?12+6*Math.sin(z):7
-      box(group,0x293953,s*14,height/2,z,2,height,6)
-      for(let y=1;y<height;y+=2) for(let i=-2;i<=2;i+=2)
-        box(group,(y+i+z)%3?lamps:0x54718a,s*12.97,y,z+i,.08,1.16,1.55)
-      if(dayNumber!==1 || z<-21) {
-        if(s===1) box(group,0x8494a4,0,6.8,z,26,.35,6)
-        box(group,lamps,s*5,6.57,z,.29,.12,5.8)
-      }
+    zones.push(descriptor)
+
+    helpers.setGroundHeight = fn => {
+      zoneGroundFns.push({ bounds: zBounds, ox, oz, fn })
+      descriptor.spawn.position[1] = world.getGroundHeight(descriptor.spawn.position[0], descriptor.spawn.position[2])
     }
-  }
-  // Terminate sight lines beyond both ends of the walkable strip.
-  for (const z of [10,-end-5]) {
-    if (snowy) {
-      for(let x=-20;x<=20;x+=5)
-        ball(group,surface('snow'),x,-4,z+(z>0?10:-10),9,11+5*Math.cos(x),9)
-    } else {
-      for(let i=-6;i<=6;i++) {
-        box(group,0x45647c,i*2,3.2,z,1.94,6.4,.12)
-        box(group,0xa3b3b9,i*2+1,3.2,z,.09,6.4,.18)
-      }
-      for(const y of [1,3,5]) box(group,0xa3b3b9,0,y,z,26,.1,.2)
+
+    if (zones.length === 1) {
+      world.spawn = { position: [...descriptor.spawn.position], yaw: descriptor.spawn.yaw }
+      world.setZone(id)
     }
+    return { ...helpers, zone: descriptor }
   }
-  function npc(role,x,z,range=0) {
-    put(ambientPerson(role,x,z,range),x,z)
+
+  const initialGroundFn = world.getGroundHeight
+  const rootHelpers = makeScopedHelpers(group, 0, 0, null)
+  build({
+    world, group, redraw, ticks, zone,
+    ...rootHelpers
+  })
+  if (world.getGroundHeight !== initialGroundFn) {
+    const customFn = world.getGroundHeight
+    baseGroundHeight = customFn
+    world.getGroundHeight = initialGroundFn
   }
-  build({world,group,solid,put,mark,side,lodging,banner,paving,redraw,ticks,npc})
+
+  // Fallback legacy backdrop/floor ONLY for single-strip days that didn't call zone()
+  if (zones.length === 0) {
+    const floor = surface(snowy ? 'cobbles' : 'terrazzo', 9, (end + 10) / 3)
+    box(group, floor, 0, -0.16, (6 - end) / 2, 30, 0.32, end + 12)
+    const horizon = createSkyBackdrop(snowy ? (night ? 'alps-night' : 'alps-snow') : (dayNumber === 7 ? 'airport-bay' : night ? 'osaka-night' : 'osaka-sunset'), 68)
+    horizon.position.set(0, 0, (6 - end) / 2)
+    group.add(horizon)
+    if (snowy) rootHelpers.put(snowfall(32, end + 12), 0, (6 - end) / 2)
+  } else {
+    // Re-evaluate zone spawn Y after all ground height functions are registered
+    for (const zn of zones) {
+      zn.spawn.position[1] = world.getGroundHeight(zn.spawn.position[0], zn.spawn.position[2])
+    }
+    world.setZone(zones[0].id)
+    world.spawn = { position: [...zones[0].spawn.position], yaw: zones[0].spawn.yaw }
+  }
+
   world.updatePending(pendingConfig)
-  group.traverse(o=>{
-    if(o.tick) ticks.push(o.tick.bind(o))
-    if(o.isGroup) batch(o)
+
+  // Enable shadow casting/receiving on architectural meshes while keeping batching clean
+  group.traverse(o => {
+    if (o.isMesh && !o.material?.transparent) {
+      o.castShadow = true
+      o.receiveShadow = true
+    }
+    if (o.tick) ticks.push(o.tick.bind(o))
+    if (o.isGroup) batch(o)
   })
   return world
 }

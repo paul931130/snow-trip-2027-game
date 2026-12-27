@@ -15,9 +15,12 @@ const RECIPES = {
   gate_open: { tones: [[1245, 0, .1, 'sine', .22]], noise: [[900, .12, .16, .13]] },
   gate_error: { tones: [[988, 0, .12, 'square', .1], [988, .19, .12, 'square', .1], [988, .38, .12, 'square', .1]] },
   train: { tones: [[277, 0, .55, 'triangle', .13], [349, 0, .55, 'triangle', .11]], noise: [[420, .3, 1.1, .22]] },
+  flight: { tones: [[196, 0, .85, 'sine', .12, 240], [587, .1, .28, 'sine', .14], [440, .4, .38, 'sine', .14]], noise: [[320, .05, 1.2, .19]] },
   shutter: { noise: [[3600, 0, .035, .32], [2300, .08, .05, .26]] },
   paper: { noise: [[4200, 0, .12, .13], [3100, .13, .15, .13]] },
   scan: { tones: [[1568, 0, .08, 'sine', .18], [2093, .16, .13, 'sine', .18]] },
+  step_snow: { noise: [[1650, 0, .065, .085], [920, .02, .055, .07]] },
+  step_tile: { tones: [[165, 0, .035, 'triangle', .05, 95]], noise: [[2400, 0, .03, .045]] },
   fanfare: { tones: [[523, 0, .16, 'triangle', .22], [523, .17, .1, 'triangle', .2], [659, .28, .16, 'triangle', .22], [784, .45, .18, 'triangle', .23], [1047, .64, .75, 'triangle', .25], [659, .64, .75, 'sine', .13]] }
 }
 export const SOUND_NAMES = Object.keys(RECIPES)

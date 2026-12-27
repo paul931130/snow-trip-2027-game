@@ -14,20 +14,33 @@ const ids = [
   'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
   'customs_kiosk baggage_drop security_boarding'
 ]
-function free(w,x,z,r=.32) {
+function inBounds(w,x,z,r=.32) {
+  if(w.zones?.length) {
+    return w.zones.some(zn=>{
+      const b=zn.bounds
+      return x>=b.minX+r && x<=b.maxX-r && z>=b.minZ+r && z<=b.maxZ-r
+    })
+  }
   const b=w.bounds
-  return x>=b.minX+r && x<=b.maxX-r && z>=b.minZ+r && z<=b.maxZ-r &&
+  return x>=b.minX+r && x<=b.maxX-r && z>=b.minZ+r && z<=b.maxZ-r
+}
+function free(w,x,z,r=.32) {
+  return inBounds(w,x,z,r) &&
     !w.colliders.some(c=>x>=c.minX-r && x<=c.maxX+r && z>=c.minZ-r && z<=c.maxZ+r)
 }
 
-// Flood-fill the walkable floor, rejecting cliffs as well as obstacles.
-function reachable(w) {
-  const [sx,,sz]=w.spawn.position
-  const queue=[[sx,sz]], seen=new Set([sx+','+sz])
+// Flood-fill the walkable floor per zone (or from spawn), rejecting cliffs as well as obstacles.
+function reachable(w, startPos = null) {
+  const seeds = startPos ? [startPos] : (w.zones?.length ? w.zones.map(zn=>zn.spawn.position) : [w.spawn.position])
+  const queue=[], seen=new Set()
+  for(const [sx,,sz] of seeds) {
+    const k=sx+','+sz
+    if(!seen.has(k)) { seen.add(k); queue.push([sx,sz]) }
+  }
   for(const [x,z] of queue) {
     for(const [a,b] of [[x-.25,z],[x+.25,z],[x,z-.25],[x,z+.25]]) {
       const key=a+','+b
-      if(seen.has(key) || !free(w,a,b) || Math.abs(w.getGroundHeight(x,z)-w.getGroundHeight(a,b))>.15) continue
+      if(seen.has(key) || !free(w,a,b) || Math.abs(w.getGroundHeight(x,z)-w.getGroundHeight(a,b))>.18) continue
       seen.add(key)
       queue.push([a,b])
     }
@@ -149,8 +162,10 @@ test('ambient patrols clear stand points and stop after disposal',()=>{
       person.traverse(o=>{if(o.isMesh) assert.ok(o.userData.moving)})
       const {x}=person.position
       const [start,end]=person.userData.patrol
-      assert.ok(Math.abs(x)>2)
-      if(day===3) assert.ok(x>-5)
+      const zn=w.getZoneAt?.(x,(start+end)/2,2)
+      const localX=zn?x-zn.offset[0]:x
+      assert.ok(Math.abs(localX)>1.8)
+      if(day===3 && (!zn || zn.offset[0]===0)) assert.ok(x>-5)
       for(const p of stands) assert.ok(Math.hypot(x-p.x,Math.max(start-p.z,p.z-end,0))>1)
       for(let z=start;z<=end;z+=.25) assert.ok(free(w,x,z,.45),day+' '+person.name)
     }

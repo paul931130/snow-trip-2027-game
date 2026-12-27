@@ -1,18 +1,21 @@
 import * as T from 'three'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { applyPbrEnvironment, createBreathEmitter } from '../world/atmosphere.js'
 
 export const EYE_HEIGHT = 1.68
 export const PLAYER_RADIUS = 0.36
 
 const SUBSTEP = 0.15
 const MAX_STEP_UP = 0.35
-const WALK = 3.6
-const RUN = 6.2
+const WALK = 3.8
+const RUN = 6.5
 const TURN = 1.9
 const PITCH_LIMIT = 1.35
 const STICK_RADIUS = 48
-// 旅伴可以站的位置 [右, 前]：優先站在看得到表情的前方，被牆擋住就換邊，最後才退到身後
 const COMPANION_SPOTS = [[1.8, 2.9], [-1.8, 2.9], [1.7, 1.2], [-1.7, 1.2], [1.3, -1.2]]
-// companion.update 固定站在傳入位置的 (右 1.42, 後 1.1)
 const COMPANION_REACH = Math.hypot(1.42, 1.1)
 const COMPANION_ANGLE = Math.atan2(1.42, 1.1)
 
@@ -20,11 +23,36 @@ const clamp = T.MathUtils.clamp
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const floorY = item => item.position[1] - 1.1
 
-export function isFree(world, x, z, radius = PLAYER_RADIUS) {
+function withinAnyBounds(world, x, z, radius) {
+  if (world.zones?.length) {
+    return world.zones.some(zn => {
+      const b = zn.bounds
+      return x >= b.minX + radius && x <= b.maxX - radius && z >= b.minZ + radius && z <= b.maxZ - radius
+    })
+  }
   const b = world.bounds
-  if (x < b.minX + radius || x > b.maxX - radius || z < b.minZ + radius || z > b.maxZ - radius) return false
+  return x >= b.minX + radius && x <= b.maxX - radius && z >= b.minZ + radius && z <= b.maxZ - radius
+}
+
+function nearestBounds(world, x, z) {
+  if (!world.zones?.length) return world.bounds
+  let best = world.zones[0].bounds, bestDist = Infinity
+  for (const zn of world.zones) {
+    const b = zn.bounds
+    const dx = Math.max(b.minX - x, 0, x - b.maxX)
+    const dz = Math.max(b.minZ - z, 0, z - b.maxZ)
+    const d = Math.hypot(dx, dz)
+    if (d < bestDist) {
+      bestDist = d
+      best = b
+    }
+  }
+  return best
+}
+
+export function isFree(world, x, z, radius = PLAYER_RADIUS) {
+  if (!withinAnyBounds(world, x, z, radius)) return false
   const y = world.getGroundHeight(x, z)
-  // world.colliders 執行中會增刪（閘門擋板），所以每次重讀
   for (const c of world.colliders) {
     if (x < c.minX - radius || x > c.maxX + radius || z < c.minZ - radius || z > c.maxZ + radius) continue
     if (c.minY !== undefined && c.minY > y + EYE_HEIGHT) continue
@@ -34,7 +62,6 @@ export function isFree(world, x, z, radius = PLAYER_RADIUS) {
   return true
 }
 
-// 由近到遠逐圈掃描
 function* rings(x, z, max, step) {
   yield [x, z]
   for (let i = 1; i * step <= max + 1e-9; i++) {
@@ -48,7 +75,7 @@ function* rings(x, z, max, step) {
 }
 
 function unstick(world, x, z, radius) {
-  const b = world.bounds
+  const b = nearestBounds(world, x, z)
   const cx = clamp(x, b.minX + radius, b.maxX - radius)
   const cz = clamp(z, b.minZ + radius, b.maxZ - radius)
   if (isFree(world, cx, cz, radius)) return { x: cx, z: cz }
@@ -56,7 +83,6 @@ function unstick(world, x, z, radius) {
   let fallback = null
   for (const [px, pz] of rings(cx, cz, 6, 0.05)) {
     if (!isFree(world, px, pz, radius)) continue
-    // 優先留在同一高度，避免脫困時瞬移上下坡
     if (Math.abs(world.getGroundHeight(px, pz) - y) <= MAX_STEP_UP) return { x: px, z: pz }
     fallback ||= { x: px, z: pz }
   }
@@ -69,7 +95,6 @@ export function resolveMove(world, from, dx, dz, radius = PLAYER_RADIUS) {
   const steps = Math.ceil(Math.hypot(dx, dz) / SUBSTEP)
   const passable = (nx, nz) => isFree(world, nx, nz, radius) &&
     Math.abs(world.getGroundHeight(nx, nz) - world.getGroundHeight(x, z)) <= MAX_STEP_UP
-  // 回傳這一軸可前進的比例；撞到時二分逼近，才不會離牆留一段縫
   const reach = (ax, az) => {
     if (passable(x + ax, z + az)) return 1
     let lo = 0, hi = 1
@@ -99,7 +124,6 @@ export function nearestInteractable(world, player, yaw) {
   for (const item of world.interactables) {
     const dist = Math.hypot(item.position[0] - player.x, item.position[2] - player.z)
     if (dist > item.radius || Math.abs(player.y - floorY(item)) >= 2) continue
-    // 貼得很近時方位沒有意義，所以加權隨距離淡入
     const score = dist + 1.2 * Math.abs(bearingTo(player, yaw, item.position)) * Math.min(1, dist / 0.6)
     if (score < bestScore) {
       best = item
@@ -122,7 +146,6 @@ export function findStandPoint(world, interactable) {
     const dx = center.x - x, dz = center.z - z
     return inside || Math.hypot(dx, dz) < 0.6 ? null : Math.atan2(-dx, -dz)
   }
-  // 機台前只有半公尺時整個畫面都是面板；後面有空間就退一步，看得到全貌
   const stepBack = point => {
     if (face(point.x, point.z) === null) return point
     for (const d of [1.2, 0.8, 0.4]) {
@@ -141,7 +164,6 @@ export function findStandPoint(world, interactable) {
     const y = world.getGroundHeight(x, z)
     if (Math.abs(y - floorY(interactable)) >= MAX_STEP_UP) continue
     const point = { x, z, yaw: face(x, z) ?? 0 }
-    // 互動點彼此靠近時，挑一個站上去真的會選到目標的位置
     if (nearestInteractable(world, { x, y, z }, point.yaw) === interactable) return stepBack(point)
     fallback ||= point
   }
@@ -158,7 +180,6 @@ export function projectPoint(point, camera, width, height) {
   return { x: (scratch.x + 1) / 2 * width, y: (1 - scratch.y) / 2 * height, visible, distance }
 }
 
-/** 算出要餵給 companion.update 的「虛擬玩家」，讓旅伴站到想要的位置並面向真正的玩家。 */
 export function companionAnchor(world, player, yaw) {
   const s = Math.sin(yaw), c = Math.cos(yaw)
   const spots = COMPANION_SPOTS.map(([right, forward]) => ({
@@ -176,10 +197,29 @@ export function createController(options) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  renderer.toneMappingExposure = 1.06
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+
   const scene = new T.Scene()
-  const camera = new T.PerspectiveCamera(68, 1, 0.08, 180)
+  const camera = new T.PerspectiveCamera(68, 1, 0.08, 190)
   camera.rotation.order = 'YXZ'
+
+  const envTarget = applyPbrEnvironment(renderer, scene)
+  const breath = createBreathEmitter()
+  scene.add(breath.mesh)
+
+  // Subtle cinematic bloom on glowing lanterns, neon signs & train headlights
+  let composer = null, bloomPass = null
+  try {
+    composer = new EffectComposer(renderer)
+    composer.addPass(new RenderPass(scene, camera))
+    bloomPass = new UnrealBloomPass(new T.Vector2(1280, 720), 0.2, 0.42, 0.88)
+    composer.addPass(bloomPass)
+    composer.addPass(new OutputPass())
+  } catch {
+    composer = null
+  }
 
   const events = new AbortController()
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal })
@@ -189,11 +229,17 @@ export function createController(options) {
   const stick = { id: null, x: 0, y: 0 }
   const point = new T.Vector3()
   let world = null, companion = null, worldState = {}, targetId = null, nearby = null
-  let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, motion = 0
+  let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, lastStepCycle = 0, motion = 0
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
 
   const locked = () => document.pointerLockElement === canvas
   const unlock = () => { if (locked()) document.exitPointerLock?.() }
+
+  function syncSky() {
+    if (!world) return
+    scene.background = new T.Color(world.sky.background)
+    scene.fog = new T.Fog(world.sky.fogColor, world.sky.fogNear, world.sky.fogFar)
+  }
 
   function look(dx, dy, speed) {
     yaw = wrap(yaw - dx * speed)
@@ -253,17 +299,14 @@ export function createController(options) {
     const click = drag.far < 5 && e.timeStamp - drag.time < 350
     drag = null
     if (!click || !enabled || e.pointerType === 'touch') return
-    // 瀏覽器可能拒絕鎖定（剛按過 Esc、iframe），拖曳環視仍可用
     try {
       canvas.requestPointerLock?.()?.catch?.(() => {})
     } catch {}
   })
   listen(canvas, 'pointercancel', e => { if (drag?.id === e.pointerId) drag = null })
-  // 鎖定是非同步的：完成前視窗已經打開的話，要立刻把游標還給使用者
   listen(document, 'pointerlockchange', () => { if (!enabled) unlock() })
   listen(document, 'mousemove', e => {
     if (!enabled || !locked()) return
-    // 部分瀏覽器鎖定時偶爾回報極大的跳動
     if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return
     look(e.movementX, e.movementY, 0.0023)
   })
@@ -286,8 +329,12 @@ export function createController(options) {
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    const pr = Math.min(window.devicePixelRatio || 1, 2)
+    renderer.setPixelRatio(pr)
     renderer.setSize(w, h, false)
+    composer?.setPixelRatio?.(pr)
+    composer?.setSize?.(w, h)
+    bloomPass?.resolution?.set?.(w, h)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
@@ -298,7 +345,8 @@ export function createController(options) {
 
   function placeCamera() {
     const shaking = !reducedMotion && onSlope && !options.isLuggageStored?.()
-    const bob = reducedMotion ? 0 : Math.sin(phase * 2) * 0.028 * motion
+    const bob = reducedMotion ? 0 : Math.sin(phase * 2) * 0.03 * motion
+    const roll = reducedMotion ? 0 : Math.cos(phase) * 0.0045 * motion
     const sway = shaking ? Math.sin(phase) * 0.04 * motion : 0
     const jolt = shaking ? Math.sin(phase * 3.3) * 0.03 * motion : 0
     camera.position.set(
@@ -306,7 +354,7 @@ export function createController(options) {
       ground + EYE_HEIGHT + bob + jolt,
       player.z - Math.sin(yaw) * sway
     )
-    camera.rotation.set(pitch, yaw, shaking ? Math.sin(phase) * 0.018 * motion : 0)
+    camera.rotation.set(pitch, yaw, shaking ? Math.sin(phase) * 0.018 * motion : roll)
     camera.updateMatrixWorld()
   }
 
@@ -332,7 +380,6 @@ export function createController(options) {
 
     const next = resolveMove(world, player, velocity.x * dt, velocity.z * dt, PLAYER_RADIUS)
     const dx = next.x - player.x, dz = next.z - player.z
-    // 被牆擋住的分量要歸零，否則離開牆面時會突然加速
     if (Math.abs(dx) < Math.abs(velocity.x * dt) - 1e-6) velocity.x = dx / dt
     if (Math.abs(dz) < Math.abs(velocity.z * dt) - 1e-6) velocity.z = dz / dt
     player.x = next.x
@@ -343,6 +390,14 @@ export function createController(options) {
     motion += (Math.min(1, travel / (dt * WALK)) - motion) * ease
     phase += Math.min(travel, RUN * dt) * 3.6
     ground += (player.y - ground) * (1 - Math.exp(-12 * dt))
+
+    const stepCount = Math.floor(phase / Math.PI)
+    if (stepCount > lastStepCycle && travel > 0.015) {
+      lastStepCycle = stepCount
+      const activeZone = world.getZone?.(world.activeZone)
+      const snowyFloor = activeZone ? activeZone.snowy && !activeZone.indoor : !!world.snowy
+      options.onFootstep?.(snowyFloor ? 'snow' : 'tile')
+    }
   }
 
   function report() {
@@ -359,7 +414,7 @@ export function createController(options) {
       bubble = project()
     }
     const goal = targetId && world.interactables.find(item => item.id === targetId)
-    if (goal) {
+    if (goal && (!goal.zoneId || !world.activeZone || goal.zoneId === world.activeZone)) {
       point.fromArray(goal.position)
       target = {
         id: goal.id,
@@ -369,11 +424,18 @@ export function createController(options) {
         screen: project()
       }
     }
+    const activeZone = world.getZone?.(world.activeZone)
     options.onFrame?.({
       nearby, prompt, bubble, target, yaw, onSlope,
+      zoneTitle: activeZone?.title ?? null,
       moving: Math.hypot(velocity.x, velocity.z) > 0.15,
       pointerLocked: locked()
     })
+  }
+
+  function renderFrame() {
+    if (composer) composer.render()
+    else renderer.render(scene, camera)
   }
 
   function step(dt) {
@@ -381,7 +443,8 @@ export function createController(options) {
     dt = clamp(dt, 0, 0.1)
     elapsed += dt
     if (dt > 0) move(dt)
-    onSlope = world.day === 3 && player.y > 0.15
+    const activeZone = world.getZone?.(world.activeZone)
+    onSlope = world.day === 3 && Math.abs(player.x - (-7.5)) < 3 && player.y > 0.15
     if (onSlope && !options.isLuggageStored?.()) options.onSlope?.()
     if (companion) {
       const anchor = companionAnchor(world, player, yaw)
@@ -389,9 +452,11 @@ export function createController(options) {
     }
     world.update(dt, elapsed, worldState)
     placeCamera()
+    const coldBreath = !reducedMotion && enabled && (activeZone ? (activeZone.snowy && !activeZone.indoor) : (world.day >= 2 && world.day <= 4))
+    breath.update(dt, camera, coldBreath)
     nearby = nearestInteractable(world, player, yaw)
     report()
-    renderer.render(scene, camera)
+    renderFrame()
   }
 
   function setPose(pose) {
@@ -401,10 +466,33 @@ export function createController(options) {
     pitch = clamp(pose.pitch ?? 0, -PITCH_LIMIT, PITCH_LIMIT)
     velocity.x = velocity.z = turn = motion = 0
     if (!world) return
+    const entered = world.getZoneAt?.(player.x, player.z)
+    if (entered && entered.id !== world.activeZone) {
+      world.setZone(entered.id)
+      syncSky()
+    }
     player.y = ground = world.getGroundHeight(player.x, player.z)
-    onSlope = world.day === 3 && player.y > 0.15
+    onSlope = world.day === 3 && Math.abs(player.x - (-7.5)) < 3 && player.y > 0.15
     placeCamera()
     nearby = nearestInteractable(world, player, yaw)
+  }
+
+  function goToZone(zoneId, poseOverride = null) {
+    const zn = world?.setZone?.(zoneId)
+    if (!zn) return false
+    syncSky()
+    const [sx, , sz] = zn.spawn.position
+    setPose({
+      x: poseOverride?.x ?? sx,
+      z: poseOverride?.z ?? sz,
+      yaw: poseOverride?.yaw ?? zn.spawn.yaw,
+      pitch: 0
+    })
+    if (companion) {
+      const anchor = companionAnchor(world, player, yaw)
+      companion.group.position.set(anchor.spot.x, world.getGroundHeight(anchor.spot.x, anchor.spot.z), anchor.spot.z)
+    }
+    return true
   }
 
   function loop(time) {
@@ -430,8 +518,7 @@ export function createController(options) {
       nearby = targetId = null
       clearInput()
       if (!world) return
-      scene.background = new T.Color(world.sky.background)
-      scene.fog = new T.Fog(world.sky.fogColor, world.sky.fogNear, world.sky.fogFar)
+      syncSky()
       scene.add(world.group)
       if (companion) scene.add(companion.group)
       const [x, , z] = world.spawn.position
@@ -447,17 +534,24 @@ export function createController(options) {
     },
     setTarget(id) { targetId = id },
     setPose,
+    goToZone,
     moveNear(id) {
       const item = world?.interactables.find(entry => entry.id === id)
       if (!item) return false
+      if (item.zoneId && world.activeZone !== item.zoneId) {
+        world.setZone(item.zoneId)
+        syncSky()
+      }
       setPose({ ...findStandPoint(world, item), pitch: 0 })
       return true
     },
-    getPose: () => ({ x: player.x, y: player.y, z: player.z, yaw, pitch }),
+    getPose: () => ({ x: player.x, y: player.y, z: player.z, yaw, pitch, zone: world?.activeZone ?? null }),
     getNearby: () => nearby,
     capture({ width = 960 } = {}) {
-      // 先重畫，確保截到的是目前視角
-      renderer.render(scene, camera)
+      const wasBreath = breath.mesh.visible
+      breath.mesh.visible = false
+      renderFrame()
+      breath.mesh.visible = wasBreath
       if (canvas.width <= width) return canvas.toDataURL('image/jpeg', 0.85)
       const small = document.createElement('canvas')
       small.width = width
@@ -479,6 +573,9 @@ export function createController(options) {
       observer?.disconnect()
       clearInput()
       unlock()
+      breath.dispose()
+      composer?.dispose?.()
+      envTarget?.dispose?.()
       renderer.dispose()
     }
   }
