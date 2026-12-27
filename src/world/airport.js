@@ -1,0 +1,244 @@
+import * as T from 'three'
+import { box, rod, ball, glow, surface } from './materials.js'
+import { baggage, sign } from './landmarks.js'
+
+const ink = 0x152637, milk = 0xeff5f6, blue = 0x1356a8, teal = 0x00888b, amber = 0xffd75a
+const sides = [-1, 1]
+
+export function securityLane(title='保安檢查　SECURITY'){
+  const g=new T.Group(), steel=surface('metal')
+  for(const s of [-1,1]){
+    box(g,steel,s*1.17,1.42,0,.32,2.84,1.17)
+    box(g,glow(0x32f5c6),s*1.17,1.46,.591,.067,2.37,.015)
+    box(g,0x124272,s*2.42,.58,0,2.15,1.16,1.92)
+    for(let i=0;i<13;i++){
+      const z=-.864+i*.144
+      rod(g,steel,[s*1.39,1.183,z],[s*3.47,1.183,z],.065)
+    }
+    box(g,0x1d3148,s*2.42,1.854,-.356,2.13,1.287,.734)
+    box(g,0x0f1828,s*2.42,1.695,.031,1.57,.807,.044)
+    for(let i=-3;i<=3;i++) box(g,0x253349,s*2.42+i*.206,1.724,.071,.193,.794,.041)
+  }
+  box(g,steel,0,2.92,0,2.677,.311,1.17)
+  sign(g,title,0,2.92,.614,3.67,.54)
+  return g
+}
+
+/** 入國審查區的共同自助機：掃描護照與 QR code。 */
+export function entryKiosk() {
+  const g = new T.Group()
+  g.name = '共同自助機'
+  box(g, ink, 0, .06, 0, .9, .12, .7)
+  box(g, milk, 0, .62, 0, .72, 1.1, .5)
+  box(g, teal, 0, .62, .256, .5, .9, .02)
+  const top = new T.Group()
+  top.position.set(0, 1.42, .06)
+  top.rotation.x = -.2
+  g.add(top)
+  box(top, ink, 0, 0, 0, .94, .66, .09)
+  const status = sign(top, 'Visit Japan Web\nQRコード → 旅券', 0, .06, .06, .84, .42, 0x0c3350, milk)
+  box(top, glow(0x58ffe3), 0, -.24, .05, .5, .05, .01)
+  rod(g, ink, [0, 1.7, -.1], [0, 2.02, -.1], .03)
+  ball(g, ink, 0, 2.05, -.04, .1)
+  ball(g, glow(0x7be0ff), 0, 2.05, .05, .04)
+  g.setVisualState = ({ completed }) => { if (completed) status.setText('確認完了\nCOMPLETED') }
+  return g
+}
+
+/** 審查櫃檯：一整排，中間留通道。 */
+export function immigrationBooth(number) {
+  const g = new T.Group()
+  g.name = '審查櫃檯'
+  box(g, surface('metal'), 0, .55, 0, 1.5, 1.1, 1.9)
+  box(g, milk, 0, 1.14, 0, 1.6, .08, 2)
+  for (const s of sides) box(g, new T.MeshStandardMaterial({ color: 0x9fd4e6, transparent: true, opacity: .3, depthWrite: false }), s * .74, 1.62, 0, .05, .9, 1.8)
+  box(g, ink, 0, 2.2, .5, 1.5, .5, .12)
+  sign(g, `入国審査 ${number}`, 0, 2.2, .57, 1.4, .42, 0x0b5a3c, milk)
+  return g
+}
+
+/** 行李轉盤：行李沿跑道形軌道移動，our-luggage 是兩人的箱子。 */
+export function carousel(title) {
+  const g = new T.Group()
+  g.name = '行李轉盤'
+  const half = 3.2, r = 1.5, lap = 4 * half + 2 * Math.PI * r
+  const at = d => {
+    d = (d % lap + lap) % lap
+    if (d < 2 * half) return [d - half, r, 0]
+    d -= 2 * half
+    if (d < Math.PI * r) return [half + r * Math.sin(d / r), r * Math.cos(d / r), d / r]
+    d -= Math.PI * r
+    if (d < 2 * half) return [half - d, -r, Math.PI]
+    d -= 2 * half
+    return [-half - r * Math.sin(d / r), -r * Math.cos(d / r), Math.PI + d / r]
+  }
+  const steel = surface('metal')
+  const slats = 44
+  for (let i = 0; i < slats; i++) {
+    const [x, z, yaw] = at(i * lap / slats)
+    box(g, i % 2 ? 0x2b3440 : 0x36414f, x, .42, z, lap / slats + .06, .08, 1).rotation.y = yaw
+    box(g, steel, x, .19, z, lap / slats + .06, .38, .8).rotation.y = yaw
+  }
+  box(g, steel, 0, .5, 0, 2 * half, .7, 1.6)
+  rod(g, ink, [0, .8, 0], [0, 2.9, 0], .09)
+  for (const s of sides) sign(g, title, 0, 3.1, s * .08, 4.4, .8, 0x0a1c2b, amber, s < 0 ? Math.PI : 0)
+  const bags = []
+  const suitcase = (parent, color, dx = 0) => {
+    box(parent, color, dx, .36, 0, .5, .66, .34)
+    for (const k of [-.14, 0, .14]) box(parent, 0xffffff, dx + k, .36, .175, .03, .56, .01)
+    box(parent, ink, dx, .73, 0, .22, .07, .05)
+  }
+  for (let i = 0; i < 8; i++) {
+    const bag = new T.Group()
+    if (i === 0) {
+      bag.name = 'our-luggage'
+      suitcase(bag, 0xe86f32, -.29)
+      suitcase(bag, 0x287978, .29)
+    } else suitcase(bag, [0x34445a, 0x7a2f3b, 0x5d6b3a, 0x494066][i % 4])
+    bag.traverse(o => { o.userData.moving = true })
+    g.add(bag)
+    bags.push(bag)
+  }
+  g.tick = (dt, t) => bags.forEach((bag, i) => {
+    const [x, z, yaw] = at(t * .45 + i * lap / bags.length)
+    bag.position.set(x, .47, z)
+    bag.rotation.y = yaw
+  })
+  g.tick(0, 0)
+  g.setVisualState = ({ completed }) => { if (completed) bags[0].visible = false }
+  return g
+}
+
+/** 海關出口：兩側檢查台，中間通道通往到達大廳。 */
+export function customsExit() {
+  const g = new T.Group()
+  g.name = '海關'
+  for (const s of sides) {
+    box(g, surface('metal'), s * 2.1, .5, 0, 1.5, 1, 2.2)
+    box(g, milk, s * 2.1, 1.03, 0, 1.6, .07, 2.3)
+    box(g, glow(0x36f0a0), s * 1.3, 1.4, 0, .05, 2.8, .1)
+  }
+  box(g, ink, 0, 3.05, 0, 5.9, .72, .3)
+  sign(g, '税関　CUSTOMS　→　到着ロビー', 0, 3.05, .16, 5.6, .6, 0x00685a, milk)
+  return g
+}
+
+/** 重玩捷徑的立牌。 */
+export function skipStand() {
+  const g = new T.Group()
+  g.name = '略過機場立牌'
+  for (const s of sides) rod(g, ink, [s * .5, 0, 0], [s * .5, 1.9, 0], .04)
+  sign(g, '重玩捷徑\n略過機場 → 關西', 0, 1.35, .03, 1.5, .9, blue, amber)
+  return g
+}
+
+/** 把 x 範圍內的牆蓋起來，只留中央通道；同時擋住玩家。 */
+function wallWithGap(zone, z, halfWidth, gap, height, material, label) {
+  const w = halfWidth - gap
+  for (const s of sides) {
+    box(zone.group, material, s * (gap + w / 2), height / 2, z, w, height, .2)
+    zone.solid(s * (gap + w / 2), z, w, .3, label)
+  }
+}
+
+function hallShell(zone, { halfWidth, from, to, height, wall }) {
+  const depth = from - to, mid = (from + to) / 2
+  for (const s of sides) {
+    box(zone.group, wall, s * halfWidth, height / 2, mid, .24, height, depth)
+    zone.solid(s * halfWidth, mid, .4, depth, '牆')
+    for (let z = from - 2; z > to; z -= 5) box(zone.group, 0xb9c6d2, s * (halfWidth - .2), height / 2, z, .3, height, .3)
+  }
+  box(zone.group, wall, 0, height / 2, to, halfWidth * 2, height, .24)
+  zone.solid(0, to, halfWidth * 2, .4, '牆')
+  box(zone.group, 0xe9eff3, 0, height, mid, halfWidth * 2, .2, depth)
+  for (let z = from - 2; z > to; z -= 4) for (const x of [-.6, 0, .6]) {
+    box(zone.group, glow(0xfff8e6), x * halfWidth, height - .13, z, halfWidth * .34, .06, .3)
+  }
+}
+
+/** 牆上的自動門，表示動線繼續往前。 */
+function backDoor(group, z, text, bg) {
+  box(group, 0x5d6b7a, 0, 1.5, z, 4.4, 3, .1)
+  for (const s of sides) box(group, glow(0xbfe6f5), s * 1.02, 1.4, z + .07, 1.9, 2.7, .04)
+  for (const x of [-2.1, 0, 2.1]) box(group, 0x34424f, x, 1.45, z + .1, .1, 2.9, .06)
+  sign(group, text, 0, 3.5, z + .1, 6.4, .74, bg, 0xffffff)
+}
+
+export function buildTaoyuanHall(zone) {
+  const { group, put, mark, solid, npc, paving } = zone
+  const glass = new T.MeshStandardMaterial({ color: 0x9fd4e6, transparent: true, opacity: .28, depthWrite: false })
+
+  // 車道旁的出境入口：開場站在門外
+  box(group, 0x39424d, 0, .004, 13.4, 36, .02, 4)
+  box(group, 0xd9e1e8, 0, 5.2, 4.4, 26, .3, 7)
+  for (const x of [-11, -5.5, 5.5, 11]) {
+    rod(group, 0x8d9aa7, [x, 0, 6.6], [x, 5.1, 6.6], .16)
+    solid(x, 6.6, .4, .4, '柱')
+  }
+  paving(0, 4, .45, 6)
+  wallWithGap(zone, 1, 14, 2.1, 5, glass, '入口玻璃')
+  for (let x = -13; x <= 13; x += 2.6) if (Math.abs(x) > 2.1) box(group, 0x6a7988, x, 2.5, 1, .12, 5, .26)
+  for (const s of sides) box(group, 0x6a7988, s * 2.1, 1.6, 1, .16, 3.2, .3)
+  box(group, 0x6a7988, 0, 3.2, 1, 4.3, .16, .3)
+  sign(group, '桃園國際機場　第一航廈', 0, 4.35, 1.2, 9.4, 1, 0x0b2342, 0xffffff)
+  sign(group, '出境 DEPARTURES', 0, 3.5, 1.2, 3.8, .46, 0x0b2342, amber)
+
+  hallShell(zone, { halfWidth: 14, from: 1, to: -31, height: 6.4, wall: 0xe4eaee })
+  sign(group, '出境航班 DEPARTURES\n14:40　大阪關西 KIX　　報到中\n櫃檯・登機門：以當日看板為準', 0, 4.5, -5, 8.4, 2, 0x091825, amber)
+  for (const s of sides) rod(group, 0x6a7988, [s * 3.6, 5.5, -5.06], [s * 3.6, 6.4, -5.06], .05)
+
+  const desk = put(baggage(), -7, -13, 5, 2)
+  mark('d1_tpe_checkin', '航空公司報到與託運', 'kiosk', desk, -7, -11.2, '護照、行李')
+  const neighbour = put(baggage(), 7, -13, 5, 2)
+  neighbour.name = '隔壁航空公司櫃檯'
+  for (const s of sides) {
+    const x = -7 + s * 2.9
+    solid(x, -9.6, .3, 3, '排隊欄杆')
+    for (const z of [-8.2, -9.6, -11]) rod(group, 0x33465e, [x, 0, z], [x, 1, z], .042)
+    box(group, 0x284fab, x, .945, -9.6, .024, .1, 2.8)
+  }
+  npc('staff', -7.6, -14.8)
+  npc('tourist', 5, -8, 2)
+  npc('tourist', 10.5, -19, 2)
+
+  mark('d1_skip_airport', '略過機場流程（重玩用）', 'transit', put(skipStand(), 5.6, -1.6, 1.2, .3, -.5), 4.9, -.3, '直接到關西到達大廳')
+
+  wallWithGap(zone, -23, 14, 3.7, 6.4, 0xcfd8df, '安檢隔牆')
+  const lane = put(securityLane('安全檢查・證照查驗'), 0, -23)
+  for (const s of sides) solid(s * 2.3, -23, 2.6, 1.85, '安檢輸送帶')
+  mark('d1_tpe_security', '安檢與證照查驗', 'gate', lane, 0, -21.4, '前往登機門')
+  sign(group, '↑ 出境安檢・證照查驗　往登機門', 0, 4.5, -22.8, 7, .8, 0x154580)
+  npc('staff', 3.6, -20.6)
+  backDoor(group, -30.8, '登機門　GATES', 0x0b2342)
+}
+
+export function buildKansaiEntry(zone) {
+  const { group, put, mark, solid, npc, paving } = zone
+  hallShell(zone, { halfWidth: 13, from: 8, to: -42, height: 5.4, wall: 0xdfe7ea })
+  box(group, 0xdfe7ea, 0, 2.7, 8, 26, 5.4, .24)
+  sign(group, '↑ 入国審査　IMMIGRATION', 0, 4.4, 2.6, 7.4, .8, 0x0b5a3c, 0xffffff)
+  paving(0, -1, .45, 13)
+
+  // 1. 共同自助機與審查櫃檯
+  const kiosk = put(entryKiosk(), 1.9, -5, .9, .7)
+  for (const x of [-7.6, -5.4, -3.2, 4.1, 6.3, 8.5]) put(entryKiosk(), x, -5, .9, .7)
+  mark('d1_kix_immigration', '入境審查：掃描護照與 QR code', 'kiosk', kiosk, 1.9, -3.5, 'Visit Japan Web')
+  ;[-9.4, -6.2, -3, 3, 6.2, 9.4].forEach((x, i) => put(immigrationBooth(i + 1), x, -10.5, 1.6, 2))
+  wallWithGap(zone, -13, 13, 2.2, 2.2, 0xb9c6d2, '審查區隔牆')
+  sign(group, '手荷物受取所　BAGGAGE CLAIM　↑', 0, 4.2, -12.8, 7.4, .8, 0x123454, amber)
+  npc('staff', -4.6, -8)
+
+  // 2. 行李轉盤
+  const belt = put(carousel('14:40 台北桃園 TPE　手荷物'), -5, -21, 9.6, 4.2)
+  mark('d1_kix_baggage', '領取託運行李', 'kiosk', belt, -3.4, -17.6, '核對行李條')
+  put(carousel('手荷物受取　2'), 7, -26, 9.6, 4.2, Math.PI / 2).scale.setScalar(.8)
+  npc('tourist', 4, -16.4, 1)
+
+  // 3. 海關
+  wallWithGap(zone, -35, 13, 3, 5.4, 0xcfd8df, '海關隔牆')
+  const exit = put(customsExit(), 0, -35)
+  for (const s of sides) solid(s * 2.1, -35, 1.6, 2.3, '檢查台')
+  mark('d1_kix_customs', '過海關，前往到達大廳', 'gate', exit, 0, -32.6, '拿好行李')
+  npc('staff', -4, -32)
+  backDoor(group, -41.8, '到着ロビー　ARRIVALS', 0x123454)
+}

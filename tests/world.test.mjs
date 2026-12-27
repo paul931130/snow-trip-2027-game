@@ -6,7 +6,7 @@ import { findStandPoint, nearestInteractable, PLAYER_RADIUS } from '../src/game/
 import { DynamicSign, surface } from '../src/world/materials.js'
 
 const ids = [
-  'board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
+  'tpe_checkin tpe_security skip_airport kix_immigration kix_baggage kix_customs board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
   'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
@@ -180,6 +180,27 @@ test('ambient patrols clear stand points and stop after disposal',()=>{
     w.update(.1,2)
     assert.deepEqual(pose(),after)
   }
+})
+test('Day 1 opens at the Taoyuan entrance and walks through both airports',()=>{
+  const w=buildDayWorld(1)
+  assert.deepEqual(w.zones.map(z=>z.id),['d1_tpe_hall','d1_tpe_flight','d1_kix_entry','d1_kix_arrival','d1_osaka_umeda'])
+  assert.equal(w.activeZone,'d1_tpe_hall')
+  assert.match(labels(w),/第一航廈/)
+  assert.doesNotMatch(labels(w),/Gate B6/)
+  // 每一區都要能從自己的入口走到該區所有互動點
+  for(const zn of w.zones) {
+    const paths=reachable(w,zn.spawn.position)
+    for(const item of w.interactables.filter(i=>i.zoneId===zn.id)) {
+      const [x,,z]=item.position
+      assert.ok(paths.some(([a,b])=>Math.hypot(a-x,b-z)<item.radius*.6),item.id)
+    }
+  }
+  const claim=w.interactables.find(i=>i.id==='d1_kix_baggage')
+  const ours=claim.mesh.getObjectByName('our-luggage')
+  assert.ok(ours.visible)
+  claim.setVisualState({completed:true})
+  assert.equal(ours.visible,false)
+  w.dispose()
 })
 test('customs lamps switch exclusively and accept a screen label',()=>{
   const w=buildDayWorld(7)

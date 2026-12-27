@@ -108,7 +108,7 @@ export function parkedAirliner(liveryColor = 0x1a5fb4) {
  */
 export function buildWalkableFlightBoarding(zCtx, {
   night = false,
-  gateText = '桃園國際機場 T1｜Gate B6　14:40 往大阪關西 KIX',
+  gateText = '桃園國際機場 T1 登機門　14:40 往大阪關西 KIX',
   flightSub = '登機門 → 空橋 → 客艙座位 14A',
   seatId = 'd1_board_plane',
   seatLabel = '入座靠窗座位 14A（起飛）'

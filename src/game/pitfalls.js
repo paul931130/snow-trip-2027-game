@@ -4,6 +4,14 @@ export const SEVERITY_POINTS = { critical: 15, major: 9, minor: 4, reminder: 2 }
 export const SEVERITY_LABEL = { critical: '重大', major: '嚴重', minor: '輕微', reminder: '待辦提醒' }
 
 export const PITFALLS = {
+  d1_powerbank_checked: {
+    day: 1, severity: 'minor', title: '行動電源放進託運行李',
+    tip: '行動電源只能隨身攜帶。出門前就從大行李拿出來，每人最多 2 個，機上不要使用；細節以航空公司規定為準。'
+  },
+  d1_vjw_unprepared: {
+    day: 1, severity: 'minor', title: '入境前沒填好 Visit Japan Web',
+    tip: '出發前兩人各自填好入境與海關資料，把 QR code 截圖存在手機，沒有網路也能出示。'
+  },
   d1_wrong_train: {
     day: 1, severity: 'major', title: '在關西機場搭成往難波的南海電鐵',
     tip: '哈頓西梅田在大阪站旁。進站先找「JR」與「特急 HARUKA（はるか）」，南海電鐵的終點是難波，不到梅田。'
@@ -14,7 +22,7 @@ export const PITFALLS = {
   },
   missing_winter_gear: {
     day: 1, severity: 'major', title: '防寒四件沒買齊就進雪國',
-    tip: '發熱衣、毛帽、手套圍巾、羊毛襪要在 1/8 晚上買齊；隔天一早就往高山，路上沒有時間補買。'
+    tip: '發熱衣、毛帽、手套圍巾、羊毛襪要在 1/8 晚上買齊；隔天一早就往高山，路上沒有時間補買。UNIQLO 21:00 打烊，要留時間結帳。'
   },
   d2_late_ajikura: {
     day: 2, severity: 'major', title: '味藏天國整理券太晚領',

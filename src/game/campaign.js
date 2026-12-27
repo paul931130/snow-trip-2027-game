@@ -11,8 +11,15 @@ const SKIP_POINTS = 3
 const START_YEN = 100000
 const GEAR_KEYS = ['thermal', 'beanie', 'scarfGloves', 'socks']
 
+const AIRPORT = ['d1_tpe_checkin', 'd1_tpe_security', 'd1_board_plane', 'd1_kix_immigration', 'd1_kix_baggage', 'd1_kix_customs']
+const GEAR_STOPS = ['d1_gear_thermal', 'd1_gear_beanie', 'd1_gear_scarf_gloves', 'd1_gear_socks']
+const GEAR_TIME = 10
+const UNIQLO_CLOSE = 21 * 60
+const HARUKA_MINUTES = [16, 46]
+
 export const REALITY_CHECKS = {
-  1: ['HARUKA 到大阪站 B2 梅北地下月台，站內往 1F 西口，經 KITTE 步行約 3 分鐘到哈頓。', '梅田 UNIQLO 預計 21:00 打烊，先放行李再集中採買，當天確認分店時間。'],
+  1: ['起飛前 2–3 小時到桃園機場，行動電源放隨身行李；報到櫃檯和登機門以當日看板為準。出發前填好 Visit Japan Web 並截圖 QR code。',
+    'HARUKA 到大阪站 B2 梅北地下月台，站內往 1F 西口，經 KITTE 步行約 3 分鐘到哈頓。', '梅田 UNIQLO 預計 21:00 打烊，先放行李再集中採買，當天確認分店時間。'],
   2: ['新大阪搭新幹線到名古屋，轉 09:39 ひだ 5 號，岐阜換向後往高山。', '味藏天國預留 16:30 到店看 EPARK 發券情況，飛驒之里冬季點燈 2027/1/9 開始，先安排回程車。'],
   3: ['09:50 往白川鄉、15:55 往金澤都先訂位，寄物櫃滿可問手荷物預かり所。', '冬季先確認步道開放狀態，優先搭和田家旁接駁小巴（成人單程 ¥300，現金），注意午休與停駛公告。'],
   4: ['2027/1/11 是成人の日，為和服著裝和攝影預留排隊時間。', '花戀兼六元町到兼六園桂坂口步行約 3 分鐘，先拍雪吊，再過淺野川大橋逛東茶屋街。'],
@@ -22,8 +29,10 @@ export const REALITY_CHECKS = {
 }
 
 export const DAYS = [null,
-  { date: '1/8（五）', city: '大阪', title: '抵達關西＆梅田防寒採買', start: '14:40', temperature: 6, weather: '晴',
-    objectives: [['d1_board_plane', '桃園 Gate B6 走空橋到座位 14A'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
+  { date: '1/8（五）', city: '桃園 → 大阪', title: '桃園出發、抵達關西＆梅田防寒採買', start: '12:00', temperature: 6, weather: '晴',
+    objectives: [['d1_tpe_checkin', '桃園機場報到、託運行李'], ['d1_tpe_security', '通過安檢與證照查驗'],
+      ['d1_board_plane', '走空橋登機，找到座位 14A'], ['d1_kix_immigration', '關西機場入境審查'],
+      ['d1_kix_baggage', '領取託運行李'], ['d1_kix_customs', '通過海關，前往到達大廳'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
       ['d1_gear_thermal', '買發熱衣'], ['d1_gear_beanie', '買毛帽'], ['d1_gear_scarf_gloves', '買手套圍巾'],
       ['d1_gear_socks', '買羊毛襪'], ['d1_sleep_finish', '回房休息']] },
   { date: '1/9（六）', city: '高山', title: '味藏天國整理券＆飛驒之里點燈', start: '08:00', temperature: -2, weather: '雪',
@@ -50,8 +59,13 @@ export const DAYS = [null,
 
 // 前置條件：全部完成（或已錯過）才會觸發互動點。
 const NEEDS = {
-  d1_wrong_train_trap: [['d1_board_plane'], '先搭機抵達關西機場。'],
-  d1_haruka_board: [['d1_board_plane'], '先搭機抵達關西機場。'],
+  d1_tpe_security: [['d1_tpe_checkin'], '還沒報到、託運行李，先去報到櫃檯。'],
+  d1_board_plane: [['d1_tpe_security'], '先通過安檢與證照查驗，才能前往登機門。'],
+  d1_kix_immigration: [['d1_board_plane'], '先搭機抵達關西機場。'],
+  d1_kix_baggage: [['d1_kix_immigration'], '先完成入境審查，才能去領行李。'],
+  d1_kix_customs: [['d1_kix_baggage'], '行李還在轉盤上，領完再過海關。'],
+  d1_wrong_train_trap: [['d1_kix_customs'], '先完成入境手續，才會走到車站。'],
+  d1_haruka_board: [['d1_kix_customs'], '先完成入境手續，才會走到車站。'],
   d3_shuttle_bus: [['d3_bus_to_shirakawa'], '先搭巴士到白川鄉。'],
   d5_osaka_exit_gate: [['d5_tsuruga_thunderbird'], '先在敦賀轉乘雷鳥。'],
   d7_return_flight: [['d7_security_boarding'], '請先通過安檢。'],
@@ -195,6 +209,8 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       if (PITFALLS[id].day !== s.day || s.pitfalls.some(p => p.id === id)) return false
       switch (id) {
         case 'd4_kimono_unconfirmed': return !mutePendingReminders
+        case 'd1_powerbank_checked': return did('d1_tpe_checkin')
+        case 'd1_vjw_unprepared': return did('d1_kix_immigration')
         case 'd1_shopping_with_luggage': return s.done.some(task => task.startsWith('d1_gear_'))
         case 'd3_missed_0950': return did('d3_miyagawa_market')
         case 'd6_kaiyukan_closed': return did('d6_kaiyukan_notice')
@@ -263,32 +279,84 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
   }
 
   // ---------- 互動點 ----------
+  /** 21:00 前結不完帳的裝備就買不到了；回傳要接在訊息後面的提醒。 */
+  function closeStore() {
+    const left = GEAR_STOPS.filter(id => !passed(id))
+    if (!left.length || s.clock + GEAR_TIME <= UNIQLO_CLOSE) return ''
+    s.missed.push(...left)
+    return ` UNIQLO 21:00 打烊，剩下 ${left.length} 項來不及買了。`
+  }
   const gear = (key, label, price) => id => {
     const heavy = !s.luggageStored
     s.winterGear[key] = true
     pay(price)
-    step(20, heavy ? -10 : -5, 10)
+    step(GEAR_TIME, heavy ? -10 : -5, 10)
     complete(id)
     const visual = marked(id, { purchased: true })
-    const message = `買好兩人份的${label}，保暖上限提高到 ${warmthMax()}。`
+    const closed = closeStore()
+    const message = `買好兩人份的${label}，保暖上限提高到 ${warmthMax()}。` + closed
     if (heavy) return fall('d1_shopping_with_luggage', message + '但拖著大行李逛街，體力消耗加倍。',
       '行李好重……先去哈頓西梅田放行李好不好？', 'warning', visual)
-    return toast(label + '入手', message, missingGear() ? '還有防寒裝備沒買齊，繼續逛！' : '四件都齊了，明天不怕冷！', 'pickup', visual)
+    return toast(label + '入手', message, closed ? '店員在播晚安曲了……先回飯店吧。' : missingGear() ? '還有防寒裝備沒買齊，繼續逛！' : '四件都齊了，明天不怕冷！', 'pickup', visual)
   }
 
   const HANDLERS = {
     // Day 1
+    d1_tpe_checkin(id) {
+      return modal(choices(id, '報到託運：行動電源放哪裡？', [
+        ['carry', '拿出來放隨身行李', '要先翻一下行李箱'],
+        ['checked', '留在大行李箱一起託運', '塞得好好的，不用重收']
+      ]), '櫃檯準備收行李了。地勤問：「行李裡有行動電源或鋰電池嗎？」', '我的好像塞在行李箱最裡面……')
+    },
+    d1_tpe_security(id) {
+      step(30, -4)
+      complete(id)
+      return toast('安檢與證照查驗完成', '隨身液體、筆電和行動電源都檢查完，護照也查驗了。登機門以當日看板為準。',
+        '進管制區了，去登機門吧！', 'scan', marked(id), { nextZone: 'd1_tpe_flight' })
+    },
     d1_board_plane(id) {
       step(0)
       until('17:55')
       complete(id)
-      return toast('桃園 Gate B6・座位 14A', '14:40 起飛，17:55 抵達關西機場。', '出關後找 JR！', 'flight', marked(id),
-        { nextZone: 'd1_kix_arrival', ride: { label: '14:40 桃園機場 TPE ✈ 17:55 關西機場 KIX', scene: 'city' } })
+      return toast('座位 14A，準備起飛', '14:40 起飛，17:55 抵達關西機場。', '下飛機先跟著「入国審査」走！', 'flight', marked(id),
+        { nextZone: 'd1_kix_entry', ride: { label: '14:40 桃園機場 TPE ✈ 17:55 關西機場 KIX', scene: 'city' } })
+    },
+    d1_kix_immigration(id) {
+      return modal(choices(id, '入境審查：Visit Japan Web 準備好了嗎？', [
+        ['ready', '出示事先截圖的 QR code', '兩人各一組'],
+        ['unready', '還沒填，現場連網補填', '排隊時間會變長']
+      ]), '共同自助機要掃描護照和 QR code，每個人都要有自己的一組。', '我的 QR code 有截圖，你的呢？')
+    },
+    d1_kix_baggage(id) {
+      step(10, -2)
+      s.luggageStored = false
+      complete(id)
+      return toast('領到行李了', '兩個行李箱都到齊，核對過行李條。', '接下來過海關！', 'pickup', marked(id))
+    },
+    d1_kix_customs(id) {
+      step(5)
+      complete(id)
+      return toast('海關通關完成', `${clockText(s.clock)} 走進到達大廳，正式入境日本。`, '到日本了！去找 JR 的 HARUKA。', 'scan', marked(id),
+        { nextZone: 'd1_kix_arrival' })
+    },
+    /** 重玩用：略過的步驟記為錯過，不扣分，也不算避開踩雷。 */
+    d1_skip_airport(id) {
+      s.touched = true
+      s.missed.push(...AIRPORT.filter(step => !passed(step)))
+      s.luggageStored = false
+      until('18:35')
+      complete(id)
+      return toast('略過機場流程', '直接來到關西機場到達大廳，18:35，行李已經領好。', '找 JR 的 HARUKA！', 'flight', marked(id),
+        { nextZone: 'd1_kix_arrival', ride: { label: '桃園機場 TPE ✈ 關西機場 KIX（略過機場流程）', scene: 'city' } })
     },
     d1_haruka_board(id) {
-      step(75, -5)
+      const wait = Math.min(...HARUKA_MINUTES.map(m => (m - s.clock % 60 + 60) % 60))
+      const departs = clockText(s.clock + wait)
+      step(wait + 55, -5)
       complete(id)
-      return toast('搭上 JR 特急 HARUKA', '順利抵達大阪站，從 1F 西口出站。', '先去飯店放行李，UNIQLO 21:00 打烊！', 'train', marked(id),
+      const late = closeStore()
+      return toast(`搭上 ${departs} 的 HARUKA`, `${clockText(s.clock)} 走到大阪站 1F 西口。${late}`,
+        late ? '店都要關了，先去飯店吧。' : s.clock >= minutes('20:00') ? 'UNIQLO 21:00 就打烊，動作要快！' : '先去飯店放行李，UNIQLO 21:00 打烊！', 'train', marked(id),
         { nextZone: 'd1_osaka_umeda', ride: { label: 'JR 特急 HARUKA → 大阪駅 B2 梅北地下月台（走 1F 西口 3 分鐘到哈頓）', scene: 'city' } })
     },
     d1_wrong_train_trap(id) {
@@ -300,7 +368,8 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       step(15, 5)
       s.luggageStored = true
       complete(id)
-      return toast('哈頓西梅田入住完成', '大行李放進房間，走路恢復正常速度。', '輕鬆多了！去買發熱衣、毛帽、手套圍巾和羊毛襪吧。', 'chime', marked(id))
+      const late = closeStore()
+      return toast('哈頓西梅田入住完成', '大行李放進房間，走路恢復正常速度。' + late, late ? '只好明天忍一下了……' : '輕鬆多了！去買發熱衣、毛帽、手套圍巾和羊毛襪吧。', 'chime', marked(id))
     },
     d1_gear_thermal: gear('thermal', '發熱衣', 5000),
     d1_gear_beanie: gear('beanie', '毛帽', 3000),
@@ -612,6 +681,26 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
 
   // ---------- modal 選項（choice 已驗證過） ----------
   const MODALS = {
+    d1_tpe_checkin(id, choice) {
+      step(40, -3)
+      s.luggageStored = true
+      complete(id)
+      if (choice === 'checked') {
+        step(25, -5)
+        return fall('d1_powerbank_checked', '行李被攔下來，回櫃檯開箱把行動電源拿出來，多花 25 分鐘。', '還好時間抓得夠……下次先拿出來！',
+          'warning', marked(id))
+      }
+      return toast('報到、託運完成', '行動電源放進隨身包，兩個行李箱掛好行李條送走。', '輕鬆多了，去安檢吧！', 'success', marked(id))
+    },
+    d1_kix_immigration(id, choice) {
+      step(25, -4)
+      complete(id)
+      if (choice === 'unready') {
+        step(20, -3)
+        return fall('d1_vjw_unprepared', '在審查區連網補填兩人的資料，多花 20 分鐘。', '後面的人都過去了啦……', 'warning', marked(id))
+      }
+      return toast('入境審查完成', '護照、QR code、指紋和臉部照片都完成了。', '去領行李！', 'scan', marked(id))
+    },
     d2_sanmachi_stroll(id, choice) {
       const extra = s.luggageStored ? 0 : -10
       step(0, -8 + extra)

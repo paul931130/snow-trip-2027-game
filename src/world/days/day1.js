@@ -4,6 +4,7 @@ import { vehicle, sign, vendingMachine, streetLamp } from '../landmarks.js'
 import { rack, walkInStore } from '../shops.js'
 
 import { buildWalkableFlightBoarding } from '../cabins.js'
+import { buildTaoyuanHall, buildKansaiEntry } from '../airport.js'
 
 const ink=0x162941, cyan=0x66edff, pink=0xff609c
 
@@ -38,15 +39,23 @@ function roomDoor() {
 
 
 export default function day1(ctx) {
+  buildTaoyuanHall(ctx.zone({id:'d1_tpe_hall',title:'桃園機場 T1 入口 → 報到託運 → 安檢・證照查驗',
+    index:0,minX:-14,maxX:14,minZ:-31,maxZ:11.5,spawn:[0,9.6,0],snowy:false,backdrop:'flight-day',
+    sky:{background:0x7fbdf0,fogColor:0xc4def2,fogNear:34,fogFar:120}}))
+
   const z0=ctx.zone({id:'d1_tpe_flight',title:'桃園機場 T1 登機門 → 空橋 → 14:40 飛往關西客艙',
-    index:0,minX:-9,maxX:9,minZ:-31,maxZ:7,spawn:[0,4.2,0],snowy:false,indoor:true,backdrop:'flight-day',
+    index:1,minX:-9,maxX:9,minZ:-31,maxZ:7,spawn:[0,4.2,0],snowy:false,indoor:true,backdrop:'flight-day',
     sky:{background:0x5ca6eb,fogColor:0xaad4f8,fogNear:28,fogFar:110}})
-  buildWalkableFlightBoarding(z0,{night:false,gateText:'桃園國際機場 T1｜Gate B6　14:40 往大阪關西 KIX',
+  buildWalkableFlightBoarding(z0,{night:false,gateText:'桃園國際機場 T1 登機門　14:40 往大阪關西 KIX',
     flightSub:'走進空橋踏入客艙 → 17:55 抵關西',seatId:'d1_board_plane',seatLabel:'入座靠窗座位 14A（起飛）'})
   z0.npc('staff',-4.2,-.5)
 
-  const k=ctx.zone({id:'d1_kix_arrival',title:'17:55 關西機場入境大廳 → JR／南海車站連絡橋',
-    index:1,minX:-16,maxX:16,minZ:-30,maxZ:8,spawn:[0,4,0],snowy:false,backdrop:'airport-bay',
+  buildKansaiEntry(ctx.zone({id:'d1_kix_entry',title:'17:55 關西機場 → 入境審查 → 領行李 → 海關',
+    index:2,minX:-13,maxX:13,minZ:-42,maxZ:8,spawn:[0,5.6,0],snowy:false,indoor:true,
+    sky:{background:0xcfdde4,fogColor:0xd6e2e8,fogNear:34,fogFar:110}}))
+
+  const k=ctx.zone({id:'d1_kix_arrival',title:'關西機場到達大廳 → JR／南海車站連絡橋',
+    index:3,minX:-16,maxX:16,minZ:-30,maxZ:8,spawn:[0,4,0],snowy:false,backdrop:'airport-bay',
     sky:{background:0x283a66,fogColor:0x3b4d7a,fogNear:24,fogFar:92}})
   const glass=new T.MeshStandardMaterial({color:0x8ceaff,transparent:true,opacity:.32,depthWrite:false})
   k.banner('KIX T1 国際線到着 ARRIVALS',0,9,3.6,ink,0,32)
@@ -71,7 +80,7 @@ export default function day1(ctx) {
   k.npc('tourist',-3,-19,3)
 
   const city=ctx.zone({id:'d1_osaka_umeda',title:'JR大阪站西口 → 西梅田街區・哈頓飯店 → UNIQLO 21:00 旗艦店',
-    index:2,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:false,backdrop:'osaka-night',
+    index:4,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:false,backdrop:'osaka-night',
     sky:{background:0x101833,fogColor:0x1e294d,fogNear:22,fogFar:88}})
   const {group,put,mark,npc,banner}=city
   banner('JR大阪駅 B2梅北→1F西口（KITTE大阪横・徒歩3分）',0,12,3.7,0x154493,-6,14)
