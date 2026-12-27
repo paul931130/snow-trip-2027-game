@@ -367,3 +367,82 @@ export function ropeLine(length) {
   group.add(belt.finish())
   return group
 }
+
+const random = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
+
+/** 大廳的臨時攤位：長 3.2（x）、深 .95，正面朝 +z；商品是無字的示意盒。 */
+export function stall(seed = 7, accent = 0x9b4a3c) {
+  const {b,finish} = kit(), rand = random(seed)
+  b(black,0,.05,0,3.1,.1,.85)
+  b(0xe4dfd5,0,.5,0,3.2,.82,.95,.025)
+  b(accent,0,.8,.482,3.2,.12,.012)
+  b(0xb99b78,0,.935,0,3.28,.05,1.03,.02)
+  for (const s of sides) b(0x4c4f54,s*1.52,1.3,-.4,.04,.7,.04,0,'metal')
+  b(0xe9e5dc,0,1.42,-.42,3.04,.44,.03)
+  b(white,0,1.665,-.36,3.08,.03,.12,0,'lit')
+  const tones = [0xd9c7a6,0x7d2f2b,0x2f4b45,0xe8e2d4,0xb58a45,0x3d4a68]
+  for (let row=0; row<3; row++) for (let i=0; i<11; i++) {
+    const h = .07+rand()*.13
+    b(tones[Math.floor(rand()*6)],-1.4+i*.28+(rand()-.5)*.03,.96+h/2+row*.035,.3-row*.27,.21,h,.17)
+  }
+  // 正面的層板
+  for (let i=0; i<12; i++) b(tones[Math.floor(rand()*6)],-1.4+i*.255,.42,.478,.19,.26,.02)
+  return finish()
+}
+
+/** 立桿布旗：素色，不寫字。 */
+export function clothBanner(color = 0x2f7fa6) {
+  const {group,b,rod,add,finish} = kit()
+  b(black,0,.03,0,.5,.06,.5,.02)
+  rod([0,.05,0],[0,3.5,0],.028,steel,10)
+  rod([-.02,3.4,0],[.78,3.4,0],.016,steel,8)
+  const cloth = new T.PlaneGeometry(.72,1.7,10,8), p = cloth.attributes.position
+  for (let i=0; i<p.count; i++) p.setZ(i,.035*Math.sin(p.getX(i)*13)*(1.1-p.getY(i)*.6))
+  cloth.computeVertexNormals()
+  const back = cloth.clone()
+  back.index.array.reverse()
+  back.computeVertexNormals()
+  for (const g of [cloth,back]) add(g,color,.41,2.53,0)
+  finish()
+  return group
+}
+
+/** 花台：石色方槽、幾株細幹小樹與低矮灌木。 */
+export function planter(w = 2.6, d = 1.4, seed = 11) {
+  const {b,rod,add,finish} = kit(), rand = random(seed)
+  b(0xa9a49a,0,.24,0,w,.48,d,.04)
+  b(0x3a2d22,0,.475,0,w-.16,.03,d-.16)
+  const leaf = (x,y,z,size) => {
+    const g = new T.OctahedronGeometry(size)
+    g.scale(1,.16,.5)
+    g.rotateZ((rand()-.5)*1.5)
+    g.rotateY(rand()*6.28)
+    add(g,[0x3f5b32,0x55733d,0x2f4a2b,0x6b8547][Math.floor(rand()*4)],x,y,z)
+  }
+  for (let i=0; i<150; i++) leaf((rand()-.5)*(w-.2),.52+rand()*.26,(rand()-.5)*(d-.2),.07+rand()*.05)
+  for (let t=0; t<3; t++) {
+    const x = (t-1)*w*.32, z = (rand()-.5)*d*.4, top = 1.9+rand()*.5
+    rod([x,.45,z],[x+.05,top,z],.024,0x5b4a39,7)
+    for (let i=0; i<6; i++) {
+      const a = rand()*6.28, y = top-.75+i*.15, r = .3+rand()*.22, ex = x+Math.cos(a)*r, ez = z+Math.sin(a)*r
+      rod([x+.03,y-.18,z],[ex,y+.12,ez],.009,0x5b4a39,5)
+      for (let j=0; j<13; j++) leaf(ex+(rand()-.5)*.42,y+.12+(rand()-.5)*.3,ez+(rand()-.5)*.42,.06+rand()*.05)
+    }
+  }
+  return finish()
+}
+
+/** 往 1F 月台的樓梯口護欄：長 l（x）、寬 w（z），入口朝 -x。 */
+export function stairwell(l = 4.6, w = 2.8) {
+  const {b,rod,finish} = kit()
+  for (const s of sides) {
+    b(0x8d8a84,l*.06,.5,s*w/2,l*.88,1,.1)
+    b(0x2b2d30,l*.06,.04,s*(w/2+.055),l*.88,.08,.012)
+    rod([-l*.38,1.08,s*w/2],[l/2,1.08,s*w/2],.028,steel,8)
+    for (let i=0; i<5; i++) rod([-l*.36+i*l*.215,1,s*w/2],[-l*.36+i*l*.215,1.08,s*w/2],.012)
+  }
+  b(0x8d8a84,l/2,.5,0,.1,1,w+.1)
+  b(0x17181a,l*.06,.012,0,l*.88,.012,w-.1)
+  b(0xc9962e,-l*.44,.014,0,.3,.014,w-.1)
+  return finish()
+}

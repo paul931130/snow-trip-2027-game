@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { box, rod, part, glow, paint, softMap } from './materials.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { gateRow, ticketMachine, lampPost, airTower, cartRow, benchRow, infoKiosk, shopFront, signPillar, ropeLine } from './kansaiProps.js'
+import { gateRow, ticketMachine, lampPost, airTower, cartRow, benchRow, infoKiosk, shopFront, signPillar, ropeLine, stall, clothBanner, planter, stairwell } from './kansaiProps.js'
 import { traveller } from './people.js'
 import { KANSAI_VIEWS } from './realViews.js'
 
@@ -341,6 +341,19 @@ function lobby(k, { floor, pane, satin }, { shade, down }) {
     place(g, signPillar(), x, 2.7)
     k.solid(x, 2.7, .9, .6, '指標')
   }
+  // 手扶梯側的臨時攤位、布旗與花台（照片有，確切位置未能確認）
+  for (const [x, z, accent] of [[6.9, -5.7, 0x9b4a3c], [11, -5.7, 0x3d5f73], [6.9, -7.7, 0x6b7a4a], [11, -7.7, 0x9b7a3c]]) {
+    place(g, stall(Math.round(x * 13 - z * 7), accent), x, z)
+    k.solid(x, z, 3.3, 1.05, '攤位')
+    shade(x, .014, z, 4.4, 2.1, 1)
+  }
+  for (const [x, z, color] of [[4.4, -5, 0x2f7fa6], [-4.6, -8.2, 0xa8475c], [-12.6, -7.9, 0x2f7fa6], [-20, -6, 0xa8475c], [-25, -6, 0x2f7fa6]]) {
+    place(g, clothBanner(color), x, z)
+    if (x > -16) k.solid(x, z, .5, .5, '布旗')
+  }
+  place(g, planter(), 20.2, -9)
+  k.solid(20.2, -9, 2.7, 1.5, '花台')
+  shade(20.2, .014, -9, 3.8, 2.6, 1)
   place(g, benchRow(4), -9, 5)
   k.solid(-9, 5, 2.6, .8, '候機椅')
   place(g, cartRow(5), -1, 5)
@@ -523,7 +536,8 @@ function station(k, { floor, pane, satin }, { shade, down }) {
   band(-62.8, -46.6, JR, [
     ['JR線のりば', .04, .33, .32], ['JR Line', .04, .7, .23], ['京都・新大阪・大阪・和歌山（日根野のりかえ）方面', .19, .33, .26], ['for Kyoto, Shin-Osaka, Osaka, Wakayama (Transfer at Hineno)', .19, .7, .19],
     ['JR', .8, .47, .72], ['JR西日本', .9, .5, .3]])
-  box(g, 0x3a3d41, ax + 4.2, F2 + 4.1, -47.7, 8.8, .12, 31)
+  box(g, 0x6f6b65, ax + 4.2, F2 + 4.1, -47.7, 8.8, .12, 31)
+  for (const x of [8.4, 10.2, 12, 13.8]) for (let z = -61.8; z < -33.5; z += 1.9) down(x, F2 + 4.03, z)
   box(g, grey(31, 3), GATE_X + 1.5, F2 + 5.2, -47.7, .12, 2.6, 31)
   // 弧形板下緣的入口牌
   const under = (z, w, bg, items, blocks) => {
@@ -559,6 +573,36 @@ function station(k, { floor, pane, satin }, { shade, down }) {
     board(g, w - .3, 1.7, color, [['きっぷうりば', .5, .3, .15, '#fff', 'center'], ['窓口はこちら', .5, .62, .14, '#fff', 'center']], GATE_X + .06, F2 + 1.5, z, -Math.PI / 2)
   }
   place(g, infoKiosk(), GATE_X + .5, -53.9, F2)
+  // 改札內：下樓往月台的樓梯口與牆面燈箱（畫面為示意）
+  for (const z of [-59, -50, -37.6]) {
+    place(g, stairwell(), 12.4, z, F2)
+    shade(12.4, F2 + .016, z, 7, 4.6, 1)
+  }
+  const art = (z, w, a, b) => {
+    const face = new T.Mesh(new T.PlaneGeometry(w, 1.7), new T.MeshBasicMaterial({ toneMapped: false, color: 0xd6d6d6, map: paint(512, 256, c => {
+      const fill = c.createLinearGradient(0, 0, 0, 256)
+      fill.addColorStop(0, a)
+      fill.addColorStop(1, b)
+      c.fillStyle = fill
+      c.fillRect(0, 0, 512, 256)
+      for (let j = 0; j < 3; j++) {
+        c.fillStyle = ['#ffffff30', '#00000022', '#00000038'][j]
+        c.beginPath()
+        c.moveTo(0, 256)
+        for (let i = 0; i <= 32; i++) c.lineTo(i * 16, 150 + j * 32 - 26 * Math.sin(i * .21 + j * 2))
+        c.lineTo(512, 256)
+        c.fill()
+      }
+    }) }))
+    face.rotation.y = -Math.PI / 2
+    face.position.set(15.74, F2 + 2.35, z)
+    g.add(face)
+    box(g, 0x2b2d30, 15.78, F2 + 2.35, z, .05, 1.8, w + .1)
+  }
+  art(-61, 2.6, '#e7c9a2', '#7e4a52')
+  art(-57.4, 2.6, '#a9c7d6', '#2f5670')
+  art(-49.6, 3.2, '#d9d2b4', '#5f7a55')
+  art(-35.6, 2.6, '#e8d3c0', '#a0574c')
   k.solid(GATE_X + .6, -47.8, 2, 30.6, '改札')
 
   const red = gateRow('南海改札', 5, 'NANKAI', '')
@@ -664,7 +708,11 @@ const TRAVELLERS = [
   [{ coat: 0x2d3d5a, backpack: 0x8a6a3c, height: 1.72 }, -8.9, -43.6, 0, -1.4, true],
   [{ coat: 0xcfc7b8, suitcase: 0x6b2f38, height: 1.66, longHair: true }, -3.9, -54.6, 3.6, 0, true],
   [{ coat: 0x40464f, suitcase: 0xb7a15a, height: 1.8 }, -4.6, -59.8, 0, 1.9, true],
-  [{ coat: 0x597a6b, longHair: true, height: 1.59 }, -3.8, -60.2, 0, -1.2, true]
+  [{ coat: 0x597a6b, longHair: true, height: 1.59 }, -3.8, -60.2, 0, -1.2, true],
+  // 已經進站的人
+  [{ coat: 0x6f7f8f, suitcase: 0xa33b3b, height: 1.74 }, 9.2, -57.2, 0, 1.4, true],
+  [{ coat: 0xa9927a, longHair: true, backpack: 0x3b3f46, height: 1.6 }, 9.1, -60.4, 0, 1.7, true],
+  [{ coat: 0x3a4a3f, suitcase: 0x50555c, height: 1.79 }, 9.3, -39.8, 0, 1.5, true]
 ]
 
 export function buildKansaiArrival(k) {
