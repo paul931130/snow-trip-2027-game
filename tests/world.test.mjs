@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { buildDayWorld, createCompanion } from '../src/world/index.js'
+import { buildDayWorld, createCompanion, createRideVignette } from '../src/world/index.js'
 import { findStandPoint, nearestInteractable, PLAYER_RADIUS } from '../src/game/controller.js'
 import { DynamicSign, surface } from '../src/world/materials.js'
 
 const ids = [
   'haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
-  'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker observatory_view gassho_village bus_to_kanazawa',
+  'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
-  'omicho_brunch icoca_charger shinkansen_gate tsuruga_wrong_exit tsuruga_thunderbird',
+  'omicho_brunch icoca_charger shinkansen_gate tsuruga_wrong_exit tsuruga_thunderbird osaka_exit_gate',
   'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
   'customs_kiosk baggage_drop security_boarding'
 ]
@@ -138,6 +138,67 @@ test('gate changes both hinge angles, LED, screen and collision',()=>{
   w.update(.7,2.4)
   assert.ok(Math.abs(left.rotation.y)<.01 && !free(w,0,-18))
   w.dispose()
+})
+test('ambient patrols clear stand points and stop after disposal',()=>{
+  for(let day=1;day<=7;day++) {
+    const w=buildDayWorld(day)
+    const people=w.group.children.filter(o=>o.name.startsWith('ambient-'))
+    assert.ok(people.length>=3)
+    const stands=w.interactables.map(item=>findStandPoint(w,item))
+    for(const person of people) {
+      person.traverse(o=>{if(o.isMesh) assert.ok(o.userData.moving)})
+      const {x}=person.position
+      const [start,end]=person.userData.patrol
+      assert.ok(Math.abs(x)>2)
+      if(day===3) assert.ok(x>-5)
+      for(const p of stands) assert.ok(Math.hypot(x-p.x,Math.max(start-p.z,p.z-end,0))>1)
+      for(let z=start;z<=end;z+=.25) assert.ok(free(w,x,z,.45),day+' '+person.name)
+    }
+    const pose=()=>people.map(o=>[o.position.z,o.children[0].children[0].rotation.x])
+    const before=pose()
+    w.update(.1,1)
+    const after=pose()
+    after.forEach((p,i)=>assert.notDeepEqual(p,before[i]))
+    w.dispose()
+    w.update(.1,2)
+    assert.deepEqual(pose(),after)
+  }
+})
+test('customs lamps switch exclusively and accept a screen label',()=>{
+  const w=buildDayWorld(7)
+  const kiosk=w.interactables.find(o=>o.id==='d7_customs_kiosk')
+  for(const lamp of ['green','red','idle']) {
+    kiosk.setVisualState({lamp,label:'scan-'+lamp})
+    assert.match(labels(w),new RegExp('scan-'+lamp))
+    for(const key of ['green','red']) {
+      const lens=kiosk.mesh.getObjectByName('customs-'+key)
+      assert.ok(lens.userData.moving)
+      assert.equal(lens.visible,key===lamp)
+    }
+  }
+  w.dispose()
+})
+test('Osaka exit swings independently of Kanazawa',()=>{
+  const w=buildDayWorld(5)
+  assert.equal(w.interactables.find(o=>o.kind==='gate').id,'d5_shinkansen_gate')
+  const exit=w.interactables.find(o=>o.id==='d5_osaka_exit_gate')
+  const angle=side=>exit.mesh.getObjectByName('flap-'+side).rotation.y
+  exit.setVisualState({open:true})
+  w.update(.025,1)
+  assert.ok(Math.abs(angle('left'))>0 && Math.abs(angle('left'))<1)
+  w.update(.7,1.7)
+  assert.ok(Math.abs(angle('left'))>1.55 && angle('left')===-angle('right'))
+  assert.ok(free(w,0,-53) && !free(w,0,-18))
+  exit.setVisualState({open:false})
+  w.update(.7,2.4)
+  assert.ok(!free(w,0,-53) && Math.abs(angle('left'))<.01)
+  w.dispose()
+})
+test('ride without a container completes headlessly',async()=>{
+  const ride=createRideVignette(null)
+  await ride.play('城山展望台シャトルバス（¥300）')
+  ride.skip()
+  ride.dispose()
 })
 test('winter gear, kimono, camera clearance, terrain and anchor',()=>{
   const a=createCompanion({hasBeanie:true})

@@ -14,9 +14,13 @@ function snowLamp() {
   return g
 }
 
-export default function day2({group,ticks,put,side,mark,lodging,banner,paving}) {
-  banner('高山駅　12:14　｜　TAKAYAMA',1,6.5,3.74,0x70342e)
+export default function day2({group,ticks,put,side,mark,lodging,banner,paving,npc}) {
+  npc('staff',-2.2,-11)
+  npc('umbrella',2.55,-23,2)
+  npc('umbrella',-2.4,-34,2)
+  banner('新大阪 新幹線 → 名古屋 09:39 ひだ5号（岐阜スイッチバック）→ 12:14 高山',1,11,3.74,0x70342e)
   const train=put(vehicle('hida'),-5,-9.4,3.3,20.3)
+  sign(train,'09:39 名古屋 → 岐阜 ↩ → 12:14 高山',1.57,3.08,5,5,.46,0x70342e,0xffffff,Math.PI/2)
   paving(-2.95,-9,.56,19.74)
   mark('d2_hida_arrival','飛驒號・高山站','transit',train,-2,-1.55)
   const hotel=lodging('takayamaHotel','高山住宿（1/9 待補齊）',6,-8)
@@ -30,6 +34,7 @@ export default function day2({group,ticks,put,side,mark,lodging,banner,paving}) 
     if(i===0 && j===0) mark('d2_sanmachi_stroll','三町老街散步','sight',storefront,-2.43,z)
   }))
   const ticket=side(machine('ticket'),3.09,-29.34,1.3,1.09)
+  sign(ticket,'EPARK 16:30 夕食発券機',0,2.54,.53,2.9,.48,0x912c23)
   const sun=group.children.find(o=>o.isDirectionalLight)
   const sky=group.children.find(o=>o.isHemisphereLight)
   ticks.push((dt,t,state)=>{

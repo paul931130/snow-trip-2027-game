@@ -3,8 +3,18 @@ import { box, ball, rod, glow } from '../materials.js'
 import { machiya, yukitsuri, kotojitoro, pond, bridge, archHeight, sign } from '../landmarks.js'
 import { rack, stall } from '../shops.js'
 
-export default function day4({group,world,solid,put,mark,side,lodging,banner,redraw}) {
+export default function day4({group,world,solid,put,mark,side,lodging,banner,redraw,npc}) {
+  npc('umbrella',3,-17,2)
+  npc('umbrella',-3,-25,2)
+  npc('tourist',6,-42,2)
   lodging('kanazawaHotel','金澤住宿（1/10–11 待補齊）',8,1)
+  banner('1月11日 成人の日（祝日）',1,6,4.7,0xa82244)
+  for(const x of [-5,-4,4,5]){
+    rod(group,0x392921,[x,5.2,.82],[x,4.55,.82],.024)
+    ball(group,glow(Math.abs(x)===5?0xff5443:0xffda94),x,4.27,.82,.28,.39,.28)
+    box(group,0x462625,x,3.89,.82,.22,.09,.22)
+  }
+  banner('花戀（兼六元町） → 徒歩3分 兼六園桂坂口 → 東茶屋街',-5,11,3.6,0x244c40)
   const studio = side(machiya('花戀和服',true),-6,-2,6,5)
   const schedule = sign(studio,'',0,3.92,2.35,5,.88,0x812f46)
   redraw.push(({kimonoTime,kimonoPrice})=>{
@@ -33,6 +43,16 @@ export default function day4({group,world,solid,put,mark,side,lodging,banner,red
   }
   put(kotojitoro(),-4.65,-49,1.6,1.6)
   const pine = put(yukitsuri(),0,-56,2.4,2.4)
+  const gold=glow(0xffc14a)
+  ball(pine,gold,0,8.67,0,.24,.26,.24)
+  rod(pine,gold,[0,8.88,0],[0,9.13,0],.045)
+  for(let i=0;i<12;i++){
+    const a=i*2.4, r=2.2-i*.12, y=3.15+i*.17
+    const x=r*Math.cos(a), z=r*Math.sin(a)
+    rod(pine,0x704632,[0,y-.55,0],[x,y,z],.077)
+    ball(pine,0x16483e,x,y,z,.89,.32,.73)
+    ball(pine,0xf2f8ff,x,y+.19,z,.83,.2,.69)
+  }
   mark('d4_kenrokuen_yukitsuri','兼六園唐崎松雪吊','sight',pine,4.8,-51.6)
   const camera = put(new T.Group(),-5.4,-40,1.4,1.4)
   for(let i=0;i<3;i++) rod(camera,0x303342,[.65*Math.cos(i*2.094),0,.65*Math.sin(i*2.094)],[0,1.42,0],.034)

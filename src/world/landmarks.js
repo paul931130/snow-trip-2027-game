@@ -32,7 +32,8 @@ function coachHull(p,m,stations){
 }
 const transit={
  haruka:['特急 はるか  HARUKA',0x2457a9,0x68cbf0,2.6],
- hida:['特急 ひだ  高山',0xa51f39,0xff8227,1.15],
+ hida:['09:39 ひだ5号 → 12:14 高山',0xa51f39,0xff8227,1.15],
+ shuttle:['城山展望台 ¥300',0x167769,0xf4ad41,.32],
  shinkansen:['北陸新幹線  敦賀',0x175199,0xd08b55,5.4],
  thunderbird:['特急 雷鳥  大阪',0x1859ad,0x8996a0,1.85],
  bus:['濃飛バス  NOHI',0x197981,0xcb3836,.32],
@@ -40,7 +41,7 @@ const transit={
 }
 export function vehicle(type){
  const root=new T.Group(),p=new T.Group();root.add(p);root.name=type
- const [title,base,trim,nose]=transit[type],car=type==='taxi',bus=type==='bus',bullet=type==='shinkansen'
+ const [title,base,trim,nose]=transit[type],car=type==='taxi',bus=type==='bus'||type==='shuttle',bullet=type==='shinkansen'
  const w=car?.93:bus?1.23:1.48,h=car?1.64:3.38,L=car?2.4:bus?5.4:10,s=L-nose,b=car?.26:.36
  const light=glow(0xffecaf)
  if(car){

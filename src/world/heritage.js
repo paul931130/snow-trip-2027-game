@@ -146,11 +146,34 @@ export function gassho(lit = false) {
     rod(g,bark,[d*.4,7.26,i*.89],[-d*.24,8.1,i*.89],.05)
   }
   if(lit){
-    const spot=new T.SpotLight(0xffac52,85,12,.72,.72)
+    const icicle=new T.ConeGeometry(.065,1,5)
+    const ice=new T.MeshStandardMaterial({color:0xbfeaff})
+    icicle.rotateZ(Math.PI)
+    for(const s of sides) for(let i=-6;i<=6;i++){
+      const length=.29+.16*Math.cos(i*7.7)
+      sculpt(g,icicle,ice,s*3.22,2.24-length/2,i*.46).scale.y=length
+    }
+    box(g,ink,1,6.75,-1,.48,1.94,.48)
+    box(g,frost,1,7.75,-1,.62,.11,.62)
+    const puffs=Array.from({length:4},()=>{
+      const smoke=new T.MeshBasicMaterial({color:0xffeee2,transparent:true,depthWrite:false})
+      const puff=ball(g,smoke,1,7.86,-1,.22)
+      puff.userData.moving=true
+      return puff
+    })
+    const spot=new T.SpotLight(0xffac52,105,12,.72,.72)
     spot.position.set(3.8,.51,4.2)
     spot.target.position.set(.85,3.7,.52)
     g.add(spot,spot.target)
-    g.tick=(_,t)=>{ spot.intensity=85+2*Math.sin(t*2.6) }
+    g.tick=(_,t)=>{
+      spot.intensity=105+3*Math.sin(t*2.6)
+      puffs.forEach((puff,i)=>{
+        const u=(t*.22+i/4)%1
+        puff.position.set(1+u*u,7.86+2.4*u,-1+.13*Math.sin(6*u))
+        puff.scale.setScalar(.14+.46*u)
+        puff.material.opacity=.4*(1-u)
+      })
+    }
   }
   return g
 }
@@ -265,8 +288,8 @@ export function pond(rx,rz) {
   for(let i=-1;i<=1;i++) for(let j=0;j<17;j++){
     const x=rx*(i*.44+.03*Math.sin(23*j+i))
     const z=rz*(-.65+.065*j)
-    box(g,shimmer,x,.033,z,rx*(.09+.07*Math.sin(8*j+i)),.003,rz*.022)
+    box(g,shimmer,x,.033,z,rx*(.09+.07*Math.sin(8*j+i)),.003,rz*.022).userData.moving=true
   }
-  g.tick=(_,t)=>{ shimmer.opacity=.38+.09*Math.sin(1.65*t) }
+  g.tick=(_,t)=>{ shimmer.opacity=.48+.11*Math.sin(1.65*t) }
   return g
 }

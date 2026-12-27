@@ -34,14 +34,18 @@ function roomDoor() {
   return g
 }
 
-export default function day1({group,put,side,mark,banner,paving}) {
+export default function day1({group,put,side,mark,banner,paving,npc}) {
+  npc('staff',-2.3,-10)
+  npc('tourist',4,-23,2)
+  npc('tourist',-4,-41,1.6)
   banner('關西空港　KIX　17:55　｜　JR 乘車口',1,7.3,3.86)
   const train=put(vehicle('haruka'),-5,-9,3.3,20.3)
   paving(-2.98,-8.9,.56,20)
   mark('d1_haruka_board','搭乘 HARUKA','transit',train,-2.15,-2.6,'大阪・梅田')
   const exit=side(concourseExit(),5,-3,4,1.1)
   mark('d1_wrong_train_trap','南海電鐵・難波方向','trap',exit,3.22,-3)
-  banner('↑ 大阪駅　西梅田出口　NISHI-UMEDA',-9,6.5,3.56,0x154493)
+  banner('JR大阪駅 B2 うめきた地下ホーム → 1F 西口（KITTE大阪・西梅田 徒歩3分）',-9,10,3.56,0x154493)
+  sign(group,'うめきた地下口（北側・遠回り）↗',3,2.8,-9,4,.55,0x843726)
   for(let i=0;i<5;i++) box(group,0xe4eaf0,0,.009,-11-i*.57,5,.018,.32)
   const lobby=side(hotel('哈頓西梅田　Hearton Hotel Nishi Umeda'),6.5,-17,7,4)
   mark('d1_hotel_hearton','哈頓西梅田・入住','hotel',lobby,3.15,-17,'寄放大行李')
@@ -61,7 +65,8 @@ export default function day1({group,put,side,mark,banner,paving}) {
       if(i<10) rod(group,ink,[i*.44,y,z],[(i+1)*.44,4.98+.012*(i+1)**2,z],.019)
     }
   }
-  banner('梅田百貨　｜　WINTER FAIR',-24,6,3.62,0x923258)
+  banner('UNIQLO UMEDA｜21:00 閉店',-24,6,3.62,0xc31625)
+  box(group,glow(0xffe4c1),0,3.14,-24,6,.07,.08)
   const vendors=[
     ['thermal','發熱衣',-1,-29],['beanie','針織毛帽',1,-29],
     ['scarf_gloves','手套與圍巾',-1,-36],['socks','羊毛襪',1,-36]

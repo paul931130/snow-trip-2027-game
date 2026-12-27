@@ -21,9 +21,13 @@ function boarding(){
   return g
 }
 
-export default function day7({group,put,mark,banner,solid}){
+export default function day7({group,put,mark,banner,solid,npc}){
+  npc('staff',-4.4,-8)
+  npc('tourist',5,-12,2)
+  npc('staff',-4.6,-21)
   put(terminal(),0,-13)
   banner('KIX　T1　4F　國際線出發　DEPARTURES',-6,10,5.97)
+  banner('⚠️ 荷物を預ける前に税関端末へ（BEFORE BAGGAGE DROP）',-2,11,3.6,0xa33124)
   const main=put(baggage(),0,-8,5,2)
   mark('d7_baggage_drop','航空公司報到與託運','kiosk',main,0,-6.24)
   sign(group,'出發　DEPARTURES　　　航班資訊\n19:55　桃園 TPE　　　報到中',0,4.43,-8.71,7.36,1.74,0x091825,0xffd75a)

@@ -17,7 +17,10 @@ function coupons(){
   return g
 }
 
-export default function day6({group,put,side,solid,mark,banner,paving}){
+export default function day6({group,put,side,solid,mark,banner,paving,npc}){
+  npc('tourist',5,-7,2)
+  npc('tourist',-3,-27,1.5)
+  npc('tourist',4,-36,2)
   banner('大阪駅　地下鉄・百貨店連絡通路',1,7)
   paving(1,-5,.52,13)
   const portal=put(aquarium(),-4,-7.5)
@@ -38,6 +41,7 @@ export default function day6({group,put,side,solid,mark,banner,paving}){
     }
     box(group,glow(c),s*4.03,.016,-25.6,.086,.027,10.57)
   }
+  banner('2026.11〜 新免税（リファンド方式）｜税込会計・レシート単位判定',-31,12,3.5,0x942947)
   const tills=put(checkout(),0,-36,5,2)
   mark('d6_taxfree_register','免稅結帳','kiosk',tills,0,-34.28,'消耗品與服飾')
 }

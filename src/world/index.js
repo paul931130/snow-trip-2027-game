@@ -2,6 +2,8 @@ import * as T from 'three'
 import { box, ball, rod, surface, glow, disposeTree, softMap, withSurfaces } from './materials.js'
 import { place, sign, beacon, snowfall } from './landmarks.js'
 import { hotel } from './shops.js'
+import { ambientPerson } from './npcs.js'
+export { createRideVignette } from './rideVignette.js'
 import day1 from './days/day1.js'
 import day2 from './days/day2.js'
 import day3 from './days/day3.js'
@@ -43,7 +45,7 @@ export function buildDayWorld(dayNumber, pendingConfig = {}) {
 function assemble(dayNumber,pendingConfig) {
   const build = [null,day1,day2,day3,day4,day5,day6,day7][dayNumber]
   if (!Number.isInteger(dayNumber) || !build) throw new RangeError('Expected day 1–7')
-  const end = [0,48,62,74,59,55,43,32][dayNumber]
+  const end = [0,48,62,74,59,66,43,32][dayNumber]
   const snowy = dayNumber >= 2 && dayNumber <= 4
   const night = dayNumber <= 2
   const group = new T.Group(), colliders = [], interactables = [], redraw = [], ticks = []
@@ -164,7 +166,10 @@ function assemble(dayNumber,pendingConfig) {
       for(const y of [1,3,5]) box(group,0xa3b3b9,0,y,z,26,.1,.2)
     }
   }
-  build({world,group,solid,put,mark,side,lodging,banner,paving,redraw,ticks})
+  function npc(role,x,z,range=0) {
+    put(ambientPerson(role,x,z,range),x,z)
+  }
+  build({world,group,solid,put,mark,side,lodging,banner,paving,redraw,ticks,npc})
   world.updatePending(pendingConfig)
   group.traverse(o=>{
     if(o.tick) ticks.push(o.tick.bind(o))
