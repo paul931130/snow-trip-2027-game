@@ -43,7 +43,7 @@ export default function day1(ctx) {
   buildKansaiArrival(ctx.zone({id:'d1_kix_arrival',title:'關西機場 T1 到達大廳 1F → 2F 連絡通路 → 關西空港站改札',
     index:3,minX:-16,maxX:22,minZ:-64,maxZ:8,spawn:[7,5.6,.32],snowy:false,realistic:true,
     floorType:'arrivaltile',backdrop:'airport-bay',
-    light:{sky:0xfff0dd,ground:0xa39c92,ambient:1.75,sun:.22},
+    light:{sky:0xfff4e7,ground:0x8c857d,ambient:1.4,sun:.3},
     sky:{background:0x161d33,fogColor:0x3f3c3b,fogNear:46,fogFar:190}}))
 
   const city=ctx.zone({id:'d1_osaka_umeda',title:'JR大阪站西口 → 西梅田街區・哈頓飯店 → UNIQLO 21:00 旗艦店',

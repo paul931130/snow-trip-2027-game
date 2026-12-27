@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { box, rod, ball, glow, surface, paint } from './materials.js'
+import { box, rod, part, glow, paint, softMap } from './materials.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { gateRow, ticketMachine, lampPost, airTower, cartRow, benchRow, infoKiosk, shopFront, signPillar, ropeLine } from './kansaiProps.js'
 import { traveller } from './people.js'
 import { KANSAI_VIEWS } from './realViews.js'
 
@@ -34,15 +36,42 @@ function printed(w, h, bg, items = [], blocks = [], repeat = 1) {
     c.fillStyle = bg
     c.fillRect(0, 0, W, H)
     for (const [color, x, y, bw, bh] of blocks) { c.fillStyle = color; c.fillRect(x * W, y * H, bw * W, bh * H) }
+    if (bg === '#24506b') {
+      c.fillStyle = '#edbe91'
+      c.beginPath()
+      c.arc(W * .78, H * .3, H * .14, 0, 7)
+      c.fill()
+      for (let j = 0; j < 4; j++) {
+        c.fillStyle = ['#78999e', '#587e89', '#376176', '#153b53'][j]
+        c.beginPath()
+        c.moveTo(0, H)
+        for (let i = 0; i <= 60; i++) c.lineTo(i * W / 60, H * (.72 + j * .09 + .08 * Math.sin(i * .24 + j) - .004 * i))
+        c.lineTo(W, H)
+        c.fill()
+      }
+    }
     c.textBaseline = 'middle'
     for (const [text, x, y, size, color = '#fff', align = 'left', max = 1] of items) {
       c.font = `bold ${Math.round(size * H)}px ${FONT}`
       c.fillStyle = color
       c.textAlign = align
+      if (/^[AB]  GATE/.test(text)) {
+        c.strokeStyle = '#fff'
+        c.lineWidth = H * .035
+        c.textAlign = 'center'
+        for (const offset of [-.22, .22]) {
+          c.beginPath()
+          c.arc((x + offset) * W, H / 2, H * .39, 0, 7)
+          c.stroke()
+          c.fillText(text[0], (x + offset) * W, H * .52, H * .53)
+        }
+        c.fillText('GATE', x * W, H * .52, W * .27)
+        continue
+      }
       c.fillText(text, x * W, y * H, max * W)
     }
   })
-  const m = new T.MeshBasicMaterial({ map, color: 0xdadada, toneMapped: false })
+  const m = new T.MeshBasicMaterial({ map, color: 0xededed, toneMapped: false })
   m.name = items.map(i => i[0]).join('｜')
   return m
 }
@@ -50,15 +79,16 @@ function board(p, w, h, bg, items, x, y, z, yaw = 0, blocks = []) {
   const g = new T.Group()
   g.position.set(x, y, z)
   g.rotation.y = yaw
+  g.userData.printedFrame = true
   p.add(g)
-  box(g, 0x23262b, 0, 0, -.05, w + .06, h + .06, .09)
+  box(g, 0x23262b, 0, 0, -.025, w + .026, h + .026, .046)
   const face = new T.Mesh(new T.PlaneGeometry(w, h), printed(w, h, bg, items, blocks))
   face.name = 'sign:' + face.material.name
   g.add(face)
   return g
 }
 /** 沿 z 延伸、斷面是圓弧的板；文字由 -z 讀向 +z（人面向 +x 看）。 */
-function arc(p, material, cx, cy, r, from, to, z0, z1, segments = 14) {
+function arc(p, material, cx, cy, r, from, to, z0, z1, segments = 48) {
   const pos = [], uv = [], index = []
   for (let i = 0; i <= segments; i++) {
     const a = from + (to - from) * i / segments, x = cx - r * Math.cos(a), y = cy + r * Math.sin(a)
@@ -75,53 +105,140 @@ function arc(p, material, cx, cy, r, from, to, z0, z1, segments = 14) {
   p.add(mesh)
   return mesh
 }
-const pane = (color = 0x9fc6cf, opacity = .2) => new T.MeshStandardMaterial({ color, transparent: true, opacity, roughness: .08, metalness: .2, depthWrite: false, side: T.DoubleSide })
-const wall = (type, w, h) => surface(type, Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 4)))
-
-/** 自動改札機一台：走道方向是 x。 */
-function gateMachine(color, flap) {
-  const g = new T.Group()
-  box(g, 0xb9bbbd, 0, .5, 0, 1.75, 1, .24)
-  box(g, 0x24272c, 0, 1.02, 0, 1.8, .06, .28)
-  for (const s of [-1, 1]) {
-    box(g, color, s * .86, .62, 0, .06, .62, .26)
-    box(g, 0x24272c, s * .5, 1.06, 0, .34, .035, .2)
-    box(g, glow(0x3fe6b4), s * .895, .8, 0, .012, .1, .1)
+// 看板位於各自的局部座標，將固定鋁框轉回區域座標後合批
+function mergeFrames(g) {
+  const frames = []
+  for (const group of g.children) {
+    if (!group.userData.printedFrame) continue
+    const frame = group.children[0]
+    group.updateMatrix()
+    frame.updateMatrix()
+    frames.push(frame.geometry.applyMatrix4(frame.matrix).applyMatrix4(group.matrix))
+    group.remove(frame)
+    frame.material.dispose()
   }
-  for (const s of [-1, 1]) box(g, flap, s * .42, .74, .26, .05, .42, .3)
-  return g
-}
-function gateRow(name, count, color, flap) {
-  const g = new T.Group()
-  g.name = name
-  for (let i = 0; i < count; i++) {
-    const m = gateMachine(color, flap)
-    m.position.z = (i - (count - 1) / 2) * 1.05
-    g.add(m)
-  }
-  return g
-}
-function ticketMachine(p, x, z, color) {
-  box(p, 0xd4d6d6, x, F2 + .95, z, .55, 1.9, 1)
-  box(p, color, x + .285, F2 + 1.72, z, .02, .26, .96)
-  box(p, glow(0x7fd0ff), x + .285, F2 + 1.3, z, .02, .42, .62)
-  box(p, 0x2a2d31, x + .29, F2 + .85, z, .04, .24, .7)
+  part(g, mergeGeometries(frames), 0x23262b, 0, 0, 0)
 }
 
-function lobby(k) {
+function place(g, prop, x, z, y = 0) {
+  prop.position.set(x, y, z)
+  g.add(prop)
+}
+
+// 各區獨立的反射環境，燈列集中在接近地平線的仰角
+function finishes(station) {
+  const envMap = paint(1024, 512, c => {
+    const sky = c.createLinearGradient(0, 0, 0, 512)
+    sky.addColorStop(0, '#34363b')
+    sky.addColorStop(.43, station ? '#494947' : '#292e39')
+    sky.addColorStop(.45, station ? '#e0dace' : '#b88a79')
+    sky.addColorStop(.51, '#969393')
+    sky.addColorStop(1, '#454648')
+    c.fillStyle = sky
+    c.fillRect(0, 0, 1024, 512)
+    for (const y of [82, 149, 194, 218]) for (let x = 16; x < 1024; x += station ? 32 : 64) {
+      const light = c.createRadialGradient(x, y, 3, x, y, 15)
+      light.addColorStop(0, '#fff9e7')
+      light.addColorStop(1, '#ffe7ba00')
+      c.fillStyle = light
+      c.fillRect(x - 15, y - 15, 30, 30)
+    }
+  })
+  envMap.mapping = T.EquirectangularReflectionMapping
+  envMap.colorSpace = T.SRGBColorSpace
+  const satin = new T.MeshStandardMaterial({ color: 0xd2d3d2, envMap, envMapIntensity: 1.15, roughness: .3, metalness: .46, side: T.DoubleSide })
+  const pane = (color, opacity) => new T.MeshStandardMaterial({ color, opacity, envMap, transparent: true, roughness: .09, metalness: .24, depthWrite: false, side: T.DoubleSide })
+  const floor = (w, d) => grid(station ? 0xb4a996 : 0xa8abad, w, d, station ? .9 : .6, station ? .9 : .6, envMap)
+  return { satin, pane, floor }
+}
+
+function grid(color, w, h, a, b, envMap = null, joint = '#999') {
+  const map = paint(512, 512, c => {
+    c.fillStyle = '#fff'
+    c.fillRect(0, 0, 512, 512)
+    c.fillStyle = joint
+    c.fillRect(0, 0, 512, joint === '#999' ? 2 : 5)
+    c.fillRect(0, 0, 1, 512)
+  })
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(w / a, h / b)
+  return new T.MeshStandardMaterial({ color, map, envMap, roughness: envMap ? .145 : .74, envMapIntensity: 1.05 })
+}
+const clay = (w, h) => grid(0x945d4e, w, h, 4, 1.2, null, '#6b6b6b')
+
+function ribs(color, rows) {
+  const map = paint(32, 128, c => {
+    c.fillStyle = '#fff'
+    c.fillRect(0, 0, 32, 128)
+    c.fillStyle = '#dedede'
+    for (let i = 0; i < 128; i += 16) c.fillRect(0, i, 32, 4)
+  })
+  map.wrapT = T.RepeatWrapping
+  map.repeat.y = rows / 8
+  return new T.MeshStandardMaterial({ color, map })
+}
+
+function paving(g, x, z, w, d, y = 0) {
+  const map = paint(64, 64, c => {
+    c.fillStyle = '#ddd'
+    c.fillRect(0, 0, 64, 64)
+    for (const [dy, color] of [[3, '#999'], [0, '#fff']]) {
+      c.fillStyle = color
+      c.beginPath()
+      c.arc(32, 32 + dy, 17, 0, 7)
+      c.fill()
+    }
+  })
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(w * 16, d * 16)
+  box(g, new T.MeshStandardMaterial({ color: 0xc9962e, map, bumpMap: map, bumpScale: .012 }), x, y + .012, z, w === .32 ? .27 : w, .012, d === .32 ? .27 : d)
+}
+
+function lighting(g) {
+  const lens = glow(0xfff2db)
+  const fade = paint(8, 128, c => {
+    const gradient = c.createLinearGradient(0, 0, 0, 128)
+    gradient.addColorStop(0, '#0000')
+    gradient.addColorStop(.8, '#120d0948')
+    gradient.addColorStop(1, '#120d09b8')
+    c.fillStyle = gradient
+    c.fillRect(0, 0, 8, 128)
+  })
+  const layers = [fade, softMap(), softMap()].map((map, i) => ({
+    parts: [], material: new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: T.DoubleSide,
+      color: i === 2 ? 0xffdcad : 0x17100b, opacity: [1, .5, .24][i] })
+  }))
+  function shade(x, y, z, w, d, type = 0, yaw = 0) {
+    layers[type].parts.push(new T.PlaneGeometry(w, d).rotateX(type === 2 ? 0 : -Math.PI / 2).rotateY(yaw).translate(x, y, z))
+  }
+  function down(x, y, z) {
+    rod(g, 0x58595b, [x, y, z], [x, y - .025, z], .174)
+    rod(g, 0xc9c6bc, [x, y - .025, z], [x, y - .037, z], .158)
+    rod(g, lens, [x, y - .037, z], [x, y - .045, z], .136)
+  }
+  function finish() {
+    for (const { parts, material } of layers) g.add(new T.Mesh(mergeGeometries(parts), material))
+  }
+  return { shade, down, finish }
+}
+
+function lobby(k, { floor, pane, satin }, { shade, down }) {
   const g = k.group
-  const clay = (w, h) => wall('terracotta', w, h)
   // 大廳往左一路延伸：玩家走不到的部分只做視覺縱深
-  box(g, surface('arrivaltile', 16, 8), -45, -.16, -3, 51, .32, 26)
+  box(g, floor(93, 22.4), -24, -.155, -3, 93, .32, 22.4)
+  shade(-19, .008, 7.65, 82, .9)
+  shade(-19, .008, -13.6, 82, .9, 0, Math.PI)
+  shade(-5, .008, -9, 21, .8, 0, Math.PI)
+  for (const x of [-4.6, 18.8, -26, -40]) shade(x, .009, 5.2, 9, 9, 1)
   // 對面牆：上方是整片磚紅大板，中間開口接 2F 連絡通路
-  box(g, clay(20, 9), 15.8, 12, -14.3, 23.6, 14, .5)
-  box(g, clay(9, 9), 15.8, 2.5, -14.3, 23.6, 5, .5)
-  box(g, clay(40, 14), -34, 9.5, -14.3, 60, 19, .5)
+  box(g, clay(23.6, 14), 15.8, 12, -14.3, 23.6, 14, .5)
+  box(g, clay(23.6, 5), 15.8, 2.5, -14.3, 23.6, 5, .5)
+  box(g, clay(60, 19), -34, 9.5, -14.3, 60, 19, .5)
   box(g, clay(8, 9), 0, 13.7, -14.3, 8.2, 10.6, .5)
   k.solid(15.8, -14.1, 23.6, .3, '到達大廳牆面')
   // 入境側：到達口與磚紅牆
-  box(g, clay(16, 14), 15.6, 9.5, 8.4, 13.6, 19, .6)
-  box(g, clay(60, 14), -28, 9.5, 8.4, 66, 19, .6)
+  box(g, clay(13.6, 19), 15.6, 9.5, 8.4, 13.6, 19, .6)
+  box(g, clay(66, 19), -28, 9.5, 8.4, 66, 19, .6)
   box(g, clay(4, 11), 7, 11.2, 8.4, 4.2, 15.6, .6)
   for (const s of [-1, 1]) {
     box(g, 0x4c5157, 7 + s * 1.95, 1.7, 8.1, .12, 3.4, .16)
@@ -129,89 +246,111 @@ function lobby(k) {
   }
   board(g, 5.6, .8, NAVY, [['国際線到着', .05, .36, .42], ['International Arrivals', .05, .76, .24, '#cfd6e6'], ['出口', .95, .36, .42, '#f2c200', 'right'], ['EXIT', .95, .76, .24, '#f2c200', 'right']], 7, 3.95, 7.98, Math.PI)
   // 大柱與跨越大廳的空橋
-  for (const [x, z, w, d] of [[-4.6, 5.4, 4.4, 4.4], [18.8, 5.8, 4, 4], [-26, 5, 5, 5], [-40, 5, 5, 5]]) box(g, clay(w, 17), x, 9, z, w, 18, d)
+  for (const [x, z, w, d] of [[-4.6, 5.4, 4.4, 4.4], [18.8, 5.8, 4, 4], [-26, 5, 5, 5], [-40, 5, 5, 5]]) box(g, clay(w, 18), x, 9, z, w, 18, d)
   k.solid(-4.6, 5.4, 4.4, 4.4, '結構柱')
   k.solid(18.8, 5.8, 4, 4, '結構柱')
   for (const [x, y] of [[-15, 8.2], [-15, 12.6], [-33, 8.2], [-33, 12.6], [-48, 10]]) {
     box(g, clay(4, 1), x, y, -3, 4, 1.3, 23)
     for (const s of [-1, 1]) {
       box(g, pane(0xbfe0dc, .28), x + s * 1.95, y + 1.25, -3, .04, 1.2, 22.6)
-      box(g, 0xd6d9da, x + s * 1.95, y + 1.88, -3, .07, .06, 22.6)
+      const px = x + s * 1.95
+      rod(g, satin, [px, y + 1.87, -14], [px, y + 1.87, 8], .045)
+      for (let z = -14; z <= 8; z += 2) rod(g, satin, [px, y + .65, z], [px, y + 1.87, z], .026)
+      for (let z = -13; z < 8; z += 3) down(x + s, y - .65, z)
     }
+    shade(x, .01, -3, 11, 34, 1)
+    shade(x, y - .66, 7.5, 4, 1.2)
+    shade(x, y - .66, -13.45, 4, 1.2, 0, Math.PI)
+    shade(x, y - 2, -14.03, 6, 5, 2)
   }
-  // 屋頂：桁架＋長條天窗（18:35 的一月，天已經黑了）
-  box(g, surface('ribbed', 12, 6), -20, 19.4, -3, 94, .3, 24)
-  const night = new T.MeshStandardMaterial({ color: 0x33405e, emissive: 0x4a5c86, emissiveIntensity: .75, roughness: .3 })
-  const steel = 0xc9ccce
-  for (let x = 20; x > -62; x -= 9) {
-    for (const z of [-9.5, -6.7, -3.9, -1.1]) for (const dx of [-2, 0, 2]) box(g, night, x - 4.5 + dx, 19.2, z, 1.75, .12, 1.3)
+  box(g, ribs(0x414347, 310), -20, 19.4, -3, 94, .3, 24)
+  const dusk = paint(32, 256, c => {
+    const sky = c.createLinearGradient(0, 0, 0, 256)
+    sky.addColorStop(0, '#102545')
+    sky.addColorStop(.6, '#385c88')
+    sky.addColorStop(1, '#7994ad')
+    c.fillStyle = sky
+    c.fillRect(0, 0, 32, 256)
+  })
+  const night = new T.MeshBasicMaterial({ map: dusk, side: T.DoubleSide })
+  const slot = new T.Shape()
+  slot.absarc(0, 4, .69, 0, Math.PI)
+  slot.absarc(0, -4, .69, Math.PI, 2 * Math.PI)
+  const skylight = new T.ShapeGeometry(slot, 8).rotateX(Math.PI / 2)
+  const uv = skylight.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, .5, .5 + uv.getY(i) / 9.4)
+  const windows = new T.InstancedMesh(skylight, night, 36)
+  g.add(windows)
+  let n = 0
+  const steel = 0xdadcdc
+  for (let x = 20; x > -61; x -= 9) {
+    for (const dx of [-3, -1, 1, 3]) windows.setMatrixAt(n++, new T.Matrix4().makeTranslation(x - 4.5 + dx, 19.21, -4))
+    for (let z = -8; z <= 0; z++) box(g, steel, x - 4.5, 19.17, z, 7.6, .06, .04)
+    rod(g, steel, [x + .64, 18.9, -14], [x + .64, 18.9, 8], .08)
+    for (let z = -14; z < 7.9; z += 11 / 3) for (const dx of [0, .64]) {
+      rod(g, steel, [x, 17.2, z + 11 / 6], [x + dx, 18.9, z], .053)
+      rod(g, steel, [x, 17.2, z + 11 / 6], [x + dx, 18.9, z + 11 / 3], .053)
+    }
     rod(g, steel, [x, 17.2, -14], [x, 17.2, 8], .11)
     rod(g, steel, [x, 18.9, -14], [x, 18.9, 8], .08)
-    for (let z = -14; z < 8; z += 3.6667) rod(g, steel, [x, 17.2, z], [x, 18.9, z + 1.8333], .05)
     rod(g, steel, [x, 17.2, -3], [x - 9, 18.9, -8.5], .05)
     rod(g, steel, [x, 17.2, -3], [x - 9, 18.9, 2.5], .05)
   }
-  // 現場很好認的兩樣：藍色空調塔、黃色燈頭的路燈
+  for (const x of [-60, 22.4]) {
+    const s = Math.sign(x)
+    box(g, 0x283853, x + s * 4, 9.5, -3, .2, 19, 23)
+    box(g, pane(0x90bace, .36), x, 9.5, -3, .04, 19, 23)
+    for (let z = -14; z <= 8; z += 2) {
+      box(g, satin, x, 9.5, z, .12, 19, .075)
+      for (const y of [3, 8, 13]) box(g, glow(0xffcf91), x + s * 3, y, z, .16, .23, 1.55)
+    }
+    for (let y = 1; y < 19; y += 2) box(g, satin, x, y, -3, .12, .075, 22)
+  }
   for (const [x, z] of [[-9, .2], [19.2, -5.6], [-21, -7], [-30, -1]]) {
-    box(g, 0x2f6fa3, x, 1.9, z, 1.15, 3.8, 1.15)
-    box(g, 0x24567f, x, 3.88, z, 1.25, .18, 1.25)
-    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) box(g, 0x1c3f5d, x + s * .585, 3.05 + i * .11, z, .02, .05, .82)
+    place(g, airTower(), x, z)
     k.solid(x, z, 1.15, 1.15, '空調塔')
   }
   for (const [x, z] of [[-10.6, 3], [2.2, -5.4], [16.2, 1.4], [-24, 1], [-38, 0]]) {
-    rod(g, 0x74787c, [x, 0, z], [x, 4.6, z], .07)
-    for (const s of [-1, 1]) {
-      rod(g, 0x74787c, [x, 4.45, z], [x + s * .75, 4.75, z], .035)
-      ball(g, 0xf0b90b, x + s * .95, 4.72, z, .36, .1, .22)
-      box(g, glow(0xfff1cf), x + s * .95, 4.62, z, .5, .03, .28)
-    }
+    place(g, lampPost(), x, z)
     k.solid(x, z, .3, .3, '燈柱')
   }
   // 導盲帶：沿大廳長向走，再岔向手扶梯
-  k.paving(-19, -3.4, 82, .32)
-  k.paving(7, 2.2, .32, 11)
-  k.paving(16.6, -6.9, .32, 6.7)
-  k.paving(15.6, -10.15, 1.7, .32)
+  paving(g, -19, -3.4, 82, .32)
+  paving(g, 7, 2.2, .32, 11)
+  paving(g, 16.6, -6.9, .32, 6.7)
+  paving(g, 15.6, -10.15, 1.7, .32)
 
   // 2F 樓板下方：便利商店門面
-  box(g, 0xe9e7e0, -.4, 1.9, -9.55, 10.6, 3.8, .3)
-  box(g, 0x1d63ad, -.4, 3.25, -9.36, 10.6, .62, .06)
-  board(g, 4.2, .5, '#1d63ad', [['LAWSON', .5, .54, .74, '#fff', 'center']], -.4, 3.25, -9.28)
-  box(g, glow(0xc9bda4), -.4, 1.42, -9.38, 7.6, 2.6, .04)
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) box(g, [0xc65a3a, 0x3f7f5a, 0xd9b44a, 0x3b5f96][(i * 3 + j) % 4], -3.7 + i * .95, .55 + j * .55, -9.34, .72, .3, .05)
+  place(g, shopFront(), -.4, -9.4)
   k.solid(-10.2, -11.7, 11.8, 4.6, '商店')
   box(g, clay(14, 5), -11, 2.4, -9.5, 10.6, 4.8, .3)
   board(g, 1.05, 1.5, NAVY, [['トイレ', .5, .8, .13, '#fff', 'center'], ['Toilets', .5, .92, .08, '#fff', 'center'], ['←  WC', .5, .4, .26, '#fff', 'center']], -8, 2.2, -9.28)
 
   // 手推車、旅客椅
-  for (let i = 0; i < 7; i++) {
-    const x = -8.4 - i * .42
-    box(g, 0x9aa0a4, x, .32, -5.8, .06, .06, .9)
-    box(g, 0x9aa0a4, x, .62, -5.42, .34, .72, .05)
-    box(g, 0x2d5f8f, x, 1.02, -5.34, .06, .07, .8)
-  }
+  place(g, cartRow(7), -9.7, -5.7)
   k.solid(-9.7, -5.7, 3.3, 1, '行李推車')
   for (const x of [11.2, 13.1]) {
-    for (let i = 0; i < 3; i++) {
-      box(g, 0x343a42, x - .56 + i * .56, .45, 4.9, .5, .07, .48)
-      box(g, 0x343a42, x - .56 + i * .56, .78, 5.16, .5, .56, .06).rotation.x = -.16
-    }
-    box(g, 0xa4a8ab, x, .38, 4.95, 1.7, .05, .07)
-    for (const s of [-1, 1]) box(g, 0xa4a8ab, x + s * .7, .19, 4.95, .06, .38, .5)
+    place(g, benchRow(3), x, 4.95)
     k.solid(x, 4.95, 1.75, .7, '候機椅')
   }
   // 走不到的兩端用伸縮圍欄收邊
   for (const x of [-15.6, 21.6]) {
-    for (let z = -8; z <= 6; z += 2) { rod(g, 0x8e9498, [x, 0, z], [x, .98, z], .035); rod(g, 0x5d6266, [x, 0, z], [x, .04, z], .17) }
-    box(g, 0x1c4f86, x, .9, -1, .02, .07, 14)
+    place(g, ropeLine(14), x, -1)
   }
+  for (const x of [-10.6, -.6]) {
+    place(g, signPillar(), x, 2.7)
+    k.solid(x, 2.7, .9, .6, '指標')
+  }
+  place(g, benchRow(4), -9, 5)
+  k.solid(-9, 5, 2.6, .8, '候機椅')
+  place(g, cartRow(5), -1, 5)
+  k.solid(-1, 5, 2.6, 1, '行李推車')
 
   // 牆面：航班看板與大幅燈箱
   board(g, 3.6, 1.7, '#0d1016', [['到着 Arrivals', .04, .14, .15, '#f2c200'], ...[0, 1, 2, 3].flatMap(i => [[['17:55', '18:05', '18:20', '18:35'][i], .05, .36 + i * .17, .12, '#fff'], ['国際線 T1', .34, .36 + i * .17, .11, '#cfd6e6'], [['到着', '到着', '到着', '予定'][i], .95, .36 + i * .17, .12, i < 3 ? '#6fe08b' : '#f2c200', 'right']])], -4.6, 2.6, 3.14)
   board(g, 7.4, 2.9, '#24506b', [['関西国際空港', .06, .34, .2], ['KANSAI INTERNATIONAL AIRPORT', .06, .62, .1, '#d6e4ec']], 11.6, 11.4, -13.98)
-  box(g, 0x3a4148, 17.2, .55, 3.4, .5, 1.1, 2.6)
-  box(g, 0xd9d4c8, 17.2, 1.12, 3.4, .62, .06, 2.8)
-  board(g, 2.6, .5, NAVY, [['ⓘ 案内 Information', .5, .53, .56, '#fff', 'center']], 16.9, 2.35, 3.4, -Math.PI / 2)
+  place(g, infoKiosk(), 17.2, 3.4)
+  board(g, 2.6, .5, NAVY, [['ⓘ 案内 Information', .5, .53, .56, '#fff', 'center']], 16.9, 2.67, 3.4, -Math.PI / 2)
   k.solid(17.2, 3.4, .7, 2.8, '案內櫃檯')
 
   // 懸吊指標（深藍底白字，鐵道在 2F）
@@ -223,11 +362,14 @@ function lobby(k) {
   board(g, 3.4, .74, NAVY, [['↖ 2F', .04, .5, .62, '#f2c200'], ['鉄道 Railways', .36, .34, .36], ['JR・南海', .36, .74, .28, '#cfd6e6']], 15.8, 3.2, -13.95)
 }
 
-function escalator(k) {
+function escalator(k, { satin, pane, floor }) {
   const g = k.group
   const run = FOOT - TOP, length = Math.hypot(run, F2), slope = Math.atan2(F2, run)
   const mid = [(FOOT + TOP) / 2, F2 / 2]
-  const skirt = surface('terracotta', 2, 1)
+  const tread = ribs(0x30353b, 110)
+  tread.map.rotation = Math.PI / 2
+  tread.map.wrapS = T.RepeatWrapping
+  tread.map.repeat.set(110 / 8, 1)
   const slab = (m, z, y, h, d, extra = .3) => { const b = box(g, m, mid[0], mid[1] + y, z, length + extra, h, d); b.rotation.z = -slope; return b }
   slab(0x2a2d31, -11.2, -.34, .5, 4.1)
   const lanes = [(LANE[0] + LANE[1]) / 2, -12.25]
@@ -236,69 +378,88 @@ function escalator(k) {
     const steps = 26
     for (let i = 0; i < steps; i++) {
       const x = TOP + (i + .5) * run / steps, y = kansaiGround(x, -10)
-      box(g, 0x3b4046, x, y - .1, z, run / steps, .2, 1.3)
+      box(g, tread, x, y - .1, z, run / steps, .2, 1.3)
       box(g, 0xd9b021, x + run / steps / 2 - .015, y + .002, z, .03, .012, 1.3)
     }
   }
+  const rails = []
+  const glass = pane(0xb9dcdc, .24)
+  const strip = glow(0xfff6e8)
   for (const z of [LANE[1] - .04, -11.22, -13.25]) {
-    slab(pane(0xb9dcdc, .3), z, .62, .86, .03)
-    slab(0x8c2f2a, z, 1.06, .09, .1, .5)
-    slab(0xb9bdbf, z, .16, .16, .24)
+    slab(glass, z, .6, .76, .024, 0)
+    slab(strip, z, .986, .024, .056, 0)
+    slab(satin, z, .12, .12, .32, 0)
+    const point = (x, y) => new T.Vector3(x, y, z)
+    for (const [x, y, s] of [[TOP, F2, -1], [FOOT, 0, 1]]) {
+      const end = x + s * .32
+      box(g, glass, x + s * .16, y + .56, z, .32, .87, .024)
+      box(g, satin, x + s * .2, y + .1, z, .4, .12, .32)
+      const bend = new T.CubicBezierCurve3(point(end, y + 1.05), point(end + s * .57, y + 1.05), point(end + s * .57, y + .16), point(end, y + .16))
+      rails.push(new T.TubeGeometry(bend, 18, .047, 8))
+      rod(g, 0x141518, [x, y + 1.05, z], [end, y + 1.05, z], .047)
+    }
+    const path = new T.LineCurve3(point(TOP, F2 + 1.05), point(FOOT, 1.05))
+    rails.push(new T.TubeGeometry(path, 2, .047, 8))
   }
-  slab(skirt, LANE[1] + .1, -.62, 1.15, .14)
-  // 側裙下方的三角形磚紅牆，從 1F 看不到樓梯底下
-  for (let i = 0; i < 9; i++) {
-    const x = TOP + i + .5, h = Math.max(.1, kansaiGround(x, -10) - .55)
-    box(g, surface('terracotta', 1, 1), x, h / 2, LANE[1] + .08, 1, h, .16)
+  part(g, mergeGeometries(rails), 0x141518, 0, 0, 0)
+  // 側板：沿踏階斜度到地面的整片三角牆
+  const panel = new T.BufferGeometry()
+  panel.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, run, 0, 0, 0, F2, 0], 3))
+  panel.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2))
+  panel.computeVertexNormals()
+  part(g, panel, clay(run, F2), TOP, 0, LANE[1] + .09)
+  for (const z of lanes) for (const [x, y, s] of [[TOP, F2, -1], [FOOT, 0, 1]]) {
+    box(g, satin, x + s * .55, y + .01, z, 1.1, .012, 1.5)
+    box(g, tread, x + s * .1, y + .019, z, .2, .005, 1.3)
+    box(g, 0xd9b021, x, y + .022, z, .022, .004, 1.3)
   }
   k.solid((TOP + FOOT) / 2 - .2, LANE[1] - .04, run - .5, .16, '手扶梯扶手')
   k.solid((TOP + FOOT) / 2, -12.55, run, 2.8, '下行手扶梯')
-  box(g, 0x9b9fa2, FOOT + .55, .012, lanes[0], 1.1, .02, 1.5)
-  box(g, 0x9b9fa2, FOOT + .55, .012, lanes[1], 1.1, .02, 1.5)
   board(g, .62, 1.5, '#e8cdb9', [['NO CARTS', .5, .3, .07, '#6a2a1c', 'center'], ['カートは', .5, .52, .07, '#6a2a1c', 'center'], ['ご遠慮ください', .5, .62, .055, '#6a2a1c', 'center']], FOOT + .9, .95, -11.2, Math.PI / 2)
   k.solid(FOOT + .9, -11.2, .25, .5, '手扶梯告示')
 
   // 2F 平台
-  box(g, surface('arrivaltile', 3, 2), .5, F2 - .16, -11.6, 9, .32, 4.9)
-  box(g, surface('terracotta', 3, 1), .5, F2 - .5, LANE[1] + .02, 9.2, 1.05, .2)
+  box(g, floor(9, 4.9), .5, F2 - .16, -11.6, 9, .32, 4.9)
+  box(g, clay(9, 1), .5, F2 - .5, LANE[1] + .02, 9.2, 1.05, .2)
   box(g, pane(0xbfe0dc, .28), .5, F2 + .55, LANE[1], 9, 1.05, .04)
   box(g, 0xd6d9da, .5, F2 + 1.1, LANE[1], 9, .06, .08)
   k.solid(.4, LANE[1], 9.2, .2, '2F 欄杆')
   k.solid(-4.15, -11.6, .3, 5, '2F 牆')
-  box(g, surface('terracotta', 1, 1), -4.2, F2 + 2, -11.6, .3, 4, 5)
-  k.paving(.2, -14, .32, 0.1)
-  box(g, surface('tenji', 8, .5), 2.4, F2 + .012, -10.15, 5, .014, .32)
-  box(g, surface('tenji', .5, 32), 0, F2 + .012, -21.8, .32, .014, 23)
+  box(g, clay(5, 4), -4.2, F2 + 2, -11.6, .3, 4, 5)
+  paving(g, 2.4, -10.15, 5, .32, F2)
+  paving(g, 0, -20.2, .32, 19.6, F2)
 }
 
-function bridge(k) {
+function bridge(k, { pane, floor, satin }) {
   const g = k.group
-  box(g, surface('stationtile', 3, 5), 0, F2 - .16, -22, 8, .32, 16.4)
-  box(g, surface('ribbed', 2, 5), 0, F2 + 3.55, -22, 8.3, .2, 16.2)
+  box(g, floor(8, 15.95), 0, F2 - .16, -22.025, 8, .32, 15.95)
+  box(g, ribs(0x77787a, 250), 0, F2 + 3.55, -22, 8.3, .2, 16.2)
   box(g, 0x11141a, 0, .03, -40, 120, .04, 50)
   for (const s of [-1, 1]) {
     box(g, 0x8f9396, s * 3.95, F2 + .25, -22, .2, .5, 16)
     box(g, pane(0x7d9db5, .22), s * 3.98, F2 + 1.9, -22, .05, 2.9, 16)
-    for (let z = -14.6; z >= -29.6; z -= 2.5) box(g, 0xb9bcbe, s * 3.94, F2 + 1.8, z, .16, 3.6, .14)
-    box(g, 0xb9bcbe, s * 3.86, F2 + 1, -22, .08, .06, 16)
+    for (let z = -14.6; z >= -29.6; z -= 2.5) box(g, 0xb9bcbe, s * 3.94, F2 + 1.8, z, .09, 3.6, .075)
+    rod(g, satin, [s * 3.86, F2 + 1, -14], [s * 3.86, F2 + 1, -30], .038)
+    box(g, 0x101928, s * 6, 6.6, -22.4, .1, 6, 15.2)
     box(g, glow(0xfff2d8), s * 1.9, F2 + 3.42, -22, .22, .05, 15.4)
     k.solid(s * 4.05, -22, .35, 16.4, '連絡通路玻璃')
   }
   board(g, 6.4, .86, NAVY, [['↑', .04, .5, .8], ['鉄道のりば', .14, .36, .44], ['Railways  JR / NANKAI', .14, .78, .25, '#cfd6e6'], ['ホテル・エアロプラザ', .97, .36, .28, '#fff', 'right'], ['第2ターミナル T2', .97, .76, .26, '#cfd6e6', 'right']], 0, F2 + 2.95, -14.35)
 }
 
-function station(k) {
+function station(k, { floor, pane, satin }, { shade, down }) {
   const g = k.group
-  const grey = (w, h) => wall('greypanel', w, h)
+  const grey = (w, h) => grid(0xa39f97, w, h, 2.4, 1.45)
   const H = 6.6
-  box(g, surface('stationtile', 10, 11), 0, F2 - .16, -47, 32.4, .32, 34)
+  box(g, floor(32.4, 34), 0, F2 - .16, -47, 32.4, .32, 34)
   for (const x of [-7.4, 3.4]) box(g, 0x5d5750, x, F2 + .006, -46.6, 1.05, .012, 32.5)
-  box(g, surface('tenji', .5, 50), 0, F2 + .014, -46, .32, .014, 32)
-  box(g, surface('tenji', 9, .5), 2.9, F2 + .014, -53.2, 5.6, .014, .32)
-  box(g, surface('tenji', 9, .5), 2.9, F2 + .014, -39.4, 5.6, .014, .32)
-
-  // 天花板＋中央菱形天窗
-  const lid = surface('ribbed', 5, 8)
+  paving(g, 0, -46, .32, 32, F2)
+  for (const z of [-53.2, -39.4]) paving(g, 2.9, z, 5.6, .32, F2)
+  shade(-11.52, F2 + .004, -47, 32, .96, 0, -Math.PI / 2)
+  shade(-2, F2 + .004, -62.9, 20, 1.1, 0, Math.PI)
+  shade(6.8, F2 + .005, -48, 5, 44, 1)
+  shade(-11.5, F2 + H - .11, -47, 33, 1, 0, -Math.PI / 2)
+  const lid = ribs(0x848587, 540)
   box(g, lid, -11.2, F2 + H, -47, 10, .2, 34)
   box(g, lid, 9.4, F2 + H, -47, 13.6, .2, 34)
   const vault = new T.MeshStandardMaterial({ color: 0xb9bec4, roughness: .55, side: T.DoubleSide })
@@ -315,26 +476,44 @@ function station(k) {
   mast(2.6, y0, -63, 2.6, y0, -31, cx + .1, y1, -35, cx + .1, y1, -58)
   mast(-6.2, y0, -31, 2.6, y0, -31, cx + .1, y1, -35, cx - .1, y1, -35)
   mast(2.6, y0, -63, -6.2, y0, -63, cx - .1, y1, -58, cx + .1, y1, -58)
-  const cool = new T.MeshStandardMaterial({ color: 0xdfe8f2, emissive: 0xb9c9e2, emissiveIntensity: .7 })
-  for (let i = 0; i < 24; i++) {
-    const t = (i + .5) / 24, half = 1.25 * (t < .6 ? t / .6 : (1 - t) / .4)
-    for (const s of [-1, 1]) {
-      const rib = box(g, cool, cx + s * half * .5, y1 - .12 - half * .34, -35.6 - t * 21.6, Math.max(.05, half), .05, .42)
-      rib.rotation.z = -s * .62
+  for (const s of [-1, 1]) {
+    box(g, 0xd9dcdd, cx + s * 4.72, y0, -47, .72, .14, 34)
+    box(g, 0xd9dcdd, cx, y0, -47 + s * 16.5, 8.8, .14, 1.02)
+    for (let i = 1; i < 16; i++) rod(g, 0x969fa8, [cx + s * 4.4, y0 - .006, -31 - i * 2], [cx + s * .1, y1 - .006, -35 - i * 23 / 16], .009)
+  }
+  const sky = new T.MeshBasicMaterial({ color: 0xdce9fa, side: T.DoubleSide })
+  for (const s of [-1, 1]) {
+    const panel = new T.BufferGeometry()
+    panel.setAttribute('position', new T.Float32BufferAttribute([cx,y1,-35, cx,y1,-58, cx+s*1.36,y1-1,-46.5], 3))
+    g.add(new T.Mesh(panel, sky))
+    for (let i = 1; i < 58; i++) {
+      const z = -35 - i * 23 / 58, half = 1.36 * (1 - Math.abs(i / 29 - 1))
+      rod(g, 0xffffff, [cx, y1 - .07, z], [cx + s * half, y1 - .07 - half / 1.36, z], .034)
     }
   }
-  rod(g, 0xe3e5e6, [cx, y1 - .06, -35], [cx, y1 - .06, -58], .07)
-  const lamp = glow(0xfff0d6)
-  for (const x of [-14, -11, -8, 4.4]) for (let z = -33; z >= -62; z -= 4) box(g, lamp, x, F2 + H - .12, z, .4, .04, .4)
-  for (const x of [9, 12, 15]) for (let z = -33; z >= -62; z -= 4) box(g, lamp, x, F2 + 4.05, z, .34, .04, .34)
+  rod(g, glow(0xfaffff), [cx, y1 - .06, -35], [cx, y1 - .06, -58], .073)
+  for (const x of [-11, -8, 4.4, 9, 12, 15]) for (let z = -33; z >= -62; z -= 3) {
+    down(x, x > 8 ? F2 + 4.04 : y0, z)
+    if (x === -11) shade(-11.99, F2 + 5.6, z, 3.6, 4, 2, Math.PI / 2)
+  }
 
   // 右側：橫跨兩家的弧形看板。先紅（南海），再藍（JR）
   const ax = GATE_X + 1.35, ay = F2 + 4.35, r = 1.75
-  const shell = new T.MeshStandardMaterial({ color: 0xb4b8bb, roughness: .34, metalness: .35, side: T.DoubleSide })
-  arc(g, shell, ax, ay, r, -.95, 1.25, -63, -32.4, 18)
-  for (let z = -61.4; z < -33; z += 2.55) arc(g, new T.MeshStandardMaterial({ color: 0x6f7376 }), ax, ay, r + .004, -.95, 1.25, z, z + .025, 12)
+  arc(g, satin, ax, ay, r, -.95, 1.25, -63, -32.4)
+  const seams = new T.MeshStandardMaterial({ color: 0x686969 })
+  const lines = []
+  for (let z = -61.4; z < -33; z += 2.55) {
+    const line = arc(g, seams, ax, ay, r + .022, -.95, 1.25, z, z + .02)
+    lines.push(line.geometry)
+    g.remove(line)
+  }
+  g.add(new T.Mesh(mergeGeometries(lines), seams))
+  for (let z = -46; z < -33; z += .59) {
+    if (Math.abs(z + 39.4) < 2.5) continue
+    box(g, 0x242628, ax - 1.765 * Math.cos(.64), ay - 1.765 * Math.sin(.64), z, .03, .28, .28).rotation.z = .64
+  }
   const band = (z0, z1, bg, items) => {
-    const m = arc(g, printed(z1 - z0, 1.3, bg, items), ax, ay, r + .012, -.3, .44, z0, z1, 10)
+    const m = arc(g, printed(z1 - z0, 1.3, bg, items), ax, ay, r + .012, -.3, .44, z0, z1, 28)
     m.name = 'sign:' + m.material.name
   }
   band(-46.6, -32.6, RED, [
@@ -347,15 +526,28 @@ function station(k) {
   box(g, 0x3a3d41, ax + 4.2, F2 + 4.1, -47.7, 8.8, .12, 31)
   box(g, grey(31, 3), GATE_X + 1.5, F2 + 5.2, -47.7, .12, 2.6, 31)
   // 弧形板下緣的入口牌
-  const under = (z, w, bg, items, blocks) => board(g, w, .62, bg, items, GATE_X + .16, F2 + 2.6, z, -Math.PI / 2, blocks)
-  under(-58.3, 5.2, '#f4f4f2', [['入口 Entrance', .03, .52, .42, '#222'], ['B  GATE  B', .7, .54, .8, '#fff', 'center']], [[JR_LIGHT, .4, 0, .6, 1]])
-  under(-49.4, 5.2, '#f4f4f2', [['A  GATE  A', .3, .54, .8, '#fff', 'center'], ['入口 Entrance', .97, .52, .42, '#222', 'right']], [[JR_LIGHT, 0, 0, .6, 1]])
-  under(-39.4, 4.6, '#f4f4f2', [['南海線 入口', .05, .52, .5, '#c22a22'], ['NANKAI Entrance', .96, .52, .36, '#333', 'right']])
+  const under = (z, w, bg, items, blocks) => {
+    const face = arc(g, printed(w, .88, bg, items, blocks), ax, ay, r + .012, -.8, -.3, z - w / 2, z + w / 2)
+    face.name = 'sign:' + face.material.name
+  }
+  under(-58.3, 5.2, '#f4f4f2', [['入口 Entrance', .03, .52, .36, '#222', 'left', .34], ['B  GATE  B', .7, .54, .8, '#fff', 'center']], [[JR_LIGHT, .4, 0, .6, 1]])
+  under(-49.4, 5.2, '#f4f4f2', [['A  GATE  A', .3, .54, .8, '#fff', 'center'], ['入口 Entrance', .97, .52, .36, '#222', 'right', .34]], [[JR_LIGHT, 0, 0, .6, 1]])
+  under(-39.4, 4.6, '#f4f4f2', [['南海線 入口', .04, .52, .42, '#c22a22', 'left', .42], ['NANKAI Entrance', .96, .52, .3, '#333', 'right', .46]])
   for (const z of [-32.6, -46.6, -63]) {
-    rod(g, 0xa9adb0, [GATE_X + .5, F2, z], [GATE_X + .5, F2 + H, z], .55)
+    column(GATE_X + .5, z, .55)
     k.solid(GATE_X + .5, z, 1.1, 1.1, '圓柱')
   }
-  for (const x of [-6.9]) for (const z of [-36, -57]) { rod(g, 0xa9adb0, [x, F2, z], [x, F2 + H, z], .42); k.solid(x, z, .84, .84, '圓柱') }
+  function column(x, z, radius) {
+    part(g, new T.CylinderGeometry(radius, radius, H, 32), satin, x, F2 + H / 2, z)
+    for (const h of [.1, 2.5, H - .15]) rod(g, 0x777a7c, [x, F2 + h, z], [x, F2 + h + .014, z], radius * 1.06)
+    rod(g, satin, [x, y0 - .06, z], [x, y0, z], radius + .13)
+    shade(x, F2 + .008, z, 3, 3, 1)
+    shade(x, y0 - .01, z, 3, 3, 1)
+  }
+  for (const x of [-6.9]) for (const z of [-36, -57]) {
+    column(x, z, .42)
+    k.solid(x, z, .84, .84, '圓柱')
+  }
 
   // 改札內：同一片地坪，看得到往 1F 月台的指標
   box(g, grey(31, 4), 15.9, F2 + 2, -47, .2, 4.2, 33)
@@ -366,24 +558,22 @@ function station(k) {
     box(g, grey(3, 3), GATE_X + .6, F2 + 1.3, z, 1, 2.6, w)
     board(g, w - .3, 1.7, color, [['きっぷうりば', .5, .3, .15, '#fff', 'center'], ['窓口はこちら', .5, .62, .14, '#fff', 'center']], GATE_X + .06, F2 + 1.5, z, -Math.PI / 2)
   }
-  box(g, 0x16181c, GATE_X + .5, F2 + 1.25, -53.9, .5, 2.5, 3)
-  board(g, 1.7, 1.3, '#1f6fae', [['JR 特急はるか', .5, .28, .16, '#fff', 'center'], ['天王寺・大阪・京都', .5, .52, .12, '#fff', 'center'], ['HARUKA', .5, .77, .18, '#cfeaff', 'center']], GATE_X + .22, F2 + 1.55, -53.4, -Math.PI / 2)
-  board(g, .9, 1.9, '#16181c', [['ⓘ', .5, .3, .2, '#fff', 'center'], ['Information', .5, .6, .09, '#fff', 'center'], ['地図・時刻表', .5, .72, .09, '#fff', 'center']], GATE_X + .22, F2 + 1.3, -54.85, -Math.PI / 2)
+  place(g, infoKiosk(), GATE_X + .5, -53.9, F2)
   k.solid(GATE_X + .6, -47.8, 2, 30.6, '改札')
 
-  const red = gateRow('南海改札', 5, 0xc9cdd0, 0xe0568d)
+  const red = gateRow('南海改札', 5, 'NANKAI', '')
   red.position.set(GATE_X, F2, -39.4)
   g.add(red)
-  const farGate = gateRow('JR改札 A', 3, 0x1c69b5, 0x22252a)
+  const farGate = gateRow('JR改札 A', 3, 'JR', 'A')
   farGate.position.set(GATE_X, F2, -49.4)
   g.add(farGate)
-  const blue = gateRow('JR改札 B', 5, 0x1c69b5, 0x22252a)
+  const blue = gateRow('JR改札 B', 5, 'JR', 'B')
   blue.position.set(GATE_X, F2, -58.3)
   g.add(blue)
   for (const z of [-57.2, -59.4]) {
     const decal = new T.Mesh(new T.PlaneGeometry(.95, .95), printed(1, 1, '#23262b', [['QR', .5, .55, .5, '#fff', 'center']]))
     decal.rotation.set(-Math.PI / 2, 0, -Math.PI / 2)
-    decal.position.set(4.1, F2 + .012, z)
+    decal.position.set(4.1, F2 + .026, z)
     g.add(decal)
   }
 
@@ -396,16 +586,26 @@ function station(k) {
   // 左側：售票處。靠航廈是南海，往裡是 JR
   box(g, grey(34, 7), -12.2, F2 + H / 2, -46.8, .4, H, 33.6)
   const office = (z, w, color, title, sub) => {
-    box(g, 0x2b2e33, -11.95, F2 + 1.6, z, .1, 3, w)
-    box(g, glow(0xf3f0e6), -11.88, F2 + 1.45, z, .04, 1.5, w - .5)
+    box(g, 0x45484d, -11.97, F2 + 1.6, z, .05, 3, w)
     box(g, 0xe3dfd6, -11.6, F2 + .5, z, .7, 1, w - .3)
+    box(g, satin, -11.54, F2 + 1, z, .9, .07, w)
+    box(g, glow(0xffeace), -11.58, F2 + 2.83, z, .74, .04, w)
+    box(g, pane(0xbad6e0, .23), -11.36, F2 + 2, z, .025, 1.65, w)
+    for (let i = 0; i <= 5; i++) {
+      const dz = z - w / 2 + i * w / 5
+      box(g, satin, -11.36, F2 + 1.95, dz, .07, 1.9, .055)
+      if (i === 5) break
+      box(g, 0x17191d, -11.75, F2 + 2.38, dz + w / 10, .12, .55, 1.2)
+      box(g, glow(0x6494bb), -11.68, F2 + 2.38, dz + w / 10, .026, .48, 1.12)
+    }
+    shade(-10.85, F2 + .007, z, w, .8, 0, -Math.PI / 2)
     board(g, w, .62, color, [[title, .03, .52, .56], [sub, .97, .52, .4, '#fff', 'right']], -11.72, F2 + 3.2, z, Math.PI / 2)
   }
   office(-42.2, 7.6, '#9c1f22', 'きっぷうりば', 'NANKAI Tickets')
   board(g, 7.6, 1.7, RED, [['OSAKA', .04, .24, .16], ['to NAMBA!', .04, .58, .42], ['南海電鉄　なんば行き', .97, .84, .13, '#fff', 'right']], -11.96, F2 + 4.5, -42.2, Math.PI / 2)
   office(-51.4, 8.4, '#15428c', 'JRのきっぷの購入はこちら', 'Tickets')
   board(g, 8.4, 1.7, '#1b84c7', [['Direct access to Osaka, Kyoto', .04, .28, .2], ['JR 特急はるか HARUKA', .04, .64, .3], ['天王寺・大阪・新大阪・京都', .97, .88, .13, '#fff', 'right']], -11.96, F2 + 4.5, -51.4, Math.PI / 2)
-  for (const z of [-48.6, -49.8, -51, -52.2, -53.4]) ticketMachine(g, -11.4, z, 0x3f9b46)
+  for (const z of [-48.6, -49.8, -51, -52.2, -53.4]) place(g, ticketMachine('JR'), -11.4, z, F2)
   board(g, 4.4, .8, '#4aa53c', [['みどりの窓口', .05, .36, .42], ['JR Ticket Office', .05, .78, .27], ['受取 Pick-up', .96, .5, .3, '#fff', 'right']], -11.9, F2 + 3.1, -59, Math.PI / 2)
   box(g, pane(0xcfe8dc, .3), -11.9, F2 + 1.35, -59, .06, 2.7, 4.4)
   k.solid(-11.7, -46.8, 1.3, 33.6, '售票處')
@@ -449,15 +649,33 @@ const TRAVELLERS = [
   [{ coat: 0x1c5f86, uniform: 0x12344c, height: 1.63, longHair: true }, 5, -62, 0, -1.9, true],
   [{ coat: 0x8fa3b8, uniform: 0x2b3a52, height: 1.72 }, 5, -36, 0, -1.4, true],
   [{ coat: 0x4a4038, height: 1.7 }, -10.2, -49.8, 0, -1.57, true],
-  [{ coat: 0x30465e, longHair: true, height: 1.59 }, -10.2, -42.6, 0, -1.57, true]
+  [{ coat: 0x30465e, longHair: true, height: 1.59 }, -10.2, -42.6, 0, -1.57, true],
+  // 三三兩兩的旅客：都避開主要動線
+  [{ coat: 0x7b8794, suitcase: 0x1f4e5f, height: 1.73 }, 11.6, 3.2, 0, 2.2, false],
+  [{ coat: 0xc9bda9, longHair: true, suitcase: 0xb0485a, height: 1.6 }, 12.5, 3, 0, -2.4, false],
+  [{ coat: 0x2f4a3c, backpack: 0x1e2226, height: 1.77 }, -2.2, -6.6, 0, 3, false],
+  [{ coat: 0x8a3b3b, longHair: true, height: 1.57 }, -3, -6.9, 0, 2.6, false],
+  [{ coat: 0x4b5568, suitcase: 0x8f959b, height: 1.7 }, -7.4, .4, 3, 0, false],
+  [{ coat: 0xd8d4cb, longHair: true, suitcase: 0x3c3f46, height: 1.63 }, -12, -2, 3.4, 0, false],
+  [{ coat: 0x3d3a52, backpack: 0x5a5f66, height: 1.75 }, 3.2, -42.6, 0, 1.2, true],
+  [{ coat: 0xb5895f, longHair: true, suitcase: 0x54708a, height: 1.61 }, 3.6, -43.5, 0, .4, true],
+  [{ coat: 0x64707a, suitcase: 0x202327, height: 1.78 }, -8.9, -50.4, 0, -1.5, true],
+  [{ coat: 0x9c4a55, longHair: true, height: 1.58 }, -8.8, -53.2, 0, -1.6, true],
+  [{ coat: 0x2d3d5a, backpack: 0x8a6a3c, height: 1.72 }, -8.9, -43.6, 0, -1.4, true],
+  [{ coat: 0xcfc7b8, suitcase: 0x6b2f38, height: 1.66, longHair: true }, -3.9, -54.6, 3.6, 0, true],
+  [{ coat: 0x40464f, suitcase: 0xb7a15a, height: 1.8 }, -4.6, -59.8, 0, 1.9, true],
+  [{ coat: 0x597a6b, longHair: true, height: 1.59 }, -3.8, -60.2, 0, -1.2, true]
 ]
 
 export function buildKansaiArrival(k) {
   k.setGroundHeight(kansaiGround)
-  lobby(k)
-  escalator(k)
-  bridge(k)
-  station(k)
+  const arrivals = finishes(false), rail = finishes(true), lights = lighting(k.group)
+  lobby(k, arrivals, lights)
+  escalator(k, arrivals)
+  bridge(k, rail)
+  station(k, rail, lights)
+  lights.finish()
+  mergeFrames(k.group)
   const g = k.group
   k.mark('d1_wrong_train_trap', '南海改札・難波方向', 'trap', g.getObjectByName('南海改札'), 4.2, -39.4, '紅色看板')
   k.mark('d1_haruka_board', 'JR 改札・搭 HARUKA', 'transit', g.getObjectByName('JR改札 B'), 4.2, -58.3, '藍色看板・往大阪')
