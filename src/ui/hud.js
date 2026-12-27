@@ -61,7 +61,7 @@ export function createFrameHud() {
   const prompt = $('#prompt'), bubble = $('#bubble'), waypoint = $('#waypoint'), compass = $('#compass'), touch = $('#touch-interact'), real = $('#btn-view')
   const topbar = $('.topbar')
   new ResizeObserver(() => {
-    $('#hud').style.setProperty('--bar-height', `${topbar.offsetHeight}px`)
+    document.documentElement.style.setProperty('--bar-height', `${topbar.offsetHeight}px`)
   }).observe(topbar)
   let promptId = '', until = 0
   const place = (el, x, y) => { el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)` }

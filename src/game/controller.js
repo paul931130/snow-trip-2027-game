@@ -4,9 +4,12 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { applyPbrEnvironment, createBreathEmitter } from '../world/atmosphere.js'
+import { createResolutionGovernor } from './resolution.js'
 
 export const EYE_HEIGHT = 1.68
 export const PLAYER_RADIUS = 0.36
+// 陰影約每 0.06 秒、且至少隔 3 幀才重畫：機場裡陰影佔了每幀近九成的繪製次數
+const SHADOW_INTERVAL = 0.06, SHADOW_FRAMES = 3
 
 const SUBSTEP = 0.15
 const MAX_STEP_UP = 0.35
@@ -211,6 +214,7 @@ export function createController(options) {
   renderer.toneMappingExposure = 1.06
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
 
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(68, 1, 0.08, 190)
@@ -232,6 +236,7 @@ export function createController(options) {
     composer = null
   }
 
+  const governor = createResolutionGovernor()
   const events = new AbortController()
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal })
   const keys = new Set()
@@ -242,11 +247,13 @@ export function createController(options) {
   let world = null, companion = null, worldState = {}, targetId = null, nearby = null
   let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, lastStepCycle = 0, motion = 0
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
+  let shadowAge = Infinity, shadowFrames = 0
 
   const locked = () => document.pointerLockElement === canvas
   const unlock = () => { if (locked()) document.exitPointerLock?.() }
 
   function syncSky() {
+    shadowAge = Infinity
     if (!world) return
     scene.background = new T.Color(world.sky.background)
     scene.fog = new T.Fog(world.sky.fogColor, world.sky.fogNear, world.sky.fogFar)
@@ -340,7 +347,8 @@ export function createController(options) {
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
-    const pr = Math.min(window.devicePixelRatio || 1, 2)
+    const full = Math.min(window.devicePixelRatio || 1, 2)
+    const pr = Math.max(Math.min(full, 0.85), full * governor.scale)
     renderer.setPixelRatio(pr)
     renderer.setSize(w, h, false)
     composer?.setPixelRatio?.(pr)
@@ -469,6 +477,12 @@ export function createController(options) {
     breath.update(dt, camera, coldBreath)
     nearby = nearestInteractable(world, player, yaw)
     report()
+    shadowAge += dt
+    shadowFrames++
+    if (shadowAge === Infinity || (shadowAge >= SHADOW_INTERVAL && shadowFrames >= SHADOW_FRAMES)) {
+      shadowAge = shadowFrames = 0
+      renderer.shadowMap.needsUpdate = true
+    }
     renderFrame()
   }
 
@@ -513,6 +527,7 @@ export function createController(options) {
     frame = requestAnimationFrame(loop)
     const dt = last ? Math.max(0, (time - last) / 1000) : 0
     last = time
+    if (governor.sample(dt) !== null) resize()
     step(dt)
   }
 
@@ -527,6 +542,8 @@ export function createController(options) {
       world?.group.removeFromParent()
       companion?.group.removeFromParent()
       world = nextWorld
+      governor.reset()
+      resize()
       companion = nextCompanion
       nearby = targetId = null
       clearInput()
