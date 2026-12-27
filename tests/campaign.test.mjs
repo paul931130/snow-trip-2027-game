@@ -729,3 +729,13 @@ test('transit leads to the zone containing the next stop', () => {
     world.dispose()
   }
 })
+
+
+test('tripReport preserves real pendingItems and flags pendingRemindersMuted when muted', () => {
+  const game = createCampaign({ mutePendingReminders: true })
+  const report = game.getTripReport()
+  assert.equal(report.pendingRemindersMuted, true)
+  assert.equal(report.pendingItems.length, 5)
+  game.setMutePendingReminders(false)
+  assert.equal(game.getTripReport().pendingRemindersMuted, false)
+})

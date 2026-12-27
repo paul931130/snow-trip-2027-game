@@ -219,7 +219,8 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
         { day: d.day, date: d.date, title: d.title, grade: null, score: null, pitfalls: [], avoided: [], skipped: [] }),
       pitfalls, avoided: s.avoided.map(id => describe({ id, day: PITFALLS[id].day })),
       realityChecks: played.flatMap(r => r.realityChecks),
-      pendingItems: mutePendingReminders ? [] : listItems(pending()).filter(i => !i.resolved),
+      pendingRemindersMuted: mutePendingReminders,
+      pendingItems: listItems(pending()).filter(i => !i.resolved),
       yen: s.yen, cardSpent: s.cardSpent, icocaBalance: s.icocaBalance, stamina: s.stamina, warmth: s.warmth
     })
   }
