@@ -1,6 +1,6 @@
 {
   "name": "trip-game",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "2027 日本雪國雙人行前彩排 3D 第一人稱模擬遊戲",

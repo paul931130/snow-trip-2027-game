@@ -11,9 +11,19 @@ const SKIP_POINTS = 3
 const START_YEN = 100000
 const GEAR_KEYS = ['thermal', 'beanie', 'scarfGloves', 'socks']
 
+export const REALITY_CHECKS = {
+  1: ['HARUKA 到大阪站 B2 梅北地下月台，站內往 1F 西口，經 KITTE 步行約 3 分鐘到哈頓。', '梅田 UNIQLO 預計 21:00 打烊，先放行李再集中採買，當天確認分店時間。'],
+  2: ['新大阪搭新幹線到名古屋，轉 09:39 ひだ 5 號，岐阜換向後往高山。', '味藏天國預留 16:30 到店看 EPARK 發券情況，飛驒之里冬季點燈 2027/1/9 開始，先安排回程車。'],
+  3: ['09:50 往白川鄉、15:55 往金澤都先訂位，寄物櫃滿可問手荷物預かり所。', '冬季先確認步道開放狀態，優先搭和田家旁接駁小巴（成人單程 ¥300，現金），注意午休與停駛公告。'],
+  4: ['2027/1/11 是成人の日，為和服著裝和攝影預留排隊時間。', '花戀兼六元町到兼六園桂坂口步行約 3 分鐘，先拍雪吊，再過淺野川大橋逛東茶屋街。'],
+  5: ['在金澤刷綁定新幹線 eチケット 的 ICOCA，敦賀從 3F 下到 2F 乘換改札，再下 1F 搭雷鳥。', '本行程另付敦賀至大阪普通運賃，大阪出站每張卡預留 ¥2,310，不足先到精算機加值。'],
+  6: ['海遊館 2027/1/13–1/14 年度設施點檢連休兩天。', '2026/11/1 起採リファンド方式，店內付含稅價，無需密封袋。同筆有商品未帶出境，整筆無法退稅，消耗品和衣服分開結帳。'],
+  7: ['託運前帶護照與退稅商品到海關機台，綠燈免驗，紅燈出示實物。', '完成海關手續後再託運、安檢與出境，登機門以當日航班看板為準。']
+}
+
 export const DAYS = [null,
-  { date: '1/8（五）', city: '大阪', title: '抵達關西＆梅田防寒採買', start: '17:55', temperature: 6, weather: '晴',
-    objectives: [['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
+  { date: '1/8（五）', city: '大阪', title: '抵達關西＆梅田防寒採買', start: '14:40', temperature: 6, weather: '晴',
+    objectives: [['d1_board_plane', '桃園 Gate B6 走空橋到座位 14A'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
       ['d1_gear_thermal', '買發熱衣'], ['d1_gear_beanie', '買毛帽'], ['d1_gear_scarf_gloves', '買手套圍巾'],
       ['d1_gear_socks', '買羊毛襪'], ['d1_sleep_finish', '回房休息']] },
   { date: '1/9（六）', city: '高山', title: '味藏天國整理券＆飛驒之里點燈', start: '08:00', temperature: -2, weather: '雪',
@@ -25,21 +35,26 @@ export const DAYS = [null,
       ['d3_coin_locker', '先寄放行李'], ['d3_observatory_view', '上城山展望台'], ['d3_gassho_village', '逛合掌村'],
       ['d3_bus_to_kanazawa', '領行李，搭 15:55 巴士往金澤']] },
   { date: '1/11（一）', city: '金澤', title: '花戀和服、東茶屋街與兼六園雪吊', start: '08:30', temperature: 1, weather: '小雪',
-    objectives: [['d4_karen_kimono', '花戀和服著裝、確認時段與金額'], ['d4_higashi_chaya', '逛東茶屋街'],
-      ['d4_kenrokuen_yukitsuri', '看兼六園雪吊'], ['d4_photo_spot', '拍雙人照'], ['d4_kimono_return', '歸還和服']] },
+    objectives: [['d4_karen_kimono', '花戀和服著裝'],
+      ['d4_kenrokuen_yukitsuri', '看兼六園雪吊'], ['d4_photo_spot', '拍雙人照'], ['d4_higashi_chaya', '逛東茶屋街'], ['d4_kimono_return', '歸還和服']] },
   { date: '1/12（二）', city: '金澤 → 大阪', title: '近江町早午餐與敦賀轉乘', start: '10:00', temperature: 4, weather: '陰',
     objectives: [['d5_omicho_brunch', '近江町市場早午餐'], ['d5_icoca_charger', '兩張 ICOCA 都儲到 ¥2,310 以上'],
-      ['d5_shinkansen_gate', '進站搭 15:19 新幹線'], ['d5_tsuruga_thunderbird', '敦賀轉乘雷鳥號，18:09 抵大阪']] },
+      ['d5_shinkansen_gate', '進站搭 15:19 新幹線'], ['d5_tsuruga_thunderbird', '敦賀轉乘雷鳥號，18:09 抵大阪'], ['d5_osaka_exit_gate', '大阪出站刷 ICOCA 扣 ¥2,310']] },
   { date: '1/13（三）', city: '大阪', title: '優惠券與分開結帳', start: '10:30', temperature: 7, weather: '晴',
     objectives: [['d6_coupon_counter', '領齊優惠券'], ['d6_pick_consumables', '挑選消耗品'], ['d6_pick_clothes', '挑選衣服'],
       ['d6_taxfree_register', '分開結帳並套用優惠券']] },
   { date: '1/14（四）', city: '關西機場 → 桃園', title: '託運前先刷海關退稅機台', start: '16:30', temperature: 8, weather: '晴',
     objectives: [['d7_customs_kiosk', '海關機台刷兩人護照'], ['d7_baggage_drop', '託運行李、領登機證'],
-      ['d7_security_boarding', '通過安檢，搭 19:55 班機']] }
+      ['d7_security_boarding', '通過安檢與出境審查'], ['d7_return_flight', '登機搭 19:55 班機']] }
 ].map((d, i) => d && { day: i, ...d, objectives: d.objectives.map(([id, label]) => ({ id, label })) })
 
 // 前置條件：全部完成（或已錯過）才會觸發互動點。
 const NEEDS = {
+  d1_wrong_train_trap: [['d1_board_plane'], '先搭機抵達關西機場。'],
+  d1_haruka_board: [['d1_board_plane'], '先搭機抵達關西機場。'],
+  d3_shuttle_bus: [['d3_bus_to_shirakawa'], '先搭巴士到白川鄉。'],
+  d5_osaka_exit_gate: [['d5_tsuruga_thunderbird'], '先在敦賀轉乘雷鳥。'],
+  d7_return_flight: [['d7_security_boarding'], '請先通過安檢。'],
   d1_hotel_hearton: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去飯店。'],
   d1_gear_thermal: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
   d1_gear_beanie: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
@@ -67,7 +82,7 @@ const NEEDS = {
   d7_security_boarding: [['d7_baggage_drop'], '還沒託運行李、領登機證，不能進安檢。']
 }
 // 陷阱過了這個階段就不再有意義。
-const EXPIRES = { d1_wrong_train_trap: 'd1_haruka_board', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
+const EXPIRES = { d3_shuttle_bus: 'd3_observatory_view', d5_icoca_charger: 'd5_shinkansen_gate', d5_tsuruga_wrong_exit: 'd5_tsuruga_thunderbird', d1_wrong_train_trap: 'd1_haruka_board', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
 const REPEATABLE = new Set(['d3_coin_locker', 'd5_icoca_charger', 'd6_kaiyukan_notice'])
 
 const minutes = text => Number(text.slice(0, 2)) * 60 + Number(text.slice(3))
@@ -98,11 +113,12 @@ function gearSet(base, override) {
  *   day           指定時直接進入該日的單日排練；省略則從 Day 1 連續闖關。
  *   initial       起始值覆寫 { winterGear, icocaBalance, yen, stamina, warmth }
  */
-export function createCampaign({ pendingStore = null, pendingConfig = {}, day, initial = {} } = {}) {
+export function createCampaign({ pendingStore = null, pendingConfig = {}, day, mutePendingReminders = false, initial = {} } = {}) {
   let localPending = mergePending(defaultPending(), pendingConfig)
   let s
   let checkpoint // 當天開始前的狀態，供「重玩本關」還原
   const pending = () => pendingStore ? pendingStore.get() : localPending
+  const hotel = key => mutePendingReminders && !isResolved(pending(), key) ? '住宿處' : displayValue(pending(), key)
 
   // ---------- 狀態工具 ----------
   const did = id => s.done.includes(id)
@@ -174,12 +190,22 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
   }
   function closeDay() {
     const hits = s.pitfalls.filter(p => p.day === s.day).map(describe)
-    const avoided = Object.keys(PITFALLS).filter(id => PITFALLS[id].day === s.day && !s.pitfalls.some(p => p.id === id))
+    // 可略過的活動必須實際做過，才有機會避開對應的風險。
+    const avoided = Object.keys(PITFALLS).filter(id => {
+      if (PITFALLS[id].day !== s.day || s.pitfalls.some(p => p.id === id)) return false
+      switch (id) {
+        case 'd4_kimono_unconfirmed': return !mutePendingReminders
+        case 'd1_shopping_with_luggage': return s.done.some(task => task.startsWith('d1_gear_'))
+        case 'd3_missed_0950': return did('d3_miyagawa_market')
+        case 'd6_kaiyukan_closed': return did('d6_kaiyukan_notice')
+        default: return true
+      }
+    })
     s.avoided.push(...avoided)
     const skipped = DAYS[s.day].objectives.map(o => o.id).filter(id => !passed(id))
     s.reports[s.day] = {
       day: s.day, date: DAYS[s.day].date, title: DAYS[s.day].title, ...score(hits, skipped.length),
-      pitfalls: hits, avoided, skipped, clock: clockText(s.clock)
+      realityChecks: REALITY_CHECKS[s.day], pitfalls: hits, avoided, skipped, clock: clockText(s.clock)
     }
     s.dayDone = true
     return s.reports[s.day]
@@ -192,6 +218,8 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       days: DAYS.slice(1).map(d => s.reports[d.day] ??
         { day: d.day, date: d.date, title: d.title, grade: null, score: null, pitfalls: [], avoided: [], skipped: [] }),
       pitfalls, avoided: s.avoided.map(id => describe({ id, day: PITFALLS[id].day })),
+      realityChecks: played.flatMap(r => r.realityChecks),
+      pendingRemindersMuted: mutePendingReminders,
       pendingItems: listItems(pending()).filter(i => !i.resolved),
       yen: s.yen, cardSpent: s.cardSpent, icocaBalance: s.icocaBalance, stamina: s.stamina, warmth: s.warmth
     })
@@ -220,8 +248,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
     }
     if (snowy() && missingGear()) record('missing_winter_gear')
     if (dayNumber === 5) {
-      if (s.icocaBalance < ICOCA_FARE) s.icocaBalance = ICOCA_DEFAULT
-      else complete('d5_icoca_charger')
+      if (s.icocaBalance >= ICOCA_FARE) complete('d5_icoca_charger')
     }
     sync()
   }
@@ -251,10 +278,18 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
 
   const HANDLERS = {
     // Day 1
+    d1_board_plane(id) {
+      step(0)
+      until('17:55')
+      complete(id)
+      return toast('桃園 Gate B6・座位 14A', '14:40 起飛，17:55 抵達關西機場。', '出關後找 JR！', 'flight', marked(id),
+        { nextZone: 'd1_kix_arrival', ride: { label: '14:40 桃園機場 TPE ✈ 17:55 關西機場 KIX', scene: 'city' } })
+    },
     d1_haruka_board(id) {
       step(75, -5)
       complete(id)
-      return toast('搭上 JR 特急 HARUKA', '順利抵達大阪站，從西梅田方向出站。', '先去飯店放行李，再去買防寒裝備！', 'train', marked(id))
+      return toast('搭上 JR 特急 HARUKA', '順利抵達大阪站，從 1F 西口出站。', '先去飯店放行李，UNIQLO 21:00 打烊！', 'train', marked(id),
+        { nextZone: 'd1_osaka_umeda', ride: { label: 'JR 特急 HARUKA → 大阪駅 B2 梅北地下月台（走 1F 西口 3 分鐘到哈頓）', scene: 'city' } })
     },
     d1_wrong_train_trap(id) {
       step(40, -12)
@@ -284,14 +319,15 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       step(0, -5)
       until('12:14')
       complete(id)
-      return toast('12:14 抵達高山', '新幹線轉特急飛驒號，準時到站。', '好多雪！先去住宿寄放行李。', 'train', marked(id))
+      return toast('12:14 抵達高山', '新幹線轉特急飛驒號，準時到站。', '好多雪！先去住宿寄放行李。', 'train', marked(id),
+        { nextZone: 'd2_takayama_town', ride: { label: '新大阪新幹線 → 名古屋 09:39 特急ひだ5号（岐阜站換向）→ 12:14 高山', scene: 'snow' } })
     },
     d2_takayama_hotel(id) {
       step(20, 5, 4)
       s.luggageStored = true
       complete(id)
-      const named = isResolved(pending(), 'takayamaHotel')
-      return toast('行李寄放完成', `${displayValue(pending(), 'takayamaHotel')}：行李已寄放。${named ? '' : '住宿名稱還沒填，記得補進待補齊任務卡。'}`,
+      const named = mutePendingReminders || isResolved(pending(), 'takayamaHotel')
+      return toast('行李寄放完成', `${hotel('takayamaHotel')}：行李已寄放。${named ? '' : '住宿名稱還沒填，記得補進待補齊任務卡。'}`,
         '記得 16:30 要領味藏天國的整理券！', 'chime', marked(id))
     },
     d2_sanmachi_stroll: id => modal(choices(id, '三町古街怎麼逛？', [
@@ -301,7 +337,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
     ]), '酒藏、煎餅、飛驒牛串都好香。味藏天國 16:30 發整理券。', '要不要先設個 16:10 的鬧鐘？'),
     d2_ajikura_ticket(id) {
       const late = s.clock > minutes('16:45')
-      return modal(choices(id, '味藏天國｜整理券', late
+      return modal(choices(id, '味藏天國｜16:30 EPARK 整理券', late
         ? [['wait', '等最後一輪（約 20:45 吃完）', '會錯過點燈入場'], ['skip', '放棄晚餐，先去看點燈', '路上買點東西吃'], ['cancel', '先離開']]
         : [['take', '領 16:30 整理券（2 位）', '吃飛驒牛晚餐'], ['cancel', '先離開']]),
       `現在 ${clockText(s.clock)}，前面有 ${s.queue} 組。` + (late ? '熱門時段已經額滿，只剩最後一輪候位。' : '還在頭批名單內。'),
@@ -328,7 +364,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       step(15, 0, 10)
       pay(3000)
       s.luggageStored = true
-      return finish(id, `搭計程車平安回到${displayValue(pending(), 'takayamaHotel')}。`, '明天朝市只能快逛，09:50 要上車喔。')
+      return finish(id, `搭計程車平安回到${hotel('takayamaHotel')}。`, '明天朝市只能快逛，09:50 要上車喔。')
     },
 
     // Day 3
@@ -346,9 +382,10 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       else { step(0, -3); until('10:40') }
       skip('d3_miyagawa_market')
       complete(id)
+      const travel = { nextZone: 'd3_shirakawago', ride: { label: missed ? '候補巴士 → 白川鄉' : '09:50 濃飛巴士（預約制）→ 10:40 白川鄉', scene: 'snow' } }
       if (missed) return fall('d3_missed_0950', `錯過 09:50，改等候補班次，${clockText(s.clock)} 才到白川鄉。`,
-        '時間少了好多，15:55 的車一定要趕上！', 'warning', marked(id))
-      return toast('10:40 抵達白川鄉', '09:50 的巴士準時發車、準時抵達。', '第一件事：先去寄行李！', 'train', marked(id))
+        '時間少了好多，15:55 的車一定要趕上！', 'warning', marked(id), travel)
+      return toast('10:40 抵達白川鄉', '09:50 的巴士準時發車、準時抵達。', '第一件事：先去寄行李！', 'train', marked(id), travel)
     },
     d3_coin_locker(id) {
       s.luggageStored = !s.luggageStored
@@ -356,12 +393,20 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       const stored = s.luggageStored
       if (stored) { pay(1000); complete(id) }
       step(5)
-      return toast(stored ? '行李已寄放' : '行李已取回', stored ? '寄物櫃上鎖了，可以輕鬆上展望台。' : '兩個行李箱都拿回來了。',
+      return toast(stored ? '行李已寄放' : '行李已取回', stored ? '寄物櫃上鎖了。滿櫃備案：手荷物預かり所 08:00–17:00。' : '兩個行李箱都拿回來了。',
         stored ? '出發去展望台！' : '東西都拿齊了嗎？', 'locker', { [id]: { stored, locked: stored, completed: stored } })
+    },
+    d3_shuttle_bus(id) {
+      if (!s.luggageStored) return refuse('請先到巴士總站寄物櫃寄放行李。')
+      pay(600)
+      step(10)
+      complete(id)
+      return toast('城山展望台接駁小巴', '¥300/人，兩人共付 ¥600。', '到展望台了！', 'train', marked(id),
+        { moveTo: 'd3_observatory_view', ride: { label: '和田家旁接駁小巴（¥300）→ 城山展望台', scene: 'snow' } })
     },
     d3_observatory_view(id) {
       const dragging = !s.luggageStored
-      step(dragging ? 90 : 60, dragging ? -40 : -10)
+      if (!did('d3_shuttle_bus')) step(dragging ? 90 : 60, dragging ? -40 : -10)
       complete(id)
       if (dragging) return fall('d3_luggage_on_slope', '拖著行李箱爬上雪坡，一路打滑，體力大量流失。',
         '下次一定要先去巴士站寄行李！', 'warning', marked(id))
@@ -376,14 +421,16 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       const missed = s.clock > minutes('15:55')
       if (missed) { record('d3_missed_1555'); step(150, -15, -10) }
       else { step(0, -3); until('17:20') }
-      return finish(id, `${missed ? '等到後面的候補班次，' : ''}${clockText(s.clock)} 抵達金澤，入住${displayValue(pending(), 'kanazawaHotel')}。`,
+      const result = finish(id, `${missed ? '等到後面的候補班次，' : ''}${clockText(s.clock)} 抵達金澤，入住${hotel('kanazawaHotel')}。`,
         missed ? '好險還有位子……下次要早點回車站。' : '準時到金澤！明天穿和服，好期待。', missed ? 'warning' : 'train')
+      result.ride = { label: missed ? '候補巴士 → 金澤駅鼓門' : '15:55 預約制巴士 → 17:20 金澤駅鼓門', scene: 'snow' }
+      return result
     },
 
     // Day 4
     d4_karen_kimono(id) {
       const data = pending(), slot = kimonoSlot(data)
-      const open = ['kimonoTime', 'kimonoPrice'].filter(key => !isResolved(data, key))
+      const open = mutePendingReminders ? [] : ['kimonoTime', 'kimonoPrice'].filter(key => !isResolved(data, key))
       if (open.length) record('d4_kimono_unconfirmed')
       const allSlots = [...new Set(['09:00', '10:30', ...(slot ? [slot] : [])])]
       const validSlots = allSlots.filter(v => minutes(v) + 60 >= s.clock)
@@ -397,9 +444,9 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
             { value: 'low_collar', label: '低領發熱衣' }, { value: 'high_collar', label: '高領發熱衣' }] }
         ],
         actions: [{ value: 'confirm', label: '開始著裝', hint: '' }, { value: 'cancel', label: '等一下', hint: '' }]
-      }, `時段：${displayValue(data, 'kimonoTime')}\n雙人總額：${displayValue(data, 'kimonoPrice')}` +
+      }, '2027/1/11 成人の日。' + (mutePendingReminders ? REALITY_CHECKS[4][1] : `時段：${displayValue(data, 'kimonoTime')}\n雙人總額：${displayValue(data, 'kimonoPrice')}`) +
         (open.length ? '\n店長提醒：還有項目待確認，出發前請跟店家拍板。這次先選一個時段模擬動線。' : ''),
-      open.length ? '時段和金額要記得跟店家確認喔。' : '都確認好了，來挑和服吧！', 'chime',
+      open.length ? '時段和金額要記得跟店家確認喔。' : '來挑和服吧！', 'chime',
       open.length ? { pitfall: 'd4_kimono_unconfirmed', severity: 'reminder', tip: PITFALLS.d4_kimono_unconfirmed.tip } : {})
     },
     d4_thin_shoes_trap(id) {
@@ -445,20 +492,14 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       ]), kind: 'icoca', balance: s.icocaBalance, required: ICOCA_FARE
     }, `兩張卡目前各有 ${money(s.icocaBalance)}，這趟每人需要 ${money(ICOCA_FARE)}。`, '兩張卡都要儲到夠喔！'),
     d5_shinkansen_gate(id) {
-      if (s.icocaBalance < ICOCA_FARE) {
-        // 浪費轉乘時間，但不會拖過 15:19 發車而卡關。
-        step(0, -4)
-        s.clock = Math.max(s.clock, Math.min(s.clock + 5, minutes('15:14')))
-        return fall('d5_icoca_short', `嗶嗶——残高不足。每人需要 ${money(ICOCA_FARE)}，目前各只有 ${money(s.icocaBalance)}。`,
-          '閘門關起來了！快去旁邊的儲值機加值。', 'gate_error', { [id]: { error: true, open: false } })
-      }
-      s.icocaBalance -= ICOCA_FARE
       step(0, -5)
-      until('16:15')
+      until('16:16')
       skip('d5_omicho_brunch')
       complete(id)
-      return toast('閘門開啟', `每人扣款 ${money(ICOCA_FARE)}，餘額 ${money(s.icocaBalance)}。搭上 15:19 早特7，前往敦賀轉乘。`,
-        '到敦賀要跟著「在來線特急」的指標走。', 'gate_open', { [id]: { open: true, error: false, completed: true } })
+      return toast('15:19 早特7 新幹線eチケット', '金澤進站驗票，16:16 抵達敦賀。',
+        s.icocaBalance < ICOCA_FARE ? '大阪出站會扣 ¥2,310，目前餘額不足，出站前記得補儲值！' : '到敦賀跟著「在來線特急」走。',
+        'gate_open', marked(id, { open: true, error: false }),
+        { nextZone: 'd5_tsuruga', ride: { label: '15:19 北陸新幹線 早特7 → 16:16 敦賀', scene: 'tunnel' } })
     },
     d5_tsuruga_wrong_exit(id) {
       step(10, -8)
@@ -468,13 +509,34 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
     d5_tsuruga_thunderbird(id) {
       step(0, 5)
       until('18:09')
-      return finish(id, `18:09 抵達大阪，入住${displayValue(pending(), 'osakaBayHotel')}。`, '順利轉乘！明天是購物日。', 'train')
+      complete(id)
+      return toast('2F 新幹線乗換改札 → 1F 雷鳥號', '轉乘完成，18:09 抵達大阪。', '出站記得刷 ICOCA。', 'train',
+        marked(id, { open: true, error: false }),
+        { nextZone: 'd5_osaka_arrival', ride: { label: '敦賀轉乘特急雷鳥號 Thunderbird → 18:09 JR大阪站', scene: 'city' } })
+    },
+    d5_osaka_exit_gate(id) {
+      if (s.icocaBalance < ICOCA_FARE) {
+        const pitfall = 'd5_icoca_short'
+        record(pitfall)
+        const { severity, tip } = PITFALLS[pitfall]
+        return modal({
+          ...choices(id, 'のりこし精算機（補票儲值）', [
+            ...TOP_UPS.filter(n => n >= 1000).map(n => [n, `每張 +${money(n)}`, `兩張共付 ${money(2 * n)}`]), ['cancel', '先離開']
+          ]), kind: 'icoca', balance: s.icocaBalance, required: ICOCA_FARE
+        }, `残高不足，每張還差 ${money(ICOCA_FARE - s.icocaBalance)}。補儲值後再刷出站。`, '用改札內的精算機！', 'gate_error',
+        { pitfall, severity, tip, visualUpdates: { [id]: { error: true, open: false } } })
+      }
+      s.icocaBalance -= ICOCA_FARE
+      const result = finish(id, `18:09 JR大阪站出站改札｜扣款 敦賀→大阪在來線運賃 ¥2,310，入住${hotel('osakaBayHotel')}。`,
+        '順利出站！明天是購物日。', 'gate_open')
+      result.visualUpdates = marked(id, { open: true, error: false })
+      return result
     },
 
     // Day 6
     d6_kaiyukan_notice(id) {
       complete(id)
-      return toast('海遊館休館公告', '公告寫著：1/13（三）海遊館休館日。', '還好有先看！今天專心購物。', 'paper', marked(id))
+      return toast('海遊館休館公告', '2027/1/13–1/14 年度設施點檢連休兩天。', '還好有先看！今天專心購物。', 'paper', marked(id))
     },
     d6_kaiyukan_trap(id) {
       step(120, -20)
@@ -507,7 +569,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
           { key: 'coupons', label: '套用梅田券＋藥妝電器優惠券', type: 'toggle', value: owned, disabled: !owned }
         ],
         actions: [{ value: 'confirm', label: '結帳', hint: '' }, { value: 'cancel', label: '再逛一下', hint: '' }]
-      }, '兩個籃子都放上櫃台了。' + (owned ? '優惠券也準備好了。' : '你還沒領優惠券。'),
+      }, REALITY_CHECKS[6][1] + (owned ? '優惠券也準備好了。' : '你還沒領優惠券。'),
       owned ? '分兩筆結，優惠券也別忘了。' : '服務台好像可以領優惠券？')
     },
 
@@ -517,8 +579,8 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       s.customsScanned = true
       complete(id)
       if (did('d7_baggage_drop')) return toast('海關機台已掃描', '兩本護照刷完了，但免稅品已經在託運行李裡；如果被要求查驗，就拿不出商品。',
-        '順序反了……希望不要被抽到查驗。', 'warning', marked(id))
-      return toast('海關確認完成', '兩人護照掃描完成，商品還在手上，可以接受查驗。', '現在可以去託運行李了！', 'scan', marked(id))
+        '紅燈要求查驗，商品卻已託運！', 'warning', marked(id, { lamp: 'red' }))
+      return toast('海關確認完成', '兩人護照掃描完成，商品還在手上，可以接受查驗。', '現在可以去託運行李了！', 'scan', marked(id, { lamp: 'green' }))
     },
     d7_baggage_drop(id) {
       step(20, -3)
@@ -531,13 +593,20 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
     },
     d7_security_boarding(id) {
       step(0, -5)
+      complete(id)
+      if (!s.customsScanned) skip('d7_customs_kiosk')
+      return toast('出境完成', '通過保安檢查與出境審查，前往 Gate 22 走空橋登機！', '找座位吧！', 'success', marked(id),
+        { nextZone: 'd7_return_cabin' })
+    },
+    d7_return_flight(id) {
       until('22:30')
       complete(id)
       closeDay()
       const report = tripReport()
       return outcome('tripComplete', `平安抵達桃園｜總評 ${report.grade}`,
         `19:55 從關西機場起飛，22:30 抵達桃園。${report.pitfalls.length ? `這趟踩到 ${report.pitfalls.length} 個雷，看看出發前要補強什麼。` : '全程零踩雷！'}`,
-        '到家了！真正的旅行也要這麼順利。', 'fanfare', marked(id), { report })
+        '到家了！真正的旅行也要這麼順利。', 'flight', marked(id),
+        { report, ride: { label: '19:55 關西機場 KIX ✈ 22:30 台北桃園 TPE', scene: 'city' } })
     }
   }
 
@@ -563,12 +632,12 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
         return info('放棄排隊', '買了熱包子邊走邊吃，直接前往飛驒之里。', '至少點燈趕得上！')
       }
       step(0, 20, 8)
-      until(choice === 'take' ? '17:30' : '20:45')
+      until(choice === 'take' ? '18:15' : '20:45')
       pay(12000)
       s.queue = 0
       complete(id)
       return choice === 'take'
-        ? toast('整理券到手', '16:30 頭批入座，吃完飛驒牛晚餐是 17:30。', '好好吃！接著去看點燈。', 'success', marked(id))
+        ? toast('整理券到手', '16:30 領券，17:00 入座，18:15 吃完晚餐。', '好好吃！接著去看點燈。', 'success', marked(id))
         : toast('終於吃到了', '等到最後一輪，吃完已經 20:45。', '好吃是好吃……可是點燈是不是結束了？', 'chime', marked(id))
     },
     d3_miyagawa_market(id, choice) {
@@ -599,10 +668,10 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       const priced = data.kimonoPrice.amount > 0
       if (priced) pay(data.kimonoPrice.amount)
       const message = `${slot} 開始著裝，${clockText(s.clock)} 出門。` +
-        (priced ? `雙人總額 ${displayValue(data, 'kimonoPrice')}。` : '金額待確認，這次先不扣款。')
+        (priced ? `雙人總額 ${displayValue(data, 'kimonoPrice')}。` : mutePendingReminders ? '' : '金額待確認，這次先不扣款。')
       if (innerwear === 'high_collar') return fall('d4_innerwear_exposed', message + '高領發熱衣從領口露出來了。',
         '照片會拍到裡面的領子耶……', 'warning', marked(id))
-      return toast('和服著裝完成', message, '好看！記得換防滑草履。', 'success', marked(id))
+      return toast('和服著裝完成', message, '先到旁邊兼六園拍雪吊，再過淺野川大橋逛東茶屋街！', 'success', marked(id))
     },
     d4_photo_spot(id, choice) {
       if (choice !== 'both_yukitsuri') {
@@ -614,6 +683,11 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       step(30, -3)
       complete(id)
       return toast('雙人照完成', '兩人和唐崎松雪吊一起入鏡，完美。', '這張要洗出來！', 'shutter', marked(id))
+    },
+    d5_osaka_exit_gate(id, amount) {
+      const result = MODALS.d5_icoca_charger('d5_icoca_charger', amount)
+      if (s.icocaBalance >= ICOCA_FARE) result.companionSay = '補儲值完成，再刷一次大阪出站改札！'
+      return result
     },
     d5_icoca_charger(id, amount) {
       if (s.icocaBalance + amount > ICOCA_LIMIT) return refuse(`每張卡最多只能存 ${money(ICOCA_LIMIT)}。`)
@@ -639,7 +713,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       if (!coupons) record('d6_coupons_unused')
       return finish(id, [
         `結帳 ${money(cost)}（遊戲模擬金額）。`,
-        mixed ? '消耗品和衣服混在同一筆，收據、分裝和海關查驗都會變麻煩。' : '消耗品和衣服分成兩筆，收據清楚、行李也好整理。',
+        mixed ? '消耗品和衣服混在同一筆，若消耗品在日本用掉，衣服也無法退稅。' : '消耗品和衣服分成兩筆，收據清楚、行李也好整理。',
         coupons ? '優惠券全部用上了。' : '優惠券沒有用到，多花了錢。'
       ].join(''), mixed ? '全混在一起，明天海關要看怎麼找啊？' : coupons ? '分得清清楚楚，還省了一筆！' : '啊，優惠券忘記用了……',
       mixed || !coupons ? 'warning' : 'coin')
@@ -672,6 +746,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
 
   // ---------- 對外介面 ----------
   const api = {
+    setMutePendingReminders(value) { mutePendingReminders = Boolean(value) },
     /** 重新開始 7 日連續闖關。 */
     startCampaign() { reset('campaign', 1, initial); return api.getState() },
     /** 單日排練：Day 2 起預設防寒裝備齊全，可用 overrides 覆寫。 */
@@ -720,6 +795,11 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, i
       if (value === undefined) return refuse('沒有這個選項。')
       return run(() => {
         const result = MODALS[modalId](modalId, value)
+        if (modalId === 'd2_ajikura_ticket' && !result.error) {
+          skip('d2_takayama_hotel')
+          result.nextZone = 'd2_hidanosato'
+          result.ride = { label: '前往飛驒之里冬季點燈（17:30–20:30）', scene: 'snow' }
+        }
         if (!result.error && result.type !== 'modal') s.modal = null
         return result
       })

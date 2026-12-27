@@ -26,7 +26,7 @@ function shell(g, m, x, y, z, w, h, d, radius = .05) {
 
 export function machine(type) {
   const [title, prompt, accent, paper] = {
-    ticket:['味藏天國｜整理券','16:30　候位 — 組',0x932b24,0xffe5ad],
+    ticket:['EPARK 16:30 夕食発券機','16:30　候位 — 組',0x932b24,0xffe5ad],
     icoca:['ICOCA｜チャージ','儲值　＋ ¥1,000',blue,gold],
     customs:['税関 CUSTOMS','護照掃描　PASSPORT',teal,milk]
   }[type]
@@ -57,7 +57,22 @@ export function machine(type) {
   for(const s of sides) panel(screen,s<0?'中文':'日本語',s*.218,-.134,.055,.39,.134,accent,milk)
   box(screen,glow(paper),0,-.278,.045,.844,.015,.01)
   shell(g,trim,0,.966,.29,1.3,.16,.49)
+  const lamps = {}
   if (customs) {
+    shell(g,ink,0,2.39,0,1.32,.5,.35)
+    for(const [key,y,color,text] of [
+      ['green',2.28,0x28ff92,'緑ランプ：検査不要'],
+      ['red',2.5,0xff374b,'赤ランプ：税関現物確認']
+    ]) {
+      ball(g,0x364151,-.52,y,.18,.096,.096,.04)
+      const lens = ball(g,glow(color),-.52,y,.2,.092,.092,.055)
+      lens.name='customs-'+key
+      lens.userData.moving=true
+      lens.visible=false
+      lamps[key]=lens
+      panel(g,text,.1,y,.19,1,.19,ink,color)
+    }
+    g.userData.lamp='idle'
     box(g,ink,0,1.051,.343,.81,.021,.35)
     box(g,new T.MeshPhysicalMaterial({color:0x71cabe,roughness:.08,metalness:.34,clearcoat:1}),
       0,1.066,.343,.73,.014,.306)
@@ -80,7 +95,11 @@ export function machine(type) {
       panel(g,'IC',-.285,.978,.555,.33,.116,blue,gold)
     }
   }
-  g.setVisualState = ({label,clock,queue,balance}) => {
+  g.setVisualState = ({label,clock,queue,balance,lamp}) => {
+    if(customs && lamp != null) {
+      g.userData.lamp=lamp
+      for(const key of Object.keys(lamps)) lamps[key].visible=key===lamp
+    }
     if(label != null) status.setText(String(label))
     else if(ticket && (clock != null || queue != null)) status.setText(`${clock ?? '16:30'}　候位 ${queue ?? '—'} 組`)
     else if(type==='icoca' && balance!=null) status.setText('餘額 ¥'+balance)
@@ -117,7 +136,7 @@ export function lockers() {
   return g
 }
 
-export function gate() {
+export function gate(defaultLabel='新幹線eチケット',errorLabel='改札エラー') {
   const g = group('JR')
   const steel = surface('metal')
   const led = new T.MeshBasicMaterial()
@@ -153,7 +172,7 @@ export function gate() {
     Object.assign(state,patch)
     g.userData.open=!!state.open && !state.error
     led.color.set(state.error?0xff3131:0x39ff96)
-    display.setText(state.label || (state.error?'餘額不足｜¥2,310':'新幹線｜¥2,310'))
+    display.setText(state.label || (state.error?errorLabel:defaultLabel))
   }
   g.tick = dt => {
     for (const [pivot,s] of blades) {
@@ -238,7 +257,7 @@ export function aquarium() {
     rod(g,blue,a,b,.369)
     rod(g,light,[a[0],a[1],.365],[b[0],b[1],.365],.035)
   }
-  panel(g,'往大阪港・海遊館',0,3.125,.26,4.88,.652,0x034089,0xa1fff8)
+  panel(g,'海遊館 2027/1/13–1/14 施設点検休館',0,3.125,.26,4.88,.652,0x034089,0xa1fff8)
   const shark=group('whale shark')
   g.add(shark)
   shark.position.set(.13,4.114,.442)
@@ -276,7 +295,7 @@ export function notice(){
   const g=group('休館日')
   for(const s of sides) for(const d of sides)
     rod(g,ink,[s*.577,0,d*.47],[s*.577,2,0],.047)
-  panel(g,'1/13 本日休館\n（三）海遊館休館日',0,1.283,.244,1.46,1.055,0xbb2423).rotation.x=-.232
+  panel(g,'海遊館\n2027/1/13–1/14\n施設点検休館',0,1.283,.244,1.46,1.055,0xbb2423).rotation.x=-.232
   for(let i=-3;i<=3;i++) box(g,gold,i*.183,.548,.36,.102,.246,.052).rotation.z=-.41
   return g
 }
@@ -319,5 +338,32 @@ export function terminal(){
   }
   for(const s of sides) for(let y=1;y<6;y+=2)
     rod(g,steel,[s*13,y,-20],[s*13,y,20],.043)
+  return g
+}
+
+export function vendingMachine() {
+  const g = group('自動販売機')
+  const red = 0xc51c31, cold = glow(0x66dcff), hot = glow(0xff7331)
+  shell(g, red, 0, .98, 0, 1.28, 1.88, .74)
+  box(g, ink, 0, .06, 0, 1.2, .12, .7)
+  box(g, glow(0xe5f6ff), 0, 1.36, .375, 1.15, .92, .03)
+  const cans = [blue, teal, gold, red, milk, 0x713829, 0x8ac347]
+  for (let row = 0; row < 3; row++) {
+    const y = 1.06 + row * .3
+    box(g, ink, 0, y - .12, .435, 1.14, .065, .105)
+    for (let i = 0; i < cans.length; i++) {
+      const x = (i - 3) * .155
+      rod(g, cans[(i + row * 2) % cans.length], [x,y-.085,.435], [x,y+.075,.435], .053)
+      rod(g, milk, [x,y+.075,.435], [x,y+.087,.435], .05)
+      box(g, milk, x, y, .487, .068, .026, .005)
+      ball(g, row ? cold : hot, x, y-.12, .49, .042, .016, .009)
+    }
+  }
+  panel(g, 'あったかい　¥140', -.205, .76, .383, .69, .14, red)
+  shell(g, ink, .37, .68, .405, .34, .32, .1)
+  box(g, cold, .37, .75, .46, .22, .06, .01)
+  box(g, gold, .37, .61, .46, .15, .035, .02)
+  shell(g, ink, 0, .305, .382, 1.04, .27, .045)
+  box(g, 0x394452, 0, .32, .408, .94, .16, .012)
   return g
 }

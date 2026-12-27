@@ -3,7 +3,7 @@ import { box, rod, ball, surface } from '../materials.js'
 import { vehicle, gassho, lockers, sign } from '../landmarks.js'
 import { stall, stop } from '../shops.js'
 
-function trail({world,group,solid,mark,put}) {
+function trail({setGroundHeight,group,solid,mark,put}) {
   const path = put(new T.Group(),0,0)
   path.name = '城山展望台'
   const snow = surface('snow'), cedar = surface('cedar')
@@ -12,7 +12,7 @@ function trail({world,group,solid,mark,put}) {
     const t = T.MathUtils.clamp((-z-20)/22,0,1)
     return 6*t*t*(3-2*t)
   }
-  world.getGroundHeight = (x,z) => x>=-10 && x<=-5 && z>=-48 ? height(z) : 0
+  setGroundHeight((x,z) => x>=-10 && x<=-5 && z>=-48 ? height(z) : 0)
   for(let i=0;i<44;i++) {
     const z = -20-i*.5, y = height(z), next = height(z-.5)
     const angle = Math.atan2(next-y,.5)
@@ -43,35 +43,115 @@ function trail({world,group,solid,mark,put}) {
   for(const y of [5.65,6.4,6.85]) box(path,cedar,-7.5,y,-48,5,.13,.15)
   sign(path,'城山展望台　荻町集落 ↓',-7.5,6.62,-47.86,3,.45,0x523727)
   sign(path,'↖ 城山展望台',-7.5,2.83,-21,4,.68,0x365849)
+  sign(path,'冬期積雪・凍結注意（シャトルバス推奨）',-7.5,2.19,-21,4.56,.55,0x982e20)
   for(const x of [-9.78,-5.22]) rod(path,0x63412b,[x,0,-21],[x,3.18,-21],.083)
   mark('d3_observatory_view','城山展望台','sight',path,-7.5,-46,'俯瞰合掌聚落')
 }
 
-export default function day3(ctx) {
-  const {group,put,side,banner,mark,lodging,paving} = ctx
-  trail(ctx)
-  banner('宮川朝市　→ 濃飛巴士中心',-3)
-  for(const z of [-1,-6,-11]) {
-    const shop = side(stall(z===-6?'snack':'fruit'),-6,z,4,2)
-    if(z===-1) mark('d3_miyagawa_market','宮川朝市','shop',shop,-3.6,z)
+function channel(ctx,x,z,width,length) {
+  const {group,solid}=ctx
+  box(group,0x487d89,x,.018,z,width,.03,length)
+  solid(x,z,width+.28,length,'石積み護岸')
+  for(let i=0;i<length;i++) {
+    const row=z-length/2+i+.5
+    for(const s of [-1,1]) {
+      const bank=x+s*width/2
+      box(group,surface('stone'),bank,.16,row,.32,.32,.985)
+      ball(group,surface('snow'),bank,.31,row,.21,.08,.56)
+    }
+    box(group,0x94bcc3,x+.36*width*Math.sin(i*7),.04,row,.04,.01,.3+i%4*.14)
   }
-  put(vehicle('bus'),9,-3,2.8,11)
-  paving(6.7,-3,.64,13)
+}
+
+function morning(ctx) {
+  const market=ctx.zone({
+    id:'d3_takayama_morning', title:'高山宮川朝市河畔 → 高山濃飛巴士中心',
+    index:0, offset:[-260,0], minX:-16,maxX:16,minZ:-32,maxZ:8,
+    spawn:[-4,4,0], snowy:true, backdrop:'alps-snow'
+  })
+  const {group,side,mark,put,solid,paving}=market
+  channel(market,-12,-12,6,40)
+  market.banner('宮川朝市　→ 濃飛バスセンター',-3)
+  for(const z of [-1,-6,-11,-16]) {
+    const shop=side(stall(z===-6?'snack':'fruit'),-6.5,z,4,2)
+    for(const s of [-1,1]) {
+      box(shop,0xfaf9f3,0,3.1,s*.61,4.35,.1,1.32).rotation.x=s*.31
+    }
+    if(z===-1) mark('d3_miyagawa_market','宮川朝市','shop',shop,-4,z)
+    else ctx.npc('vendor',market.ox-4.7,z)
+  }
+  box(group,0x505961,1,.004,-12,5,.006,40)
+  for(let i=0;i<8;i++) box(group,0xf8f5ea,1,.01,-16+i*.45,5,.01,.24)
+  box(group,0x294059,6,3.55,-16,5,.24,15)
+  box(group,surface('snow'),6,3.72,-16,5.1,.14,15.1)
+  for(const z of [-9,-16,-23]) {
+    box(group,0x748290,4,1.75,z,.22,3.5,.22)
+    solid(4,z,.25,.25,'上屋')
+  }
+  sign(group,'高山濃飛バスセンター｜予約制',6,3.33,-8.42,5,.65,0x22496d)
+  paving(6,-16,.64,15)
+  for(const x of [10,14]) put(vehicle('bus'),x,-16,2.8,11)
   mark('d3_direct_kanazawa_trap','直達金澤班次','trap',
-    put(stop('金澤直達｜不停白川鄉'),5,0,1,1),3.5,0)
+    put(stop('金澤直達｜不停白川鄉'),7,-12,1,1),5.25,-12)
   mark('d3_bus_to_shirakawa','濃飛巴士往白川鄉','transit',
-    put(stop('09:50 白川郷'),5,-6,1,1),3.5,-6)
+    put(stop('09:50 白川郷'),7,-20,1,1),5.25,-20)
+}
+
+export default function day3(ctx) {
+  morning(ctx)
+  const village=ctx.zone({
+    id:'d3_shirakawago',title:'白川鄉合掌聚落・相逢橋與城山展望台',
+    index:1,offset:[0,0],minX:-14,maxX:18,minZ:-75,maxZ:6,
+    spawn:[1.5,-10,0],snowy:true,backdrop:'alps-snow'
+  })
+  const {group,put,side,banner,mark,lodging,solid}=village
+  trail(village)
+  put(vehicle('bus'),-4,-8,2.8,11)
+  village.npc('umbrella',3,-34,3)
+  village.npc('tourist',3.5,-47,2)
+  village.npc('staff',6,-62)
   banner('10:40　白川鄉巴士總站　｜　寄物櫃 →',-12)
   mark('d3_coin_locker','大型寄物櫃','kiosk',side(lockers(),5,-16,4,1),3.3,-16)
+  const counter=side(new T.Group(),5,-12.55,2.8,1.6)
+  box(counter,0x354156,0,1.25,-.7,2.8,2.5,.18)
+  box(counter,0x244473,0,1.16,0,.57,.7,.4)
+  ball(counter,0xffce9c,0,1.66,0,.23)
+  ball(counter,0x182e51,0,1.84,.05,.27,.12,.31)
+  for(const x of [-.08,.08]) ball(counter,0x232333,x,1.67,.218,.023)
+  box(counter,surface('cedar'),0,.5,.57,2.8,1,.44)
+  box(counter,0xffeed3,0,1,.57,2.85,.07,.55)
+  sign(counter,'手荷物預かり所（満杯時対応 08:00–17:00）',0,2.3,.59,2.9,.52,0x244473)
+  const shuttle=put(vehicle('shuttle'),7,-21,2.35,4.8)
+  shuttle.scale.set(.88,.78,.43)
+  box(shuttle,surface('snow'),0,3.41,0,2.35,.13,10)
+  put(stop('城山展望台\n¥300'),4.6,-21,1,1)
+  mark('d3_shuttle_bus','城山展望台接駁小巴','transit',shuttle,3.2,-21,'和田家旁發車・¥300')
   sign(group,'← 雪坡步道　｜　合掌村 ↑',0,3.45,-23,5,.69,0x3a5041)
   for(const x of [-2.3,2.3]) {
     box(group,0x473733,x,1.68,-23.12,.16,3.36,.16)
-    ctx.solid(x,-23.12,.2,.2,'路標')
+    solid(x,-23.12,.2,.2,'路標')
   }
-  for(const [x,z] of [[8,-27],[7,-37],[8,-47],[-7,-55],[6,-57],[-7,-65]]) {
-    const house = put(gassho(),x,z,7,7,-Math.sign(x)*Math.PI/2)
+  // Two short reaches leave a dry crossing under the timber footbridge.
+  channel(village,13,-30,3,20)
+  channel(village,13,-51,3,16)
+  for(let i=0;i<18;i++) box(group,surface('cedar'),10.875+i*.25,.04,-41.5,.245,.08,3)
+  for(const z of [-40,-43]) {
+    for(const x of [11,13,15]) rod(group,0x554537,[x,0,z],[x,1,z],.07)
+    rod(group,0x554537,[11,1,z],[15,1,z],.06)
+  }
+  sign(group,'相逢橋',13,.75,-40,1.5,.39,0x443022)
+  for(const [x,z,yaw] of [[7.8,-28,-1.42],[7.4,-36.5,-1.78],[8,-47,-1.33],
+    [-7,-55,1.31],[6,-56,-1.66],[-7,-65,1.52],[13,-5,-.64],[-6,2,2.91]]) {
+    const house=put(gassho(),x,z,7,7,yaw)
+    if(z===-28) sign(house,'和田家',0,2.34,2.99,1.4,.44,0x523727)
     if(z===-55) mark('d3_gassho_village','合掌村散步道','sight',house,-2.2,-52)
   }
+  for(const z of [-29,-37,-45]) {
+    for(const x of [-3.95,-1.05]) box(group,surface('snow'),x,.13,z,.36,.26,7)
+    for(const end of [z-3.5,z+3.5]) box(group,surface('snow'),-2.5,.13,end,3.2,.26,.36)
+    for(let i=0;i<6;i++) box(group,0xc1d2db,-3.55+.42*i,.012,z,.14,.016,6.5)
+  }
+  channel(village,-12.4,-35,1.9,30)
   put(vehicle('bus'),9,-69,2.8,11)
   mark('d3_bus_to_kanazawa','領行李搭車往金澤','transit',
     put(stop('15:55 金澤駅'),5,-66,1,1),3.4,-65)

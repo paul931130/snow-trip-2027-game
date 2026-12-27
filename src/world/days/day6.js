@@ -1,7 +1,7 @@
 import { Group } from 'three'
 import { box, rod, glow, surface } from '../materials.js'
-import { aquarium, notice, checkout, sign } from '../landmarks.js'
-import { rack } from '../shops.js'
+import { aquarium, notice, checkout, sign, arcadeCanopy, vendingMachine } from '../landmarks.js'
+import { rack, walkInStore } from '../shops.js'
 
 function coupons(){
   const g=new Group()
@@ -17,7 +17,32 @@ function coupons(){
   return g
 }
 
-export default function day6({group,put,side,solid,mark,banner,paving}){
+export default function day6(ctx){
+  const area=ctx.zone({id:'d6_osaka',title:'大阪 Metro → 心斎橋・梅田商店街',offset:[0,0],minX:-22,maxX:22,minZ:-46,maxZ:8,backdrop:'osaka-night'})
+  const {group,put,side,solid,mark,banner,paving,npc}=area
+  box(group,0x47505a,0,5,-1,45,.32,19)
+  for(const s of [-1,1]){
+    box(group,glow(0xf2fcff),s*4,4.8,-1,.42,.08,19)
+    for(const z of [5,-2,-9]){
+      box(group,surface('metal'),s*8,2.5,z,.7,5,.7)
+      solid(s*8,z,.7,.7,'Metro')
+    }
+    side(vendingMachine(),s*6,-12,1.5,.9)
+    walkInStore(area,s*13,-26,16,14,s<0?'薬  藥妝・化粧品':'冬物  COAT & STYLE',s<0?0xb73548:0x12477a,-s)
+    for(const z of [-31,-26,-21]){
+      const r=side(rack(s<0?'consumables':'clothes'),s*15,z,3.2,1.3)
+      if(z===-26) mark(s<0?'d6_pick_consumables':'d6_pick_clothes',s<0?'挑選消耗品':'挑選衣服','shop',r,s*13.3,z)
+    }
+    for(const z of [-21,-31]) side(rack(s<0?'consumables':'clothes'),s*10,z,3.2,1.3)
+    for(const z of [-16,-23,-30,-37]){
+      rod(group,0x554945,[s*4,5,z],[s*4,7,z],.04)
+      sign(group,s<0?'初売':'冬市',s*4,4.6,z,1.15,1.9,s<0?0xbe313c:0x15568a)
+    }
+  }
+  put(arcadeCanopy(12,36),0,-28)
+  npc('tourist',-3,-26,5)
+  npc('tourist',3,-32,4)
+  npc('tourist',5,-5,2)
   banner('大阪駅　地下鉄・百貨店連絡通路',1,7)
   paving(1,-5,.52,13)
   const portal=put(aquarium(),-4,-7.5)
@@ -26,18 +51,16 @@ export default function day6({group,put,side,solid,mark,banner,paving}){
   const easel=put(notice(),.45,-7.5,1.56,1.04)
   mark('d6_kaiyukan_notice','查看休館公告','sight',easel,.45,-6.29)
   mark('d6_kaiyukan_trap','搭車往海遊館','trap',portal,-4,-6.15)
-  banner('梅田・心齋橋　免稅商場',-12,8,4.34,0x912e48)
+  banner('心斎橋・梅田アーケード商店街',-12,8,4.34,0x912e48)
   const desk=put(coupons(),3.7,-16,4.1,1.3)
   mark('d6_coupon_counter','領取購物優惠券','shop',desk,3.7,-14.65)
+
+  box(group,0x973240,0,4,-40,11,.25,6)
   for(const s of [-1,1]){
-    const meds=s<0, c=meds?0xb73548:0x12477a
-    sign(group,meds?'01　藥妝・保健・零食':'02　冬季服飾・鞋包',s*5,3.5,-20,5.7,.72,c)
-    for(const z of [-22,-25.6,-29.2]){
-      const r=side(rack(meds?'consumables':'clothes'),s*5,z,3.1,1.23)
-      if(z===-22) mark(meds?'d6_pick_consumables':'d6_pick_clothes',meds?'挑選消耗品':'挑選衣服','shop',r,s*3.57,z)
-    }
-    box(group,glow(c),s*4.03,.016,-25.6,.086,.027,10.57)
+    box(group,0x973240,s*5,2,-42,.35,4,.35)
+    solid(s*5,-42,.35,.35,'免税')
+    box(group,glow(0xfff5ce),s*2,3.84,-40,3,.05,1)
   }
-  const tills=put(checkout(),0,-36,5,2)
-  mark('d6_taxfree_register','免稅結帳','kiosk',tills,0,-34.28,'消耗品與服飾')
+  banner('2026.11〜 新免税（リファンド方式）｜税込会計・レシート単位判定',-37,10,3.35,0x942947,0,11)
+  mark('d6_taxfree_register','免稅結帳','kiosk',put(checkout(),0,-40,5,2),0,-38.2,'消耗品與服飾')
 }

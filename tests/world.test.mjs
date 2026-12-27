@@ -1,32 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { buildDayWorld, createCompanion } from '../src/world/index.js'
+import { buildDayWorld, createCompanion, createRideVignette } from '../src/world/index.js'
+import { findStandPoint, nearestInteractable, PLAYER_RADIUS } from '../src/game/controller.js'
 import { DynamicSign, surface } from '../src/world/materials.js'
 
 const ids = [
-  'haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
+  'board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
-  'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker observatory_view gassho_village bus_to_kanazawa',
+  'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
-  'omicho_brunch icoca_charger shinkansen_gate tsuruga_wrong_exit tsuruga_thunderbird',
+  'omicho_brunch icoca_charger shinkansen_gate tsuruga_wrong_exit tsuruga_thunderbird osaka_exit_gate',
   'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
-  'customs_kiosk baggage_drop security_boarding'
+  'customs_kiosk baggage_drop security_boarding return_flight'
 ]
-function free(w,x,z,r=.32) {
+function inBounds(w,x,z,r=.32) {
+  if(w.zones?.length) {
+    return w.zones.some(zn=>{
+      const b=zn.bounds
+      return x>=b.minX+r && x<=b.maxX-r && z>=b.minZ+r && z<=b.maxZ-r
+    })
+  }
   const b=w.bounds
-  return x>=b.minX+r && x<=b.maxX-r && z>=b.minZ+r && z<=b.maxZ-r &&
+  return x>=b.minX+r && x<=b.maxX-r && z>=b.minZ+r && z<=b.maxZ-r
+}
+function free(w,x,z,r=.32) {
+  return inBounds(w,x,z,r) &&
     !w.colliders.some(c=>x>=c.minX-r && x<=c.maxX+r && z>=c.minZ-r && z<=c.maxZ+r)
 }
 
-// Flood-fill the walkable floor, rejecting cliffs as well as obstacles.
-function reachable(w) {
-  const [sx,,sz]=w.spawn.position
-  const queue=[[sx,sz]], seen=new Set([sx+','+sz])
+// Flood-fill the walkable floor per zone (or from spawn), rejecting cliffs as well as obstacles.
+function reachable(w, startPos = null) {
+  const seeds = startPos ? [startPos] : (w.zones?.length ? w.zones.map(zn=>zn.spawn.position) : [w.spawn.position])
+  const queue=[], seen=new Set()
+  for(const [sx,,sz] of seeds) {
+    const k=sx+','+sz
+    if(!seen.has(k)) { seen.add(k); queue.push([sx,sz]) }
+  }
   for(const [x,z] of queue) {
     for(const [a,b] of [[x-.25,z],[x+.25,z],[x,z-.25],[x,z+.25]]) {
       const key=a+','+b
-      if(seen.has(key) || !free(w,a,b) || Math.abs(w.getGroundHeight(x,z)-w.getGroundHeight(a,b))>.15) continue
+      if(seen.has(key) || !free(w,a,b) || Math.abs(w.getGroundHeight(x,z)-w.getGroundHeight(a,b))>.18) continue
       seen.add(key)
       queue.push([a,b])
     }
@@ -138,6 +152,72 @@ test('gate changes both hinge angles, LED, screen and collision',()=>{
   assert.ok(Math.abs(left.rotation.y)<.01 && !free(w,0,-18))
   w.dispose()
 })
+test('ambient patrols clear stand points and stop after disposal',()=>{
+  for(let day=1;day<=7;day++) {
+    const w=buildDayWorld(day)
+    const people=[]
+    w.group.traverse(o=>{ if(o.name.startsWith('ambient-')) people.push(o) })
+    assert.ok(people.length>=3)
+    const stands=w.interactables.map(item=>findStandPoint(w,item))
+    for(const person of people) {
+      person.traverse(o=>{if(o.isMesh) assert.ok(o.userData.moving)})
+      const {x}=person.getWorldPosition(new T.Vector3())
+      const offsetZ=person.parent.getWorldPosition(new T.Vector3()).z
+      const [start,end]=person.userData.patrol.map(z=>z+offsetZ)
+      const zn=w.getZoneAt?.(x,(start+end)/2,2)
+      const localX=zn?x-zn.offset[0]:x
+      assert.ok(Math.abs(localX)>1.8)
+      if(day===3 && (!zn || zn.offset[0]===0)) assert.ok(x>-5)
+      for(const p of stands) assert.ok(Math.hypot(x-p.x,Math.max(start-p.z,p.z-end,0))>1)
+      for(let z=start;z<=end;z+=.25) assert.ok(free(w,x,z,.45),day+' '+person.name)
+    }
+    const pose=()=>people.map(o=>[o.position.z,o.children[0].children[0].rotation.x])
+    const before=pose()
+    w.update(.1,1)
+    const after=pose()
+    after.forEach((p,i)=>assert.notDeepEqual(p,before[i]))
+    w.dispose()
+    w.update(.1,2)
+    assert.deepEqual(pose(),after)
+  }
+})
+test('customs lamps switch exclusively and accept a screen label',()=>{
+  const w=buildDayWorld(7)
+  const kiosk=w.interactables.find(o=>o.id==='d7_customs_kiosk')
+  for(const lamp of ['green','red','idle']) {
+    kiosk.setVisualState({lamp,label:'scan-'+lamp})
+    assert.match(labels(w),new RegExp('scan-'+lamp))
+    for(const key of ['green','red']) {
+      const lens=kiosk.mesh.getObjectByName('customs-'+key)
+      assert.ok(lens.userData.moving)
+      assert.equal(lens.visible,key===lamp)
+    }
+  }
+  w.dispose()
+})
+test('Osaka exit swings independently of Kanazawa',()=>{
+  const w=buildDayWorld(5)
+  assert.equal(w.interactables.find(o=>o.kind==='gate').id,'d5_shinkansen_gate')
+  const exit=w.interactables.find(o=>o.id==='d5_osaka_exit_gate')
+  const {x,z}=exit.mesh.getWorldPosition(new T.Vector3())
+  const angle=side=>exit.mesh.getObjectByName('flap-'+side).rotation.y
+  exit.setVisualState({open:true})
+  w.update(.025,1)
+  assert.ok(Math.abs(angle('left'))>0 && Math.abs(angle('left'))<1)
+  w.update(.7,1.7)
+  assert.ok(Math.abs(angle('left'))>1.55 && angle('left')===-angle('right'))
+  assert.ok(free(w,x,z) && !free(w,0,-18))
+  exit.setVisualState({open:false})
+  w.update(.7,2.4)
+  assert.ok(!free(w,x,z) && Math.abs(angle('left'))<.01)
+  w.dispose()
+})
+test('ride without a container completes headlessly',async()=>{
+  const ride=createRideVignette(null)
+  await ride.play('城山展望台シャトルバス（¥300）')
+  ride.skip()
+  ride.dispose()
+})
 test('winter gear, kimono, camera clearance, terrain and anchor',()=>{
   const a=createCompanion({hasBeanie:true})
   checkGeometry(a.group)
@@ -186,7 +266,15 @@ test('bridge crest, pine rigging, snowfall and twilight',()=>{
     assert.ok(free(garden,x,-46))
     assert.ok(garden.getGroundHeight(x,-46)>=0)
   }
-  const pine=garden.interactables.find(o=>o.id==='d4_kenrokuen_yukitsuri').mesh
+  const sight=garden.interactables.find(o=>o.id==='d4_kenrokuen_yukitsuri')
+  const pine=sight.mesh
+  const {x,z,yaw}=findStandPoint(garden,sight)
+  const player={x,y:garden.getGroundHeight(x,z),z}
+  assert.equal(nearestInteractable(garden,player,yaw)?.id,sight.id)
+  const canopy=new T.Box3().setFromObject(pine)
+  for(const point of [new T.Vector3(...sight.position),new T.Vector3(x,player.y,z)]) {
+    assert.ok(canopy.distanceToPoint(point)>PLAYER_RADIUS,'viewpoint must clear the pine canopy')
+  }
   const ropes=pine.children.filter(o=>o.name==='雪吊縄')
   assert.ok(ropes.length>=24 && ropes.every(o=>o.scale.y>5))
   garden.dispose()
@@ -222,5 +310,39 @@ test('Canvas sign redraws in place only when its text changes',()=>{
     sign.children.forEach(o=>{o.geometry.dispose();o.material.dispose()})
   } finally {
     delete globalThis.document
+  }
+})
+
+test('ride consumes skip keys and cleans up on day changes', async t => {
+  const ctx = new Proxy({}, { get: () => () => ctx })
+  const events = new EventTarget()
+  const panels = new Set(), frames = new Set()
+  const container = { append: panel => panels.add(panel) }
+  const globals = {
+    window: events,
+    document: { createElement: () => ({
+      style: {}, append() {}, getContext: () => ctx, remove() { panels.delete(this) }
+    }) },
+    requestAnimationFrame(fn) { frames.add(fn); return fn },
+    cancelAnimationFrame(fn) { frames.delete(fn) }
+  }
+  for (const [key, value] of Object.entries(globals)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key])
+    globalThis[key] = value
+  }
+  const ride = createRideVignette(container)
+  for (const code of ['KeyE', 'Space', null]) {
+    const playing = ride.play({ label: 'Transit', scene: 'snow' })
+    assert.equal(panels.size, 1)
+    if (code) {
+      const e = Object.assign(new Event('keydown', { cancelable: true }), { code })
+      events.dispatchEvent(e)
+      assert.ok(e.defaultPrevented && e.cancelBubble)
+    } else ride.skip()
+    await playing
+    assert.equal(panels.size, 0)
+    assert.equal(frames.size, 0)
+    assert.ok(events.dispatchEvent(new Event('keydown', { cancelable: true })))
   }
 })

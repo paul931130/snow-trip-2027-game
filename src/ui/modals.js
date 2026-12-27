@@ -4,7 +4,7 @@ import { PITFALLS, SEVERITY_LABEL } from '../game/pitfalls.js'
 
 const THEMES = {
   d2_ajikura_ticket: 'ticket', d4_karen_kimono: 'kimono', d4_photo_spot: 'camera',
-  d5_icoca_charger: 'icoca', d6_taxfree_register: 'register'
+  d5_icoca_charger: 'icoca', d5_osaka_exit_gate: 'icoca', d6_taxfree_register: 'register'
 }
 const lines = text => String(text ?? '').split('\n').filter(Boolean).map(line => h('p', {}, line))
 const says = (name, text) => text ? h('p', { class: 'says' }, h('b', {}, name), text) : null
@@ -106,6 +106,12 @@ function pitfallList(title, items, kind) {
 const avoidedList = items => items.length ? h('details', { class: 'pitfalls pitfalls--avoided', open: true },
   h('summary', {}, `避開的雷（${items.length}）`), h('ul', {}, items.map(p => h('li', {}, h('strong', {}, p.title), h('span', {}, p.tip))))) : null
 
+function realityChecks(report) {
+  if (!report.realityChecks?.length) return null
+  return h('details', { class: 'pitfalls pitfalls--reality', open: !!report.day }, h('summary', {}, '✅ 2027 現場實況核對'),
+    h('ul', {}, report.realityChecks.map(tip => h('li', {}, tip))))
+}
+
 export function renderDayReport(root, { report, message, say, mateName, labels, nextLabel, photo, onNext, onReplay }) {
   root.className = 'modal--report'
   root.replaceChildren(h('div', {},
@@ -114,6 +120,7 @@ export function renderDayReport(root, { report, message, say, mateName, labels, 
     h('div', { class: 'modal-message' }, lines(message)),
     says(mateName, say),
     photo && h('figure', { class: 'print print--small' }, h('img', { src: photo, alt: '兼六園雙人照' })),
+    realityChecks(report),
     pitfallList('踩到的雷', report.pitfalls, 'hit'),
     report.skipped.length ? h('section', { class: 'pitfalls pitfalls--skipped' }, h('h3', {}, `沒完成的行程（${report.skipped.length}）`),
       h('ul', {}, report.skipped.map(id => h('li', {}, labels[id] ?? id)))) : null,
@@ -134,9 +141,10 @@ export function renderTripReport(root, { report, message, mateName, say, photo, 
     h('ol', { class: 'trip-days' }, report.days.map(d => h('li', { class: d.grade ? '' : 'is-unplayed' },
       h('span', {}, d.date), h('b', {}, d.grade ?? '–'), h('small', {}, d.grade ? `${d.score} 分` : '沒排練')))),
     photo && h('figure', { class: 'print print--small' }, h('img', { src: photo, alt: '兼六園雙人照' })),
+    realityChecks(report),
     pitfallList('踩到的雷，出發前先補強', report.pitfalls, 'hit'),
     avoidedList(report.avoided),
-    h('section', { class: 'pitfalls pitfalls--pending' }, h('h3', {}, `還沒確認的項目（${report.pendingItems.length}）`),
+    !report.pendingRemindersMuted && h('section', { class: 'pitfalls pitfalls--pending' }, h('h3', {}, `還沒確認的項目（${report.pendingItems.length}）`),
       report.pendingItems.length ? h('ul', {}, report.pendingItems.map(i => h('li', {}, i.title))) : h('p', {}, '五項都確認好了，可以安心出發。'),
       report.pendingItems.length ? h('button', { type: 'button', class: 'secondary', onclick: onPending }, '現在就補齊') : null),
     h('p', { class: 'dialog-note' }, `錢包剩 ${yen(report.yen)}，刷卡 ${yen(report.cardSpent)}，ICOCA 每人 ${yen(report.icocaBalance)}。店內消費都是遊戲模擬值。`),

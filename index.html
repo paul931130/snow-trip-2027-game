@@ -19,7 +19,7 @@
         <strong id="hud-date"></strong>
         <span id="hud-title"></span>
       </div>
-      <div class="clock"><time id="hud-clock"></time><span>日本時間</span></div>
+      <div class="clock"><time id="hud-clock"></time><span>當地時間</span></div>
       <div class="weather" id="hud-weather"></div>
       <div class="meters">
         <div class="meter meter--warmth" id="meter-warmth" role="meter" aria-label="保暖度" aria-valuemin="0" aria-valuemax="100"><span>保暖</span><i><b></b></i><output></output></div>
@@ -31,16 +31,15 @@
       </dl>
       <span class="luggage" id="hud-luggage"></span>
       <nav class="tools" aria-label="遊戲選單">
-        <button type="button" id="btn-mute" class="tool" aria-pressed="false"></button>
         <button type="button" id="btn-days" class="tool">選關 <kbd>M</kbd></button>
-        <button type="button" id="btn-pending" class="tool tool--pending">📋 待補齊 (<b data-pending-count></b>) <kbd>Tab</kbd></button>
+        <button type="button" id="btn-settings" class="tool">⚙ 設定</button>
       </nav>
     </header>
 
-    <details class="objectives glass" id="objectives" open>
-      <summary>今天的行程 <span id="objective-count"></span></summary>
+    <details class="objectives glass" id="objectives">
+      <summary>📍 下一步：<span id="objective-next"></span><span id="objective-count"></span><kbd>H</kbd></summary>
       <ol id="objective-list"></ol>
-      <p class="keys">WASD 走動｜滑鼠環視｜E 互動｜Tab 待補齊</p>
+      <p class="keys">WASD 走動｜滑鼠環視｜E 互動｜Tab 自訂</p>
       <p class="keys keys--more">Shift 快走，方向鍵左右轉身。點畫面鎖定滑鼠，Esc 放開；不鎖定也能按住拖曳。</p>
     </details>
 
@@ -63,7 +62,7 @@
         <p>2027 年 1 月 8 日到 14 日，大阪、高山、白川鄉、金澤。出發前先用第一人稱走一遍，把會踩的雷先踩完。</p>
         <div class="title-actions">
           <button type="button" id="btn-start" class="primary">▶ 開始 7 日連續行前彩排（1/8–1/14）</button>
-          <button type="button" id="btn-title-pending" class="secondary">📋 先填寫／查看待補齊任務卡 (<b data-pending-count></b>)</button>
+          <button type="button" id="btn-title-pending" class="secondary">⚙ 自訂住宿／和服</button>
         </div>
       </div>
     </div>
@@ -81,6 +80,13 @@
     <p class="dialog-note">選任何一天都會改成單日排練，目前的 7 日連續進度不會保留。</p>
     <div data-day-picker></div>
     <footer class="dialog-foot"><button type="button" class="secondary" id="btn-restart">從 Day 1 重新開始連續彩排</button></footer>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <header class="dialog-head"><h2 id="settings-title">設定</h2><button type="button" class="close" data-close aria-label="關閉">✕</button></header>
+    <label class="check"><input type="checkbox" id="settings-sound">音效</label>
+    <label class="check"><input type="checkbox" id="settings-minimal">極簡 HUD</label>
+    <label class="check"><input type="checkbox" id="settings-pending">顯示行前待補齊提醒</label>
+    <button type="button" class="secondary" id="btn-edit-pending">編輯住宿招牌與和服時段 <kbd>Tab</kbd></button>
   </dialog>
   <dialog id="pending" aria-labelledby="pending-title"></dialog>
 
