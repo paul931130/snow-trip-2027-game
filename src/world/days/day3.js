@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { box, rod, ball, surface } from '../materials.js'
-import { vehicle, gassho, lockers, sign } from '../landmarks.js'
+import { vehicle, lockers, sign } from '../landmarks.js'
+import { shirakawago } from '../shirakawago.js'
 import { stall, stop } from '../shops.js'
 
 function trail({setGroundHeight,group,solid,mark,put}) {
@@ -102,9 +103,11 @@ export default function day3(ctx) {
   const village=ctx.zone({
     id:'d3_shirakawago',title:'白川鄉合掌聚落・相逢橋與城山展望台',
     index:1,offset:[0,0],minX:-14,maxX:18,minZ:-75,maxZ:6,
-    spawn:[1.5,-10,0],snowy:true,backdrop:'alps-snow'
+    spawn:[1.5,-10,0],snowy:true,floorType:'snow',backdrop:'alps-snow',
+    light:{ambient:1.22,sun:1.7,ground:0x8995a6}
   })
   const {group,put,side,banner,mark,lodging,solid}=village
+  const farmhouse=shirakawago(group)
   trail(village)
   put(vehicle('bus'),-4,-8,2.8,11)
   village.npc('umbrella',3,-34,3)
@@ -140,10 +143,11 @@ export default function day3(ctx) {
     rod(group,0x554537,[11,1,z],[15,1,z],.06)
   }
   sign(group,'相逢橋',13,.75,-40,1.5,.39,0x443022)
+  let houseIndex=0
   for(const [x,z,yaw] of [[7.8,-28,-1.42],[7.4,-36.5,-1.78],[8,-47,-1.33],
     [-7,-55,1.31],[6,-56,-1.66],[-7,-65,1.52],[13,-5,-.64],[-6,2,2.91]]) {
-    const house=put(gassho(),x,z,7,7,yaw)
-    if(z===-28) sign(house,'和田家',0,2.34,2.99,1.4,.44,0x523727)
+    const house=put(farmhouse(houseIndex++),x,z,7,7,yaw)
+    if(z===-28) sign(house,'和田家',0,2.22,3.15,1.4,.44,0x523727)
     if(z===-55) mark('d3_gassho_village','合掌村散步道','sight',house,-2.2,-52)
   }
   for(const z of [-29,-37,-45]) {
