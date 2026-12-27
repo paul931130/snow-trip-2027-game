@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { box, rod, part, glow, paint, softMap } from './materials.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { gateRow, ticketMachine, lampPost, airTower, cartRow, benchRow, infoKiosk, shopFront, signPillar, ropeLine, stall, clothBanner, planter, stairwell } from './kansaiProps.js'
+import { gateRow, ticketMachine, lampPost, airTower, cartRow, benchRow, infoKiosk, shopFront, signPillar, ropeLine, stall, clothBanner, planter, stairwell, wallClock, queueRope, baggageCounter } from './kansaiProps.js'
 import { traveller } from './people.js'
 import { KANSAI_VIEWS } from './realViews.js'
 
@@ -239,7 +239,13 @@ function lobby(k, { floor, pane, satin }, { shade, down }) {
   // 入境側：到達口與磚紅牆
   box(g, clay(13.6, 19), 15.6, 9.5, 8.4, 13.6, 19, .6)
   box(g, clay(66, 19), -28, 9.5, 8.4, 66, 19, .6)
-  box(g, clay(4, 11), 7, 11.2, 8.4, 4.2, 15.6, .6)
+  box(g, clay(4, 11), 7, 11.2, 8.42, 4.2, 15.6, .6)
+  // 玻璃門後：看得到一小段明亮的通道
+  box(g, 0xc9c5bc, 7, 1.7, 11.6, 5.4, 3.5, .1)
+  for (const s of [-1, 1]) box(g, 0xb7b3aa, 7 + s * 2.6, 1.7, 10.1, .1, 3.5, 3)
+  box(g, 0x8f8c86, 7, 3.45, 10.1, 5.3, .1, 3)
+  for (const x of [6, 8]) box(g, glow(0xfff2dc), x, 3.38, 10.1, .3, .04, 2.6)
+  box(g, 0x2c3340, 7, 1.15, 11.5, 2.2, 2.3, .06)
   for (const s of [-1, 1]) {
     box(g, 0x4c5157, 7 + s * 1.95, 1.7, 8.1, .12, 3.4, .16)
     box(g, pane(0xcfe6ea, .35), 7 + s * .95, 1.6, 8.1, 1.85, 3.2, .05)
@@ -360,7 +366,7 @@ function lobby(k, { floor, pane, satin }, { shade, down }) {
   k.solid(-1, 5, 2.6, 1, '行李推車')
 
   // 牆面：航班看板與大幅燈箱
-  board(g, 3.6, 1.7, '#0d1016', [['到着 Arrivals', .04, .14, .15, '#f2c200'], ...[0, 1, 2, 3].flatMap(i => [[['17:55', '18:05', '18:20', '18:35'][i], .05, .36 + i * .17, .12, '#fff'], ['国際線 T1', .34, .36 + i * .17, .11, '#cfd6e6'], [['到着', '到着', '到着', '予定'][i], .95, .36 + i * .17, .12, i < 3 ? '#6fe08b' : '#f2c200', 'right']])], -4.6, 2.6, 3.14)
+  board(g, 3.6, 1.7, '#0d1016', [['到着 Arrivals', .04, .14, .15, '#f2c200'], ...[0, 1, 2, 3].flatMap(i => [[['17:55', '18:05', '18:20', '18:35'][i], .05, .36 + i * .17, .12, '#fff'], ['国際線 T1', .34, .36 + i * .17, .11, '#cfd6e6'], [['到着', '到着', '到着', '予定'][i], .95, .36 + i * .17, .12, i < 3 ? '#6fe08b' : '#f2c200', 'right']])], -4.6, 2.6, 3.14, Math.PI)
   board(g, 7.4, 2.9, '#24506b', [['関西国際空港', .06, .34, .2], ['KANSAI INTERNATIONAL AIRPORT', .06, .62, .1, '#d6e4ec']], 11.6, 11.4, -13.98)
   place(g, infoKiosk(), 17.2, 3.4)
   board(g, 2.6, .5, NAVY, [['ⓘ 案内 Information', .5, .53, .56, '#fff', 'center']], 16.9, 2.67, 3.4, -Math.PI / 2)
@@ -536,7 +542,7 @@ function station(k, { floor, pane, satin }, { shade, down }) {
   band(-62.8, -46.6, JR, [
     ['JR線のりば', .04, .33, .32], ['JR Line', .04, .7, .23], ['京都・新大阪・大阪・和歌山（日根野のりかえ）方面', .19, .33, .26], ['for Kyoto, Shin-Osaka, Osaka, Wakayama (Transfer at Hineno)', .19, .7, .19],
     ['JR', .8, .47, .72], ['JR西日本', .9, .5, .3]])
-  box(g, 0x6f6b65, ax + 4.2, F2 + 4.1, -47.7, 8.8, .12, 31)
+  box(g, 0x6f6b65, ax + 4.2, F2 + 4.1, -46.7, 8.8, .12, 33)
   for (const x of [8.4, 10.2, 12, 13.8]) for (let z = -61.8; z < -33.5; z += 1.9) down(x, F2 + 4.03, z)
   box(g, grey(31, 3), GATE_X + 1.5, F2 + 5.2, -47.7, .12, 2.6, 31)
   // 弧形板下緣的入口牌
@@ -570,7 +576,13 @@ function station(k, { floor, pane, satin }, { shade, down }) {
   board(g, 3.2, 2.1, RED, [['1・2', .5, .22, .26, '#fff', 'center'], ['なんば方面', .5, .52, .16, '#fff', 'center'], ['↓ のりば 1F', .5, .8, .14, '#fff', 'center']], 12.4, F2 + 1.5, -39.4, -Math.PI / 2)
   for (const [z, w, color] of [[-34.6, 2.6, RED], [-44.4, 2.8, RED]]) {
     box(g, grey(3, 3), GATE_X + .6, F2 + 1.3, z, 1, 2.6, w)
-    board(g, w - .3, 1.7, color, [['きっぷうりば', .5, .3, .15, '#fff', 'center'], ['窓口はこちら', .5, .62, .14, '#fff', 'center']], GATE_X + .06, F2 + 1.5, z, -Math.PI / 2)
+    // 上方紅底窗口牌，下方亮著燈的窗口與檯面
+    board(g, w - .3, .56, color, [['きっぷうりば', .04, .5, .42, '#fff', 'left', .5], ['窓口はこちら', .96, .5, .3, '#fff', 'right', .38]], GATE_X + .06, F2 + 2.24, z, -Math.PI / 2)
+    box(g, 0x24272b, GATE_X + .085, F2 + 1.42, z, .03, .96, w - .3)
+    box(g, glow(0xd9cdb6), GATE_X + .066, F2 + 1.42, z, .012, .86, w - .42)
+    for (const s of [-1, 0, 1]) box(g, satin, GATE_X + .05, F2 + 1.42, z + s * (w - .36) / 2, .03, .94, .045)
+    box(g, satin, GATE_X - .06, F2 + .92, z, .34, .05, w - .2)
+    box(g, 0x24272b, GATE_X + .07, F2 + .09, z, .06, .18, w)
   }
   place(g, infoKiosk(), GATE_X + .5, -53.9, F2)
   // 改札內：下樓往月台的樓梯口與牆面燈箱（畫面為示意）
@@ -629,8 +641,60 @@ function station(k, { floor, pane, satin }, { shade, down }) {
 
   // 左側：售票處。靠航廈是南海，往裡是 JR
   box(g, grey(34, 7), -12.2, F2 + H / 2, -46.8, .4, H, 33.6)
-  const office = (z, w, color, title, sub) => {
-    box(g, 0x45484d, -11.97, F2 + 1.6, z, .05, 3, w)
+  // 螢幕畫面只有色塊和線條，不寫班次或票價
+  const display = (bg, ink, accent) => new T.MeshBasicMaterial({ toneMapped: false, color: 0xe2e2e2, map: paint(512, 256, c => {
+    c.fillStyle = bg
+    c.fillRect(0, 0, 512, 256)
+    c.fillStyle = accent
+    c.fillRect(0, 0, 512, 44)
+    c.fillStyle = ink
+    c.fillRect(20, 14, 190, 16)
+    for (let i = 0; i < 6; i++) {
+      c.globalAlpha = i % 2 ? .5 : .85
+      c.fillRect(20, 66 + i * 30, 90 + i * 37 % 60, 12)
+      c.fillRect(200, 66 + i * 30, 120 + i * 53 % 70, 12)
+      c.fillStyle = accent
+      c.fillRect(420, 62 + i * 30, 70, 20)
+      c.fillStyle = ink
+    }
+  }) })
+  const pages = [display('#eef2f5', '#27405c', '#3d77b5'), display('#123a96', '#ffffff', '#0d286c'), display('#1f9a4d', '#ffffff', '#137038')]
+  // 路線示意：沒有站名，只表現看板的樣子
+  const lineMap = (w, z, y, line) => {
+    const face = new T.Mesh(new T.PlaneGeometry(w, 1.66), new T.MeshBasicMaterial({ toneMapped: false, color: 0xe6e6e6, map: paint(512, 512, c => {
+      c.fillStyle = '#eceae2'
+      c.fillRect(0, 0, 512, 512)
+      c.fillStyle = '#bcd8e4'
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.bezierCurveTo(230, 90, 300, 240, 170, 512)
+      c.lineTo(0, 512)
+      c.fill()
+      c.lineWidth = 13
+      c.lineJoin = 'round'
+      for (const [color, pts] of [['#8b8f94', [[330, 40], [350, 210], [470, 250]]], [line, [[130, 330], [230, 330], [330, 210], [350, 110], [420, 50]]], ['#c9a13a', [[230, 330], [260, 470]]]]) {
+        c.strokeStyle = color
+        c.beginPath()
+        pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y))
+        c.stroke()
+        for (const [x, y] of pts) {
+          c.fillStyle = '#fff'
+          c.beginPath()
+          c.arc(x, y, 13, 0, 7)
+          c.fill()
+          c.lineWidth = 5
+          c.stroke()
+          c.lineWidth = 13
+        }
+      }
+    }) }))
+    face.rotation.y = Math.PI / 2
+    face.position.set(-11.93, y, z)
+    g.add(face)
+  }
+  const office = (z, w, color, title, sub, show = [0, 0, 0, 0, 0], back = 0x45484d) => {
+    box(g, back, -11.97, F2 + 1.6, z, .05, 3, w)
+    box(g, 0x24272b, -11.27, F2 + .07, z, .06, .14, w - .3)
     box(g, 0xe3dfd6, -11.6, F2 + .5, z, .7, 1, w - .3)
     box(g, satin, -11.54, F2 + 1, z, .9, .07, w)
     box(g, glow(0xffeace), -11.58, F2 + 2.83, z, .74, .04, w)
@@ -639,19 +703,35 @@ function station(k, { floor, pane, satin }, { shade, down }) {
       const dz = z - w / 2 + i * w / 5
       box(g, satin, -11.36, F2 + 1.95, dz, .07, 1.9, .055)
       if (i === 5) break
-      box(g, 0x17191d, -11.75, F2 + 2.38, dz + w / 10, .12, .55, 1.2)
-      box(g, glow(0x6494bb), -11.68, F2 + 2.38, dz + w / 10, .026, .48, 1.12)
+      box(g, 0x17191d, -11.4, F2 + 2.42, dz + w / 10, .1, .8, w / 5 - .06)
+      const face = new T.Mesh(new T.PlaneGeometry(w / 5 - .14, .72), pages[show[i]])
+      face.rotation.y = Math.PI / 2
+      face.position.set(-11.335, F2 + 2.42, dz + w / 10)
+      g.add(face)
     }
     shade(-10.85, F2 + .007, z, w, .8, 0, -Math.PI / 2)
-    board(g, w, .62, color, [[title, .03, .52, .56], [sub, .97, .52, .4, '#fff', 'right']], -11.72, F2 + 3.2, z, Math.PI / 2)
+    if (title) board(g, w, .62, color, [[title, .03, .52, .56], [sub, .97, .52, .4, '#fff', 'right']], -11.72, F2 + 3.2, z, Math.PI / 2)
   }
-  office(-42.2, 7.6, '#9c1f22', 'きっぷうりば', 'NANKAI Tickets')
+  office(-42.2, 7.6, '#9c1f22', 'きっぷうりば', 'NANKAI Tickets', [0, 0, 1, 1, 0], 0x9a6a45)
   board(g, 7.6, 1.7, RED, [['OSAKA', .04, .24, .16], ['to NAMBA!', .04, .58, .42], ['南海電鉄　なんば行き', .97, .84, .13, '#fff', 'right']], -11.96, F2 + 4.5, -42.2, Math.PI / 2)
-  office(-51.4, 8.4, '#15428c', 'JRのきっぷの購入はこちら', 'Tickets')
+  office(-51.4, 8.4, '#15428c', 'JRのきっぷの購入はこちら', 'Tickets', [2, 2, 2, 1, 0])
   board(g, 8.4, 1.7, '#1b84c7', [['Direct access to Osaka, Kyoto', .04, .28, .2], ['JR 特急はるか HARUKA', .04, .64, .3], ['天王寺・大阪・新大阪・京都', .97, .88, .13, '#fff', 'right']], -11.96, F2 + 4.5, -51.4, Math.PI / 2)
   for (const z of [-48.6, -49.8, -51, -52.2, -53.4]) place(g, ticketMachine('JR'), -11.4, z, F2)
-  board(g, 4.4, .8, '#4aa53c', [['みどりの窓口', .05, .36, .42], ['JR Ticket Office', .05, .78, .27], ['受取 Pick-up', .96, .5, .3, '#fff', 'right']], -11.9, F2 + 3.1, -59, Math.PI / 2)
-  box(g, pane(0xcfe8dc, .3), -11.9, F2 + 1.35, -59, .06, 2.7, 4.4)
+  board(g, 4.4, .8, '#4aa53c', [['みどりの窓口', .05, .36, .42], ['JR Ticket Office', .05, .78, .27], ['受取 Pick-up', .96, .5, .3, '#fff', 'right']], -11.72, F2 + 3.32, -59, Math.PI / 2)
+  office(-59, 4.4, '', null, null, [2, 0, 0, 0, 2], 0x8f8a7e)
+  // 看板旁的路線示意、時鐘、高窗、排隊圍欄
+  lineMap(2.1, -56.8, F2 + 4.5, '#1d6fb8')
+  const clock = wallClock()
+  clock.position.set(-11.98, F2 + 4.5, -46.6)
+  g.add(clock)
+  for (const z of [-39.8, -50.6]) {
+    box(g, 0x6b6d6f, -11.97, F2 + 5.86, z, .05, .72, 2.5)
+    box(g, 0x1c2526, -11.94, F2 + 5.86, z, .03, .62, 2.4)
+  }
+  g.add(Object.assign(queueRope([[-10.3, -38.9], [-8.7, -38.9], [-8.7, -41.4], [-8.7, -42.6]]), { name: '排隊圍欄' }))
+  g.getObjectByName('排隊圍欄').position.y = F2
+  k.solid(-9.5, -38.9, 1.8, .3, '排隊圍欄')
+  k.solid(-8.7, -40.75, .3, 3.8, '排隊圍欄')
   k.solid(-11.7, -46.8, 1.3, 33.6, '售票處')
   // 南海服務中心：靠航廈的轉角，外牆分別指 T1 / T2
   box(g, grey(5, 6), -9.6, F2 + H / 2, -33, 5.2, H, 4.6)
@@ -669,8 +749,17 @@ function station(k, { floor, pane, satin }, { shade, down }) {
   // 盡頭：飯店・Aeroplaza・T2 方向
   box(g, grey(18, 7), -2.5, F2 + H / 2, -63.6, 19.6, H, .3)
   k.solid(-2.5, -63.5, 19.6, .5, '車站盡頭')
+  // 往 Aeroplaza／T2 的玻璃門（位置照平面圖方向，外觀未能確認）
+  box(g, 0x18243a, 1.2, F2 + 1.45, -63.43, 5, 2.9, .04)
+  for (let i = 0; i < 9; i++) box(g, glow([0xffdba6, 0xbfd4ee, 0xffe9c9][i % 3]), -.9 + i * .52, F2 + 1.15 + (i * 7 % 5) * .3, -63.4, .1 + i % 3 * .07, .05, .01)
+  box(g, pane(0xa9c6d2, .3), 1.2, F2 + 1.45, -63.36, 5, 2.9, .03)
+  for (let i = 0; i <= 4; i++) box(g, satin, -1.3 + i * 1.25, F2 + 1.45, -63.33, .07, 2.9, .08)
+  for (const y of [.06, 2.3, 2.92]) box(g, satin, 1.2, F2 + y, -63.33, 5.07, .08, .08)
+  place(g, baggageCounter(), -5.6, -62.2, F2)
+  shade(-5.6, F2 + .012, -62.2, 6, 2.6, 1)
+  k.solid(-5.6, -62.4, 4.6, 1.4, '寄物櫃檯')
   board(g, 6.4, .95, YELLOW, [['T2', .1, .5, .56, '#1d1d1f', 'center'], ['第2ターミナル', .2, .34, .38, '#1d1d1f'], ['Terminal 2', .2, .76, .25, '#1d1d1f'], ['エアロプラザ', .94, .34, .34, '#1d1d1f', 'right'], ['Hotel / Aeroplaza', .94, .76, .24, '#1d1d1f', 'right']], -3, F2 + 4.4, -63.4)
-  board(g, 4.8, 2.1, '#c8174b', [['BAGGAGE DELIVERY', .5, .22, .19, '#fff', 'center'], ['手荷物一時預かり・配送', .5, .46, .13, '#fff', 'center'], ['AIRPORT ⇄ HOTEL', .5, .8, .16, '#1d1d1f', 'center']], -5.6, F2 + 1.5, -63.4, 0, [['#ffffff', 0, .64, 1, .36]])
+  board(g, 4.8, 2.1, '#c8174b', [['BAGGAGE DELIVERY', .5, .22, .19, '#fff', 'center'], ['手荷物一時預かり・配送', .5, .46, .13, '#fff', 'center'], ['AIRPORT ⇄ HOTEL', .5, .8, .16, '#1d1d1f', 'center']], -5.6, F2 + 2.5, -63.4, 0, [['#ffffff', 0, .64, 1, .36]])
 }
 
 const TRAVELLERS = [

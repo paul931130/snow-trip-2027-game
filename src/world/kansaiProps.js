@@ -446,3 +446,63 @@ export function stairwell(l = 4.6, w = 2.8) {
   b(0xc9962e,-l*.44,.014,0,.3,.014,w-.1)
   return finish()
 }
+
+/** 售票處牆上的大時鐘：黑色鑄鐵框，正面朝 +x，中心在原點。 */
+export function wallClock() {
+  const {add,b,finish} = kit()
+  const ring = (r,tube,c,x) => add(new T.TorusGeometry(r,tube,8,36).rotateY(half),c,x,0,0,'metal')
+  ring(.46,.05,0x17181b,.04)
+  ring(.37,.018,0x3a3c40,.06)
+  add(new T.CircleGeometry(.44,36).rotateY(half),0x202226,.03,0,0)
+  for (let i=0; i<8; i++) {
+    const a = i*Math.PI/4
+    add(new T.SphereGeometry(.07,8,6),0x17181b,.04,Math.cos(a)*.52,Math.sin(a)*.52)
+  }
+  for (let i=0; i<12; i++) {
+    const g = new T.BoxGeometry(.008,i%3?.045:.075,.016)
+    g.translate(0,.325,0)
+    add(g.rotateX(i*Math.PI/6),0xf1ede2,.05,0,0)
+  }
+  // 18:35，和這一段的抵達時間一致
+  for (const [len,w,a] of [[.2,.026,(18.58%12)/12],[.29,.016,35/60]]) {
+    const g = new T.BoxGeometry(.008,len,w)
+    g.translate(0,len/2-.02,0)
+    add(g.rotateX(-a*Math.PI*2),0xf1ede2,.065,0,0)
+  }
+  b(0xf1ede2,.07,0,0,.01,.04,.04)
+  return finish()
+}
+
+/** 紅色排隊圍欄：沿 points 折線拉帶子，每個點一根柱。 */
+export function queueRope(points) {
+  const {b,add,finish} = kit()
+  points.forEach(([x,z],i) => {
+    add(new T.CylinderGeometry(.16,.18,.035,18),steel,x,.018,z,'metal')
+    add(new T.CylinderGeometry(.027,.027,.92,10),steel,x,.48,z,'metal')
+    add(new T.CylinderGeometry(.036,.036,.07,10),black,x,.93,z)
+    if (!i) return
+    const [px,pz] = points[i-1], g = new T.BoxGeometry(Math.hypot(x-px,z-pz),.05,.006)
+    add(g.rotateY(-Math.atan2(z-pz,x-px)),0xb3261f,(x+px)/2,.9,(z+pz)/2)
+  })
+  return finish()
+}
+
+/** 寄物／宅配櫃檯：長 l（x），正面朝 +z，後方堆著行李箱。 */
+export function baggageCounter(l = 4.4) {
+  const {b,finish} = kit(), rand = random(23)
+  b(black,0,.05,0,l-.1,.1,.6)
+  b(0xe6e2d9,0,.52,0,l,.86,.68,.025)
+  b(0xb5113f,0,.8,.345,l,.1,.012)
+  b(0x55585c,0,.975,0,l+.08,.05,.76,.015)
+  b(black,-l*.28,1.2,-.05,.46,.32,.03)
+  b(0x8d9296,-l*.28,1.02,-.05,.16,.05,.14)
+  b(0xb9bdc0,l*.3,1.03,.02,.5,.06,.4,.02,'metal')
+  const tones = [0x2b4d6b,0x7d2f3a,0x30343a,0xb59a58,0x5d7a6c]
+  for (let i=0; i<7; i++) {
+    const x = -l/2+.35+i*(l-.6)/6, h = .5+rand()*.22
+    b(tones[Math.floor(rand()*5)],x,.08+h/2,-.72,.38,h,.24,.04)
+    for (const s of sides) b(black,x+s*.13,.04,-.72,.05,.08,.18)
+    b(black,x,.1+h,-.72,.16,.03,.03)
+  }
+  return finish()
+}
