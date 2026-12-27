@@ -170,6 +170,17 @@ export function findStandPoint(world, interactable) {
   return fallback || { ...unstick(world, ix, iz, PLAYER_RADIUS), yaw: face(ix, iz) ?? 0 }
 }
 
+/** 目前站的位置附近有沒有「看實景」地點；同時在範圍內就取最近的。 */
+export function nearestView(world, player) {
+  let best = null, bestDist = Infinity
+  for (const view of world.views ?? []) {
+    if (view.zoneId !== world.activeZone) continue
+    const dist = Math.hypot(view.position[0] - player.x, view.position[1] - player.z)
+    if (dist <= view.radius && dist < bestDist) { best = view; bestDist = dist }
+  }
+  return best
+}
+
 const scratch = new T.Vector3()
 
 export function projectPoint(point, camera, width, height) {
@@ -427,6 +438,7 @@ export function createController(options) {
     const activeZone = world.getZone?.(world.activeZone)
     options.onFrame?.({
       nearby, prompt, bubble, target, yaw, onSlope,
+      view: nearestView(world, player),
       zoneTitle: activeZone?.title ?? null,
       moving: Math.hypot(velocity.x, velocity.z) > 0.15,
       pointerLocked: locked()
@@ -447,6 +459,7 @@ export function createController(options) {
     onSlope = world.day === 3 && Math.abs(player.x - (-7.5)) < 3 && player.y > 0.15
     if (onSlope && !options.isLuggageStored?.()) options.onSlope?.()
     if (companion) {
+      companion.setRealistic?.(activeZone?.realistic)
       const anchor = companionAnchor(world, player, yaw)
       companion.update(dt, elapsed, anchor.position, anchor.yaw, world.getGroundHeight)
     }
@@ -547,6 +560,7 @@ export function createController(options) {
     },
     getPose: () => ({ x: player.x, y: player.y, z: player.z, yaw, pitch, zone: world?.activeZone ?? null }),
     getNearby: () => nearby,
+    getView: () => world ? nearestView(world, player) : null,
     capture({ width = 960 } = {}) {
       const wasBreath = breath.mesh.visible
       breath.mesh.visible = false

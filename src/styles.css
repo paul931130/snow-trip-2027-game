@@ -109,6 +109,17 @@ body:not(.show-pending) .pitfalls--pending,
 #compass { position: absolute; left: 50%; bottom: var(--safe-b); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 16px; border-radius: 6px; white-space: nowrap; }
 #compass i { width: 0; height: 0; border: 7px solid transparent; border-top: 0; border-bottom: 17px solid var(--lantern); }
 #compass output { color: var(--ice); }
+#btn-view { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--safe-b) + 52px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); min-height: 44px; padding: 8px 16px; border: 1px solid var(--lantern); border-radius: 22px; white-space: nowrap; }
+#btn-view[hidden] { display: none; }
+#btn-view span { color: var(--ice); font-size: 14px; }
+/* 直式手機：下方兩側是搖桿和互動鈕，按鈕改放搖桿上方 */
+@media (pointer: coarse) and (max-width: 760px) { #btn-view { left: var(--safe-l); bottom: calc(var(--safe-b) + 280px); transform: none; } }
+.real-cues { padding-left: 20px; list-style: disc; line-height: 1.6; }
+.real-links { display: grid; gap: 8px; }
+.real-links a { display: block; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 8px; color: inherit; text-decoration: none; }
+.real-links a:hover, .real-links a:focus-visible { border-color: var(--lantern); }
+.real-links strong { display: block; color: var(--lantern); }
+.real-links small { color: var(--ice); }
 #btn-report { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 8px); transform: translateX(-50%); }
 
 #joystick, #touch-interact { display: none; }

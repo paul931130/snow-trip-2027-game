@@ -1,0 +1,35 @@
+# 關西機場 T1 到達大廳 → JR 改札：擬真試作
+
+先只做這一段（`d1_kix_arrival`），看過覺得夠像，再決定要不要套用到其他天。
+
+## 要解決的問題
+舊版一出到達大廳就在月台旁，地板白得像雪地，牆面和椅子是單色，人物是大頭娃娃比例。
+
+## 路線與依據
+
+| 段落 | 場景 | 依據 |
+|---|---|---|
+| 到達大廳 1F | 磚紅大板牆、桁架天窗、藍色空調塔、黃色燈頭、淺灰拋光磚與導盲帶 | [2025 年照片](https://commons.wikimedia.org/wiki/File:KIX_Level_1_Arrival_Lobby_Atrium_2025.JPG)、[2018 年照片](https://commons.wikimedia.org/wiki/File:KIX_T1_Arrival.jpg) |
+| 手扶梯 1F → 2F | 磚紅牆旁並排兩座，實際走上去 | [2008 年照片](https://commons.wikimedia.org/wiki/File:Kansai_International_Airport_Escalator_01.JPG)（較舊） |
+| 2F 連絡通路 | 玻璃側牆的通道 | [機場 FAQ：車站與 T1 2F 直結](https://www.kansai-airport.or.jp/faq/101)（只讀到搜尋摘要）；外觀沒有照片，屬推測 |
+| 關西空港站 2F | 改札都在右側，先南海（紅）、後 JR（藍，GATE A／B）；售票處在左側；月台在 1F | [JR 構內圖 2025-03-15](https://eki.jr-odekake.net/premises/0622602_8f02dfc2-8d5c-4f53-ab76-4a33728b7ca6.pdf)、[南海構內圖 2019-03-29](https://www.nankai.co.jp/sites/default/files/imce/pdf/library/traffic/jikoku/pdf/kansaiairport/kansaiairport_190329.pdf)、[2026 年 6 月照片](https://commons.wikimedia.org/wiki/Category:2026_at_Kansai-Airport_Station) |
+| HARUKA 月台 | 改札內指標寫 3・4，往 1F | [JR のりば案内](https://eki.jr-odekake.net/premises?id=0622602)：はるか 4番のりば |
+
+## 未能確認
+- 平面圖沒有標尺寸：樓高、寬度與步行距離是目測，並縮短成約 70 公尺。
+- 到達口與手扶梯的左右位置、便利商店和案內櫃檯的位置、連絡通路外觀、T1 內指標的實際字樣。機場官網拒絕自動讀取，樓層圖沒看到。
+- 2027/1/8 當天的看板與施工狀況。
+- Google 地圖各點有沒有室內街景。
+
+## 做法
+- 場景在 `src/world/kansai.js`；人物在 `src/world/people.js`（約 7.5 頭身）。
+- 旅伴只在標記 `realistic` 的區域換成真人比例；`light` 也只影響這一區。Day 2–7 不變。
+- 「看實景」（`V` 或按鈕）只在三個容易迷路的點出現，資料在 `src/world/realViews.js`。只放連結，按了才開新分頁；照片裡有路人，所以不收進遊戲。
+- 任務、時間和計分不變；搭南海的踩雷點改在紅色改札，HARUKA 改在 JR GATE B。
+
+## 驗收條件
+1. 用玩家的碰撞規則，從到達口經手扶梯走到 JR 改札；不能從 1F 跨上 2F，也不會從平台掉下去。
+2. 從航廈走來先經過南海，再到 JR，兩者同側。
+3. 看實景的三個點都走得到，離開範圍按鈕消失；沒按之前沒有外部請求。
+4. 離開這一區後，燈光和旅伴恢復原樣。
+5. Day 1 最佳路線仍是 S、100 分、20:36 結束。

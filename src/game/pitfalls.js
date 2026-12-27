@@ -14,7 +14,7 @@ export const PITFALLS = {
   },
   d1_wrong_train: {
     day: 1, severity: 'major', title: '在關西機場搭成往難波的南海電鐵',
-    tip: '哈頓西梅田在大阪站旁。進站先找「JR」與「特急 HARUKA（はるか）」，南海電鐵的終點是難波，不到梅田。'
+    tip: '哈頓西梅田在大阪站旁。從航廈走進車站會先看到紅色的南海改札，那是往難波、不到梅田；再往前走，藍色看板才是「JR」，搭「特急 HARUKA（はるか）」。'
   },
   d1_shopping_with_luggage: {
     day: 1, severity: 'minor', title: '拖著大行李逛梅田',

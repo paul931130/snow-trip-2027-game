@@ -58,7 +58,7 @@ export function renderHud(state, { targetId, muted, showPending = false }) {
 
 /** 每幀只動 transform，不重排版面。 */
 export function createFrameHud() {
-  const prompt = $('#prompt'), bubble = $('#bubble'), waypoint = $('#waypoint'), compass = $('#compass'), touch = $('#touch-interact')
+  const prompt = $('#prompt'), bubble = $('#bubble'), waypoint = $('#waypoint'), compass = $('#compass'), touch = $('#touch-interact'), real = $('#btn-view')
   const topbar = $('.topbar')
   new ResizeObserver(() => {
     $('#hud').style.setProperty('--bar-height', `${topbar.offsetHeight}px`)
@@ -76,6 +76,8 @@ export function createFrameHud() {
     resetPrompt() { promptId = '' },
     update(frame, completed) {
       if (frame.zoneTitle) text('#hud-title', frame.zoneTitle)
+      real.hidden = !frame.view
+      if (frame.view) text('#btn-view-title', frame.view.short)
       const w = innerWidth, height = innerHeight
       const item = frame.nearby
       prompt.hidden = !item

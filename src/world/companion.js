@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createFigure } from './people.js'
 
 // Local +Z is the face. Each doll owns its shared shapes and cloth palette.
 export function createCompanion(initialAppearance = {}) {
@@ -180,6 +181,21 @@ export function createCompanion(initialAppearance = {}) {
   }
   setAppearance(initialAppearance)
 
+  // 真實比例區域專用的旅伴。第一次走進去才建立，其他場景維持原本造型。
+  let figure = null, realistic = false
+  function setRealistic(on) {
+    on = !!on
+    if (on === realistic) return
+    realistic = on
+    if (on && !figure) {
+      figure = createFigure({ coat: wool, pants: 0x2a2f3d, hair, skin: 0xe6b793, shoes: boot, longHair: true, suitcase: 0xb8543f, height: 1.62 })
+      figure.root.name = '旅伴（真實比例）'
+      group.add(figure.root)
+    }
+    if (figure) figure.root.visible = on
+    body.visible = !on
+  }
+
   let placed = false, phase = 0, stride = 0
   function update(dt, elapsed, player, yaw, getGroundHeight) {
     const pos = group.position
@@ -223,14 +239,17 @@ export function createCompanion(initialAppearance = {}) {
       cuff.position.copy(knee.position).applyQuaternion(leg.quaternion).add(leg.position)
       cuff.quaternion.multiplyQuaternions(leg.quaternion, knee.quaternion)
     }
+    if (realistic) figure.pose(stride, phase, elapsed)
   }
   return {
-    group, update, setAppearance,
+    group, update, setAppearance, setRealistic,
     getAnchorWorldPosition(target = new T.Vector3()) {
       return head.localToWorld(target.set(0, hat.visible ? .62 : .48, 0))
     },
     dispose() {
       group.removeFromParent()
+      figure?.dispose()
+      figure = null
       group.clear()
       for (const geo of shapes) geo.dispose()
       for (const material of palette.values()) material.dispose()

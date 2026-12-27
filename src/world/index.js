@@ -78,9 +78,11 @@ function assemble(dayNumber, pendingConfig) {
   key.shadow.bias = -0.0006
   const hemi = new T.HemisphereLight(night ? 0xb5cfff : 0xeaf6ff, night ? 0x75657a : 0xb8a6a1, night ? 1.45 : 1.86)
   group.add(key, key.target, hemi)
+  const dayLight = { sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), ambient: hemi.intensity, sun: key.intensity }
 
   const world = {
     day: dayNumber, group, sky, bounds, colliders, interactables, zones,
+    views: [], // 「看實景」地點：靠近時 HUD 才出現按鈕，不算任務
     activeZone: null,
     snowy,
     spawn: { position: [0, 0, 4], yaw: 0 },
@@ -108,6 +110,14 @@ function assemble(dayNumber, pendingConfig) {
       Object.assign(bounds, target.bounds)
       Object.assign(sky, target.sky)
       world.snowy = !!target.snowy
+      if (zones.some(z => z.light)) {
+        // 室內場景可以自訂燈光；其他區回到當天的預設值
+        const light = { ...dayLight, ...target.light }
+        hemi.color.set(light.sky)
+        hemi.groundColor.set(light.ground)
+        hemi.intensity = light.ambient
+        key.intensity = light.sun
+      }
       // Move directional shadow frustum over the active zone center!
       const cx = (target.bounds.minX + target.bounds.maxX) / 2
       const cz = (target.bounds.minZ + target.bounds.maxZ) / 2
@@ -213,6 +223,8 @@ function assemble(dayNumber, pendingConfig) {
     backdrop = snowy ? (night ? 'alps-night' : 'alps-snow') : (night ? 'osaka-night' : 'osaka-sunset'),
     snowy: zoneSnowy = snowy,
     indoor = false,
+    realistic = false, // 旅伴在這一區改用真人比例
+    light = null, // { sky, ground, ambient, sun }：只在這一區生效的燈光
     sky: zoneSky = {}
   }) {
     const [ox, oz] = offset
@@ -248,6 +260,8 @@ function assemble(dayNumber, pendingConfig) {
       sky: mergedSky,
       snowy: zoneSnowy,
       indoor,
+      realistic,
+      light,
       spawn: {
         position: [ox + spawn[0], 0, oz + spawn[1]],
         yaw: spawn[2] ?? 0
@@ -264,6 +278,7 @@ function assemble(dayNumber, pendingConfig) {
       world.spawn = { position: [...descriptor.spawn.position], yaw: descriptor.spawn.yaw }
       world.setZone(id)
     }
+    helpers.views = list => world.views.push(...list.map(v => ({ ...v, zoneId: id, position: [ox + v.at[0], oz + v.at[1]] })))
     return { ...helpers, zone: descriptor }
   }
 
