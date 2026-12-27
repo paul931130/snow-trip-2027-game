@@ -172,7 +172,7 @@ function assemble(dayNumber, pendingConfig) {
         : put(hotel(fallback), lx, lz, 7, 4, yawOverride)
       redraw.push(p => {
         const value = p[keyName]
-        facade.setText((typeof value === 'string' ? value : value?.name)?.trim() || fallback)
+        facade.setText((typeof value === 'string' ? value : value?.name)?.trim() || (p.mutePendingReminders ? fallback.split('（')[0] : fallback))
       })
       return facade
     }

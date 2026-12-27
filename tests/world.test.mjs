@@ -6,13 +6,13 @@ import { findStandPoint, nearestInteractable, PLAYER_RADIUS } from '../src/game/
 import { DynamicSign, surface } from '../src/world/materials.js'
 
 const ids = [
-  'haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
+  'board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
   'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
   'omicho_brunch icoca_charger shinkansen_gate tsuruga_wrong_exit tsuruga_thunderbird osaka_exit_gate',
   'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
-  'customs_kiosk baggage_drop security_boarding'
+  'customs_kiosk baggage_drop security_boarding return_flight'
 ]
 function inBounds(w,x,z,r=.32) {
   if(w.zones?.length) {
@@ -155,13 +155,15 @@ test('gate changes both hinge angles, LED, screen and collision',()=>{
 test('ambient patrols clear stand points and stop after disposal',()=>{
   for(let day=1;day<=7;day++) {
     const w=buildDayWorld(day)
-    const people=w.group.children.filter(o=>o.name.startsWith('ambient-'))
+    const people=[]
+    w.group.traverse(o=>{ if(o.name.startsWith('ambient-')) people.push(o) })
     assert.ok(people.length>=3)
     const stands=w.interactables.map(item=>findStandPoint(w,item))
     for(const person of people) {
       person.traverse(o=>{if(o.isMesh) assert.ok(o.userData.moving)})
-      const {x}=person.position
-      const [start,end]=person.userData.patrol
+      const {x}=person.getWorldPosition(new T.Vector3())
+      const offsetZ=person.parent.getWorldPosition(new T.Vector3()).z
+      const [start,end]=person.userData.patrol.map(z=>z+offsetZ)
       const zn=w.getZoneAt?.(x,(start+end)/2,2)
       const localX=zn?x-zn.offset[0]:x
       assert.ok(Math.abs(localX)>1.8)
@@ -197,16 +199,17 @@ test('Osaka exit swings independently of Kanazawa',()=>{
   const w=buildDayWorld(5)
   assert.equal(w.interactables.find(o=>o.kind==='gate').id,'d5_shinkansen_gate')
   const exit=w.interactables.find(o=>o.id==='d5_osaka_exit_gate')
+  const {x,z}=exit.mesh.getWorldPosition(new T.Vector3())
   const angle=side=>exit.mesh.getObjectByName('flap-'+side).rotation.y
   exit.setVisualState({open:true})
   w.update(.025,1)
   assert.ok(Math.abs(angle('left'))>0 && Math.abs(angle('left'))<1)
   w.update(.7,1.7)
   assert.ok(Math.abs(angle('left'))>1.55 && angle('left')===-angle('right'))
-  assert.ok(free(w,0,-53) && !free(w,0,-18))
+  assert.ok(free(w,x,z) && !free(w,0,-18))
   exit.setVisualState({open:false})
   w.update(.7,2.4)
-  assert.ok(!free(w,0,-53) && Math.abs(angle('left'))<.01)
+  assert.ok(!free(w,x,z) && Math.abs(angle('left'))<.01)
   w.dispose()
 })
 test('ride without a container completes headlessly',async()=>{
@@ -307,5 +310,39 @@ test('Canvas sign redraws in place only when its text changes',()=>{
     sign.children.forEach(o=>{o.geometry.dispose();o.material.dispose()})
   } finally {
     delete globalThis.document
+  }
+})
+
+test('ride consumes skip keys and cleans up on day changes', async t => {
+  const ctx = new Proxy({}, { get: () => () => ctx })
+  const events = new EventTarget()
+  const panels = new Set(), frames = new Set()
+  const container = { append: panel => panels.add(panel) }
+  const globals = {
+    window: events,
+    document: { createElement: () => ({
+      style: {}, append() {}, getContext: () => ctx, remove() { panels.delete(this) }
+    }) },
+    requestAnimationFrame(fn) { frames.add(fn); return fn },
+    cancelAnimationFrame(fn) { frames.delete(fn) }
+  }
+  for (const [key, value] of Object.entries(globals)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key])
+    globalThis[key] = value
+  }
+  const ride = createRideVignette(container)
+  for (const code of ['KeyE', 'Space', null]) {
+    const playing = ride.play({ label: 'Transit', scene: 'snow' })
+    assert.equal(panels.size, 1)
+    if (code) {
+      const e = Object.assign(new Event('keydown', { cancelable: true }), { code })
+      events.dispatchEvent(e)
+      assert.ok(e.defaultPrevented && e.cancelBubble)
+    } else ride.skip()
+    await playing
+    assert.equal(panels.size, 0)
+    assert.equal(frames.size, 0)
+    assert.ok(events.dispatchEvent(new Event('keydown', { cancelable: true })))
   }
 })

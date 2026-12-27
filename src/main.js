@@ -1,3 +1,4 @@
+import { createRideVignette } from './world/rideVignette.js'
 import { buildDayWorld, createCompanion } from './world/index.js'
 import { createCampaign } from './game/campaign.js'
 import { createPendingStore } from './game/pendingStore.js'
@@ -15,9 +16,22 @@ const playSound = name => navigator.userActivation?.hasBeenActive === false ? fa
 
 function boot() {
   const store = createPendingStore()
-  const campaign = createCampaign({ pendingStore: store })
+  function preference(key) {
+    try { return localStorage.getItem(key) === '1' } catch { return false }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, value ? '1' : '0') } catch { /* session only */ }
+  }
+  const pendingKey = 'trip-game:show-pending', minimalKey = 'trip-game:minimal'
+  let showPending = preference(pendingKey)
+  const campaign = createCampaign({ pendingStore: store, mutePendingReminders: !showPending })
+  const settings = $('#settings'), minimal = $('#settings-minimal')
+  minimal.checked = preference(minimalKey)
+  document.body.classList.toggle('minimal-hud', minimal.checked)
+  const rideVignette = createRideVignette(document.body)
+  let riding = false, generation = 0
   const canvas = $('#scene'), modal = $('#modal'), days = $('#days'), pendingDialog = $('#pending')
-  const dialogs = [modal, days, pendingDialog]
+  const dialogs = [modal, days, pendingDialog, settings]
   const frameHud = createFrameHud()
 
   let world = null, companion = null
@@ -33,6 +47,7 @@ function boot() {
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     getSpeedMultiplier: opts => campaign.getSpeedMultiplier(opts),
     isLuggageStored: () => state.luggageStored,
+    onFootstep: kind => playSound(kind === 'snow' ? 'step_snow' : 'step_tile'),
     onSlope() {
       if (onTitle || dialogs.some(d => d.open)) return
       const outcome = campaign.onSlopeWithLuggage()
@@ -44,9 +59,13 @@ function boot() {
   try { setMuted(localStorage.getItem(MUTE_KEY) === '1') } catch { /* 隱私模式不給讀就用預設 */ }
 
   // ---------- 狀態同步 ----------
+  const worldConfig = () => ({ ...store.toWorldConfig(), mutePendingReminders: !showPending })
   const mateName = () => store.get().nicknames.mate
   function targetId() {
     if (state.dayComplete) return null
+    if (state.currentDay === 5 && completed.has('d5_shinkansen_gate')) {
+      return completed.has('d5_tsuruga_thunderbird') ? 'd5_osaka_exit_gate' : 'd5_tsuruga_thunderbird'
+    }
     const next = state.objectives.find(o => !o.completed && !o.missed)?.id ?? null
     // 上車前要先領回行李，這一步不在目標清單裡
     return next === 'd3_bus_to_kanazawa' && state.luggageStored ? 'd3_coin_locker' : next
@@ -58,14 +77,18 @@ function boot() {
     controller.setWorldState({ clock: state.clock, queue: state.queue, icocaBalance: state.icocaBalance })
     const target = targetId()
     controller.setTarget(target)
-    renderHud(state, { targetId: target, muted: isMuted() })
+    renderHud(state, { targetId: target, muted: isMuted(), showPending })
     markCurrentDay(onTitle ? null : state.currentDay)
   }
   function applyVisuals(updates) {
     for (const [id, patch] of Object.entries(updates ?? {})) world.interactables.find(i => i.id === id)?.setVisualState?.(patch)
   }
   function enterDay({ curtain = true } = {}) {
+    generation++
+    rideVignette.skip()
+    riding = false
     closeDialogs()
+    refreshEnabled()
     clearToasts()
     frameHud.hush()
     frameHud.resetPrompt()
@@ -73,7 +96,7 @@ function boot() {
     state = campaign.getState()
     if (state.currentDay <= 4 && !state.completed.includes('d4_photo_spot')) photo = null
     const old = [world, companion]
-    world = buildDayWorld(state.currentDay, store.toWorldConfig())
+    world = buildDayWorld(state.currentDay, worldConfig())
     companion = createCompanion(state.companionAppearance)
     controller.setWorld(world, companion)
     for (const item of old) item?.dispose()
@@ -91,7 +114,7 @@ function boot() {
   }
 
   // ---------- 視窗 ----------
-  function refreshEnabled() { controller.setEnabled(!onTitle && !dialogs.some(d => d.open)) }
+  function refreshEnabled() { controller.setEnabled(!riding && !onTitle && !dialogs.some(d => d.open)) }
   function open(dialog) {
     if (dialog !== modal) cancelEngineModal()
     for (const d of dialogs) if (d !== dialog && d.open) d.close()
@@ -120,7 +143,7 @@ function boot() {
     campaign.applyModalAction(id, 'cancel')
     sync()
   }
-  for (const d of [days, pendingDialog]) d.addEventListener('close', refreshEnabled)
+  for (const d of [days, pendingDialog, settings]) d.addEventListener('close', refreshEnabled)
   for (const d of dialogs) d.addEventListener('click', event => {
     if (event.target === d && d !== modal) d.close() // 點背景關閉；結算和機台不因誤點消失
   })
@@ -138,7 +161,22 @@ function boot() {
   function present(outcome, id = null) {
     playSound(outcome.sound)
     applyVisuals(outcome.visualUpdates)
+    if (outcome.nextZone) controller.goToZone(outcome.nextZone)
+    if (outcome.moveTo) controller.moveNear(outcome.moveTo)
     sync()
+    if (outcome.ride && !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const token = ++generation
+      riding = true
+      refreshEnabled()
+      rideVignette.play(outcome.ride).catch(console.error).then(() => {
+        if (generation !== token) return
+        riding = false
+        refreshEnabled()
+        displayOutcome(outcome, id)
+      })
+    } else displayOutcome(outcome, id)
+  }
+  function displayOutcome(outcome, id) {
     if (outcome.warning) toast({ title: '失溫警告', message: outcome.warning, tone: 'danger' })
     if (outcome.type === 'modal') {
       const spec = outcome.modalSpec
@@ -177,6 +215,7 @@ function boot() {
 
   // ---------- 操作 ----------
   function interact(id = controller.getNearby()?.id) {
+    if (riding) return null
     if (onTitle) startCampaign()
     if (!id) return null
     if (state.dayComplete && ending) { showEnding(); return ending }
@@ -232,13 +271,13 @@ function boot() {
     return getState()
   }
   function getState() {
-    const { x, y, z, yaw } = controller.getPose()
-    return { ...campaign.getState(), playerPos: { x, y, z, yaw }, nearbyInteractable: controller.getNearby()?.id ?? null, modal: engineModal, onTitle }
+    const { x, y, z, yaw, zone } = controller.getPose()
+    return { ...campaign.getState(), zone, playerPos: { x, y, z, yaw }, nearbyInteractable: controller.getNearby()?.id ?? null, modal: engineModal, onTitle }
   }
 
   // ---------- 待補齊資料即時套用 ----------
   store.subscribe(() => {
-    world.updatePending(store.toWorldConfig())
+    world.updatePending(worldConfig())
     sync()
   })
 
@@ -259,7 +298,10 @@ function boot() {
       return
     }
     if (openDialog || onTitle) return
-    if (event.code === 'KeyE') { event.preventDefault(); interact() }
+    if (event.code === 'KeyH') {
+      event.preventDefault()
+      $('#objectives').open = !$('#objectives').open
+    } else if (event.code === 'KeyE') { event.preventDefault(); interact() }
     else if (event.code === 'Space' && !event.target.closest?.('button, summary')) { event.preventDefault(); interact() }
   })
   // 鎖定滑鼠時看不到游標，左鍵就是互動；剛取得鎖定的那一下不算
@@ -276,12 +318,25 @@ function boot() {
   on('#btn-start', startCampaign)
   on('#btn-restart', startCampaign)
   on('#btn-title-pending', openPendingDrawer)
-  on('#btn-pending', openPendingDrawer)
+  on('#btn-settings', () => open(settings))
+  on('#settings [data-close]', () => settings.close())
+  on('#btn-edit-pending', openPendingDrawer)
   on('#btn-days', openDays)
-  on('#btn-mute', () => {
-    setMuted(!isMuted())
-    try { localStorage.setItem(MUTE_KEY, isMuted() ? '1' : '0') } catch { /* 存不了就只影響這次 */ }
+  $('#settings-sound').addEventListener('change', event => {
+    setMuted(!event.target.checked)
+    save(MUTE_KEY, isMuted())
     playSound('click')
+    sync()
+  })
+  minimal.addEventListener('change', () => {
+    document.body.classList.toggle('minimal-hud', minimal.checked)
+    save(minimalKey, minimal.checked)
+  })
+  $('#settings-pending').addEventListener('change', event => {
+    showPending = event.target.checked
+    save(pendingKey, showPending)
+    campaign.setMutePendingReminders(!showPending)
+    world.updatePending(worldConfig())
     sync()
   })
   on('#days [data-close]', () => days.close())

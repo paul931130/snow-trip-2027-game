@@ -1,7 +1,7 @@
 import { h, $, yen } from './dom.js'
 import { DAYS } from '../game/campaign.js'
 
-const CHALLENGES = [null, '買齊防寒四件再休息', '16:30 領整理券，夜間搭計程車', '先寄行李，再上展望台', '拍板和服時段與金額',
+const CHALLENGES = [null, '買齊防寒四件再休息', '16:30 領整理券，夜間搭計程車', '先寄行李，再上展望台', '穿和服拍雪吊、逛東茶屋街',
   'ICOCA 每人先儲到 ¥2,310', '分開結帳，別去海遊館', '先刷海關機台，再託運']
 
 /** 站名牌樣式的 7 天選關卡，標題畫面與選關視窗共用。 */
@@ -30,9 +30,9 @@ function meter(selector, value, max = 100) {
   el.querySelector('output').textContent = value
 }
 
-export function renderHud(state, { targetId, muted }) {
+export function renderHud(state, { targetId, muted, showPending = false }) {
   text('#hud-date', `${state.date}${state.city}`)
-  text('#hud-title', state.dayTitle)
+  if (!$('#hud-title').textContent) text('#hud-title', state.dayTitle)
   text('#hud-clock', state.clock)
   text('#hud-weather', `${state.weather} ${state.temperature}°C`)
   text('#hud-icoca', yen(state.icocaBalance))
@@ -42,21 +42,26 @@ export function renderHud(state, { targetId, muted }) {
   meter('#meter-warmth', state.warmth, state.warmthMax)
   meter('#meter-stamina', state.stamina)
   $('#frost').style.opacity = Math.max(0, (60 - state.warmth) / 60)
-  for (const el of document.querySelectorAll('[data-pending-count]')) el.textContent = state.pendingCount
+  document.body.classList.toggle('show-pending', showPending)
   const done = state.objectives.filter(o => o.completed).length
-  text('#objective-count', `${done}／${state.objectives.length}`)
+  const next = state.objectives.find(o => o.id === targetId)
+  text('#objective-next', state.dayComplete ? '查看結算' : next?.label ?? '自由探索')
+  text('#objective-count', `（${done}/${state.objectives.length}）`)
   $('#objective-list').replaceChildren(...state.objectives.map(o => h('li', {
     class: o.completed ? 'is-done' : o.missed ? 'is-missed' : o.id === targetId ? 'is-next' : ''
   }, o.label, o.missed && h('small', {}, '錯過了'))))
   $('#btn-report').hidden = !state.dayComplete
-  const mute = $('#btn-mute')
-  mute.textContent = muted ? '🔇 靜音中' : '🔊 音效'
-  mute.setAttribute('aria-pressed', String(muted))
+  $('#settings-sound').checked = !muted
+  $('#settings-pending').checked = showPending
 }
 
 /** 每幀只動 transform，不重排版面。 */
 export function createFrameHud() {
   const prompt = $('#prompt'), bubble = $('#bubble'), waypoint = $('#waypoint'), compass = $('#compass'), touch = $('#touch-interact')
+  const topbar = $('.topbar')
+  new ResizeObserver(() => {
+    $('#hud').style.setProperty('--bar-height', `${topbar.offsetHeight}px`)
+  }).observe(topbar)
   let promptId = '', until = 0
   const place = (el, x, y) => { el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)` }
   return {
@@ -69,6 +74,7 @@ export function createFrameHud() {
     hush() { until = 0 },
     resetPrompt() { promptId = '' },
     update(frame, completed) {
+      if (frame.zoneTitle) text('#hud-title', frame.zoneTitle)
       const w = innerWidth, height = innerHeight
       const item = frame.nearby
       prompt.hidden = !item

@@ -31,9 +31,14 @@ export default function day4({zone,redraw,npc}) {
   banner('花戀（兼六元町） → 徒歩3分 兼六園桂坂口 → 東茶屋街',-12,8,3.6,0x244c40,-1,9)
   const studio = side(machiya('花戀和服',true),-6,-2,6,5)
   const schedule = sign(studio,'',0,3.92,2.35,5,.88,0x812f46)
-  redraw.push(({kimonoTime,kimonoPrice})=>{
+  redraw.push(({kimonoTime,kimonoPrice,mutePendingReminders})=>{
     const time = kimonoTime?.value ?? kimonoTime?.time ?? kimonoTime
     const price = kimonoPrice?.amount ?? kimonoPrice?.value ?? kimonoPrice
+    if (mutePendingReminders) {
+      const slot = typeof time === 'string' && time !== 'pending' ? time : '09:00／10:30'
+      schedule.setText('花戀和服・攝影　'+slot+'\n'+(price > 0 ? '雙人總額 ¥'+Number(price).toLocaleString('en-US') : '兼六園桂坂口 徒步約 3 分鐘'))
+      return
+    }
     const slot = !time || time==='pending' || typeof time==='object' ? '09:00／10:30 待確認' : time
     const amount = Number(price)>0 ? '¥'+Number(price).toLocaleString('en-US') : '待確認'
     schedule.setText('花戀和服・攝影　'+slot+'\n雙人總額　'+amount+(kimonoPrice?.confirmed===false && Number(price)>0?' 待確認':''))

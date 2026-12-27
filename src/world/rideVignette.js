@@ -30,7 +30,7 @@ export function createRideVignette(containerEl) {
       finish = () => {
         finish = null
         cancelAnimationFrame(frame)
-        window.removeEventListener('keydown', onKey, true)
+        window.removeEventListener('keydown', onKey, { capture: true })
         panel.remove()
         resolve()
       }
@@ -40,10 +40,10 @@ export function createRideVignette(containerEl) {
         skip()
       }
       panel.onclick = skip
-      window.addEventListener('keydown', onKey, true)
+      window.addEventListener('keydown', onKey, { capture: true })
       const start = performance.now()
       function draw(now) {
-        const t = (now - start) / 1500
+        const t = (now - start) / 1800
         if (t >= 1) return skip()
         paint(ctx, scene, t)
         frame = requestAnimationFrame(draw)

@@ -45,7 +45,7 @@ kbd { font: inherit; font-size: .8em; padding: 0 .4em; border: 1px solid var(--e
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud button, #hud summary { pointer-events: auto; }
 .is-title #hud { visibility: hidden; }
-.topbar { position: absolute; z-index: 4; inset: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; padding: 6px var(--safe-r) 6px var(--safe-l); border-width: 0 0 1px; }
+.topbar { position: absolute; z-index: 4; inset: 6px var(--safe-r) auto var(--safe-l); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 12px; border-radius: 22px; font-size: 14px; }
 .plate { display: grid; line-height: 1.25; }
 .plate strong { font-size: 16px; }
 .plate span { font-size: 12px; color: var(--ice); }
@@ -67,11 +67,17 @@ kbd { font: inherit; font-size: .8em; padding: 0 .4em; border: 1px solid var(--e
 .tools { display: flex; gap: 6px; margin-left: auto; }
 .tool { min-height: 40px; padding: 4px 12px; border: 1px solid var(--edge); border-radius: 6px; background: rgb(244 248 255 / .08); font-size: 14px; white-space: nowrap; }
 .tool:hover { background: rgb(244 248 255 / .2); }
-.tool--pending { border-color: var(--lantern); }
+#settings[open] { display: grid; gap: 16px; width: min(360px, calc(100vw - 24px)); }
+body:not(.show-pending) .pitfalls--pending,
+.minimal-hud .topbar :is(.meters, .money, .weather, .luggage),
+.minimal-hud #waypoint { display: none; }
+#hud-title { max-width: min(52vw, 270px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.objectives { position: absolute; z-index: 3; left: var(--safe-l); top: 72px; width: 288px; padding: 9px 13px; border-radius: 4px 14px 14px 4px; border-left: 4px solid var(--lantern); }
-.objectives summary { cursor: pointer; font-weight: 700; }
-.objectives summary span { float: right; color: var(--ice); font-weight: 400; }
+.objectives { position: absolute; z-index: 3; left: var(--safe-l); top: calc(var(--bar-height, 60px) + 16px); max-width: calc(100vw - var(--safe-l) - var(--safe-r)); width: 320px; max-height: calc(100dvh - var(--bar-height, 60px) - 24px); overflow: auto; pointer-events: auto; padding: 9px 13px; border-radius: 4px 14px 14px 4px; border-left: 4px solid var(--lantern); }
+.objectives:not([open]) { width: max-content; border-radius: 24px; border-left-width: 1px; }
+.objectives summary { display: flex; align-items: center; cursor: pointer; font-weight: 700; white-space: nowrap; font-size: 14px; }
+#objective-next { overflow: hidden; text-overflow: ellipsis; }
+#objective-count { color: var(--ice); font-weight: 400; }
 #objective-list { margin: 8px 0; display: grid; gap: 5px; }
 #objective-list li { position: relative; padding-left: 24px; line-height: 1.45; }
 #objective-list li::before { content: ""; position: absolute; left: 2px; top: .3em; width: 13px; height: 13px; border: 2px solid var(--ice); border-radius: 50%; }
@@ -133,7 +139,10 @@ kbd { font: inherit; font-size: .8em; padding: 0 .4em; border: 1px solid var(--e
 .title-copy { min-width: 0; max-width: 33em; display: grid; gap: 16px; font-size: 16.5px; text-shadow: 0 1px 10px rgb(20 29 63 / .9); }
 .title-actions { display: flex; flex-wrap: wrap; gap: 10px; text-shadow: none; }
 .title-actions .primary { font-size: 17px; min-height: 50px; }
-.title-actions .secondary { background: var(--glass); min-height: 50px; }
+.title-actions .secondary { align-self: center; font-size: 14px; background: var(--glass); min-height: 38px; border-color: var(--edge); }
+@media (min-width: 960px) {
+  #btn-title-pending { position: absolute; top: 24px; right: 3.5vw; }
+}
 .title-route h2 { font-size: 16.5px; margin-bottom: 10px; }
 
 /* 站名牌：寬螢幕七張連成一條路線，中窄螢幕自動換行不裁切 */
@@ -313,8 +322,10 @@ form:has([value="mixed"]:checked) .receipt--mixed { display: grid; }
 
 /* ---------- 窄畫面 ---------- */
 @media (max-width: 1240px) {
-  .plate span { display: none; }
-  .topbar { gap: 6px 16px; }
+  .topbar { gap: 4px 10px; }
+  .meter { grid-template-columns: auto 42px 2em; gap: 4px; }
+  .money { gap: 8px; }
+  .tool { padding: 4px 8px; }
 }
 @media (max-width: 760px) {
   .topbar { gap: 4px 12px; font-size: 13px; }
@@ -327,7 +338,7 @@ form:has([value="mixed"]:checked) .receipt--mixed { display: grid; }
   .money div { display: flex; gap: 5px; align-items: baseline; }
   .tools { margin-left: 0; }
   .tool { padding: 4px 9px; font-size: 13px; }
-  .objectives { top: 168px; width: 232px; }
+  .objectives summary { font-size: 13px; }
   #toasts { top: 168px; }
   .title-poster { align-items: flex-start; gap: 18px; }
   #game-title { font-size: 40px; }
