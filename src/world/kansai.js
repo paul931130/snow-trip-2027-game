@@ -797,7 +797,7 @@ const TRAVELLERS = [
   [{ coat: 0x8fa9bd, longHair: true, backpack: 0x7a3440, height: 1.58 }, -2.2, -55.8, 3.4, 0, true],
   [{ coat: 0x8fa3b8, uniform: 0x2b3a52, height: 1.72 }, 5, -36, 0, -1.4, true],
   [{ coat: 0x3d3a52, backpack: 0x5a5f66, height: 1.75 }, 3.2, -43.2, 0, 1.2, true],
-  [{ coat: 0x17191e, suitcase: 0x23364e, height: 1.75 }, 1.5, -62.6, 0, 1.2, true]
+  [{ coat: 0x17191e, suitcase: 0x23364e, height: 1.75 }, -2.3, -62, 0, 1.2, true]
 ]
 
 const W = -Math.PI / 2, E = Math.PI / 2
