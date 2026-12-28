@@ -1,6 +1,7 @@
+import { osakaStreet } from '../osaka.js'
 import { Group } from 'three'
 import { box, rod, glow, surface } from '../materials.js'
-import { aquarium, notice, checkout, sign, arcadeCanopy, vendingMachine } from '../landmarks.js'
+import { aquarium, notice, checkout, sign, vendingMachine } from '../landmarks.js'
 import { rack, walkInStore } from '../shops.js'
 
 function coupons(){
@@ -39,7 +40,7 @@ export default function day6(ctx){
       sign(group,s<0?'初売':'冬市',s*4,4.6,z,1.15,1.9,s<0?0xbe313c:0x15568a)
     }
   }
-  put(arcadeCanopy(12,36),0,-28)
+  osakaStreet(group)
   npc('tourist',-3,-26,5)
   npc('tourist',3,-32,4)
   npc('tourist',5,-5,2)
