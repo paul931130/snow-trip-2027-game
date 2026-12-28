@@ -105,8 +105,7 @@ export default function day3(ctx) {
     id:'d3_shirakawago',title:'白川鄉合掌聚落・相逢橋與城山展望台',
     index:1,offset:[0,0],minX:-14,maxX:18,minZ:-75,maxZ:6,
     spawn:[1.5,-10,0],snowy:true,floorType:'snow',backdrop:null,
-    sky:{background:0x91bbd8,fogNear:21,fogFar:108,fogColor:0xc2d6e7},
-    light:{ambient:.96,sun:1.42,ground:0x8995a6}
+    sky:{background:0x91bbd8,fogNear:21,fogFar:108,fogColor:0xc2d6e7}
   })
   const {group,put,side,banner,mark,lodging,solid}=village
   const farmhouse=shirakawago(group)
