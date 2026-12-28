@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { portrait, stridePose, createFigure } from './people.js'
+import { portrait, stridePose, createFigure, suitcaseParts } from './people.js'
 
 // Local +Z is forward. Keep removable clothing separate from the permanent face.
 export function createCompanion(initialAppearance = {}) {
@@ -220,6 +220,22 @@ export function createCompanion(initialAppearance = {}) {
   }
   setAppearance(initialAppearance)
 
+  const caseColor = 0xb8543f
+  const parts = suitcaseParts(caseColor)
+  const luggage = attach(body, new T.Mesh(mergeGeometries(parts),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: .97 })), .27, 0, -.24)
+  for (const part of parts) part.dispose()
+  luggage.name = 'rolling-suitcase'
+  luggage.castShadow = true
+  luggage.scale.setScalar(.87)
+  shapes.add(luggage.geometry)
+  let stored = false
+  function setLuggageStored(value) {
+    stored = !!value
+    luggage.visible = !stored && !realistic
+    if (figure) figure.luggage.visible = !stored
+  }
+
   // 真實比例區域專用的旅伴。第一次走進去才建立，其他場景維持原本造型。
   let figure = null, realistic = false
   function setRealistic(on) {
@@ -227,12 +243,13 @@ export function createCompanion(initialAppearance = {}) {
     if (on === realistic) return
     realistic = on
     if (on && !figure) {
-      figure = createFigure({ coat: wool, pants: 0x2a2f3d, hair, skin: 0xe6b793, shoes: boot, longHair: true, suitcase: 0xb8543f, height: 1.62 })
+      figure = createFigure({ coat: wool, pants: 0x2a2f3d, hair, skin: 0xe6b793, shoes: boot, longHair: true, suitcase: caseColor, height: 1.62 })
       figure.root.name = '旅伴（真實比例）'
       group.add(figure.root)
     }
     if (figure) figure.root.visible = on
     body.visible = !on
+    setLuggageStored(stored)
   }
 
   let placed = false, phase = 0, stride = 0
@@ -268,6 +285,7 @@ export function createCompanion(initialAppearance = {}) {
     const pace = stride*(kimono.visible ? .34 : 1)
     const swing = Math.sin(phase)*pace
     body.position.y = -.031*pace*Math.sin(phase)**2
+    luggage.position.y = -body.position.y
     body.rotation.y = -.055*swing
     body.position.x = .013*pace*Math.cos(phase)
     head.rotation.y = .093*Math.sin(elapsed*.86)
@@ -278,20 +296,21 @@ export function createCompanion(initialAppearance = {}) {
     tail.rotation.z = -.09+swing*.14
     stridePose(limbs,pace,phase)
     for (const { s, arm, thigh, shin, cuff } of limbs) {
-      arm.rotation.x = s*swing*.33-.044+.02*Math.sin(elapsed*1.3)
+      arm.rotation.x = s > 0 && !stored ? .55 : s*swing*.33-.044+.02*Math.sin(elapsed*1.3)
       cuff.position.copy(shin.position).applyQuaternion(thigh.quaternion).add(thigh.position)
       cuff.quaternion.multiplyQuaternions(thigh.quaternion, shin.quaternion)
     }
     if (realistic) figure.pose(stride, phase, elapsed)
   }
   return {
-    group, update, setAppearance, setRealistic,
+    group, update, setAppearance, setRealistic, setLuggageStored,
     getAnchorWorldPosition(target = new T.Vector3()) {
       return head.localToWorld(target.set(0, hat.visible ? .396 : .35, 0))
     },
     dispose() {
       group.removeFromParent()
       figure?.dispose()
+      luggage.material.dispose()
       figure = null
       group.clear()
       for (const geo of shapes) geo.dispose()

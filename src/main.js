@@ -50,6 +50,10 @@ function boot() {
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     getSpeedMultiplier: opts => campaign.getSpeedMultiplier(opts),
     isLuggageStored: () => state.luggageStored,
+    onAutoWalkChange(active) {
+      $('#compass').classList.toggle('is-auto', active)
+      $('.compass-auto').textContent = active ? '⏸ 停止' : '🚶 自動走'
+    },
     onFootstep: kind => playSound(kind === 'snow' ? 'step_snow' : 'step_tile'),
     onSlope() {
       if (onTitle || dialogs.some(d => d.open)) return
@@ -81,6 +85,8 @@ function boot() {
     state = campaign.getState()
     completed = new Set(state.completed)
     companion?.setAppearance(state.companionAppearance)
+    companion?.setLuggageStored(state.luggageStored)
+    $('#hud').classList.toggle('has-luggage', !state.luggageStored)
     controller.setWorldState({ clock: state.clock, queue: state.queue, icocaBalance: state.icocaBalance })
     const target = targetId()
     controller.setTarget(target)
@@ -282,9 +288,7 @@ function boot() {
 
   function toggleAuto() {
     if (onTitle || riding || dialogs.some(d => d.open)) return
-    const active = controller.toggleAutoWalk()
-    $('#compass')?.classList.toggle('is-auto', active)
-    if (active) playSound('click')
+    if (controller.toggleAutoWalk()) playSound('click')
   }
 
   // ---------- 操作 ----------

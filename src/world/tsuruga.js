@@ -182,17 +182,13 @@ export function tsurugaHall(zone) {
   for (let x = -12; x <= 12; x += 6) lamp(0xffdca4, x, 4.9, -32.09, 1.1, .5, .02, { gain: .32 })
   slab(0xa7a59f, 0, 3.4, 8.2, 30, 6.8, .2)
 
-  // 「1F 特急月台」：雷鳥號停在玻璃隔間後面，範圍等於原本的車廂碰撞體
-  for (const x of [-11.62, -8.38]) {
-    slab(0x25282c, x, .3, -21.5, .07, .6, 20.2)
+  // Keep the overhead platform fascia clear of the open Thunderbird door.
+  for (const x of [-11.8, -8.2]) {
     slab(0x25282c, x, 3.5, -21.5, .09, .2, 20.2)
     slab(seam, x, 4.8, -21.5, .1, 2.45, 20.2)
-    for (let z = -11.45; z >= -31.6; z -= 2.52) slab(0x25282c, x, 1.8, z, .09, 3.6, .09)
   }
   slab(seam, -10, 4.8, -11.42, 3.3, 2.45, .1)
   slab(0x25282c, -10, 3.5, -11.42, 3.3, .2, .12)
-  for (const x of [-11.6, -10, -8.4]) slab(0x25282c, x, 1.8, -11.42, .09, 3.6, .1)
-  slab(0x25282c, -10, .3, -11.42, 3.3, .6, .08)
 
   // 上到 3F 的樓板開口：手扶梯從這裡下來
   slab(0xb4b2ac, 5, 4.98, 3.75, 3.3, 2.4, 8.4)

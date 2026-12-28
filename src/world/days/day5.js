@@ -1,6 +1,7 @@
 import { ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Shape, Vector2 } from 'three'
 import { box, rod, surface, glow } from '../materials.js'
-import { tsuzumimon, arcadeCanopy, vendingMachine, streetLamp, vehicle, machine, gate, sign } from '../landmarks.js'
+import { tsuzumimon, arcadeCanopy, vendingMachine, streetLamp, machine, gate, sign } from '../landmarks.js'
+import { buildWalkableTrainCabin } from '../cabins.js'
 import { bake } from '../fitout.js'
 import { seafoodShop, marketArcade, tsurugaHall, osakaGateHall } from '../tsuruga.js'
 
@@ -46,7 +47,7 @@ function concourse({group,solid},start,end){
 
 function platformGate(zone,world,machineGate,z,x=0){
   // Close the gaps beside the ticket machines up to the train and station walls.
-  for(const [a,b] of [[-15,-11.62],[-8.38,x-1.5],[x+1.5,15]]){
+  for(const [a,b] of [[-15,-11.8],[-8.2,x-1.5],[x+1.5,15]]){
     const mid=(a+b)/2
     zone.solid(mid,z,b-a,.14,'月台欄杆')
     for(const y of [.35,1.12]) box(zone.group,0x526479,mid,y,z,b-a,.09,.12)
@@ -91,7 +92,6 @@ export default function day5({zone,world,ticks}){
     if(s<0 && z===-2) mark('d5_omicho_brunch','近江町海鮮早午餐','shop',fish,-3,z)
   }
   banner('JR 金澤　15:19　北陸新幹線　早特7',-14,8)
-  const bullet=put(vehicle('shinkansen'),-10,-20,3.25,20.2)
   paving(-7.55,-20,.54,20)
   paving(0,-15,.53,12)
   const ic=put(machine('icoca'),3.5,-13,1.35,1.2)
@@ -102,24 +102,33 @@ export default function day5({zone,world,ticks}){
   const jr=platformGate(kanazawa,world,gate(),-18)
   sign(group,'新幹線eチケット 改札｜15:19 早特7',0,2.96,-18,7,.68)
   mark('d5_shinkansen_gate','新幹線改札','gate',jr,0,-16.05,'新幹線eチケット 改札｜15:19 早特7')
-  mark('d5_shinkansen_train','登上 15:19 北陸新幹線','transit',bullet,-7.2,-20,'敦賀方面',1.6)
+  buildWalkableTrainCabin(kanazawa,{
+    x:-10,z:-25,livery:'shinkansen',carLabel:'7號車 指定席',seatCode:'12E',
+    seatId:'d5_shinkansen_train',seatLabel:'入座北陸新幹線 7號車 12E（往敦賀）',seatSub:'15:19 敦賀方面'
+  })
 
   const transferHall=zone({...station,id:'d5_tsuruga',title:'敦賀駅 3F → 2F 乗換改札 → 1F 特急',
     offset:[260,0],floorType:'stationtile',minZ:-32,indoor:true})
   tsurugaHall(transferHall)
   transferHall.put(escalator(),5,-4,2.5,7.6)
+  // Follow the blue transfer lane under the existing beams, clear of the yellow exit signs.
+  sign(transferHall.group,'3F 北陸新幹線月台 ↓ 長手扶梯 ↓ 2F 乗換改札',-2.2,2.98,-1.22,8.8,.64,0x174a83)
+  sign(transferHall.group,'↖ 2F 乗換改札 ↓ 1F 特急月台',-2.9,2.86,-9.42,6.7,.62,0x174a83)
+  sign(transferHall.group,'1F 特急サンダーバード月台（大阪方面）',-4,3.12,-21.5,7.6,.7,0x174a83)
   transferHall.npc('staff',3,-12)
   transferHall.npc('tourist',-6,-9,2)
   transferHall.side(vendingMachine(),12,-11,1.4,1)
   const exit=transferHall.put(gate('一般出口'),5,-17,3.12,2.1)
   exit.setVisualState({label:'東口・西口'})
   transferHall.mark('d5_tsuruga_wrong_exit','敦賀一般出口','trap',exit,5,-15)
-  const thunderbird=transferHall.put(vehicle('thunderbird'),-10,-21.5,3.25,20.2)
   transferHall.paving(-7.75,-21.5,.3,20)
   const transfer=platformGate(transferHall,world,gate('サンダーバード'),-19,-4)
   transfer.setVisualState({label:'特急　大阪'})
   transferHall.mark('d5_tsuruga_thunderbird','雷鳥號轉乘改札','gate',transfer,-4,-17)
-  transferHall.mark('d5_thunderbird_train','登上特急雷鳥號往大阪','transit',thunderbird,-7.2,-21.5,'18:09 抵達大阪',1.6)
+  buildWalkableTrainCabin(transferHall,{
+    x:-10,z:-26,livery:'thunderbird',carLabel:'5號車 指定席',seatCode:'9D',
+    seatId:'d5_thunderbird_train',seatLabel:'入座特急雷鳥號 5號車 9D（往大阪）',seatSub:'18:09 抵達大阪'
+  })
 
   const osaka=zone({...station,id:'d5_osaka_arrival',title:'18:09 JR大阪駅 出口大廳',
     offset:[520,0],floorType:'arrivaltile',minZ:-28,backdrop:'osaka-night',

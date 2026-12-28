@@ -2,6 +2,122 @@ import * as T from 'three'
 import { box, ball, rod, glow, surface } from './materials.js'
 import { place, sign } from './landmarks.js'
 
+const trains = {
+  haruka:      { name: 'HARUKA', body: 0xf8fafc, band: 0x1455a1, trim: 0xdfae53, fabric: 0x385d80 },
+  shinkansen:  { name: 'W7 北陸新幹線', body: 0xfff8e8, band: 0x183e97, trim: 0xc67f47, fabric: 0x633f51 },
+  thunderbird: { name: 'THUNDERBIRD', body: 0xf5f7f9, band: 0x122f59, trim: 0x637f99, fabric: 0x3e5365 }
+}
+
+// The platform and the aisle share one ground plane. Only the +X wall has a gap.
+export function buildWalkableTrainCabin(zCtx, {
+  x, z, livery = 'haruka', carLabel = '4號車 指定席', seatCode = '7A', seatId, seatLabel, seatSub = ''
+}) {
+  const { name, body, band, trim, fabric } = trains[livery]
+  const car = place(zCtx.group, new T.Group(), x, 0, z)
+  car.name = name
+  const block = (dx, dz, w, d, label) => zCtx.solid(x + dx, z + dz, w, d, label)
+  const ink = 0x182b40, steel = 0xaebbc4, light = glow(0xfff3d4)
+  const glass = glow(livery === 'haruka' ? 0x537da4 : 0xa1d2e4)
+  const bullet = livery === 'shinkansen'
+  const front = bullet ? 6.4 : 10
+  const mid = (front - 10) / 2
+  box(car, 0x354153, 0, .01, mid, 3.6, .02, front + 10)
+  box(car, body, 0, 2.87, mid, 3.6, .22, front + 10)
+  for (const end of [-9.9, front - .1]) {
+    box(car, body, 0, 1.4, end, 3.6, 2.8, .2)
+    block(0, end, 3.6, .2, '車端壁')
+  }
+  if (bullet) {
+    // Taper the W7 roof and windscreen towards the low coupler.
+    ball(car, body, 0, .73, front, 1.79, .72, 3.6)
+    ball(car, band, 0, 1.46, front, 1.77, 1.49, 2.45)
+    ball(car, ink, 0, 1.96, front + .68, 1.47, .78, 1.71)
+    for (const s of [-1, 1]) ball(car, light, s * .88, 1.01, 9.18, .25, .08, .21)
+    block(0, 8.2, 3.6, 3.6, 'W7 車頭')
+  } else {
+    box(car, ink, 0, 1.83, 10, 3.24, 1.23, .06)
+    box(car, band, 0, .77, 10, 3.56, .32, .06)
+    for (const s of [-1, 1]) box(car, light, s * 1.2, .78, 10.04, .46, .14, .04)
+  }
+
+  function wall(side, start, end) {
+    const dz = (start + end) / 2, length = end - start
+    box(car, body, side * 1.74, 1.39, dz, .12, 2.78, length)
+    block(side * 1.74, dz, .12, length, '列車側壁')
+    box(car, band, side * 1.805, .72, dz, .02, .32, length)
+    box(car, trim, side * 1.805, .95, dz, .02, .065, length)
+  }
+  wall(-1, -10, front)
+  wall(1, -10, 4)
+  wall(1, 6, front)
+  box(car, band, 1.74, 2.55, 5, .14, .46, 2)
+  sign(car, carLabel, 1.94, 2.55, 5, 1.83, .34, band, 0xffffff, Math.PI / 2)
+  sign(car, name, 1.94, 2.47, 2.25, 2.86, .45, band, 0xffffff, Math.PI / 2)
+  box(car, steel, 1.82, 1.16, 3.48, .06, 2.31, 1.04)
+  box(car, ink, 1.86, 1.56, 3.48, .03, .96, .68)
+  for (const edge of [3.96, 6.04]) box(car, 0xffbf48, 1.74, 1.16, edge, .25, 2.32, .08)
+  box(car, 0xffbf48, 1.74, .025, 5, .2, .01, 2)
+
+  // Closed vestibule and saloon end doors keep the cab and service bay inaccessible.
+  for (const end of [-4.9, 6.3]) {
+    const inward = Math.sign(-end)
+    box(car, 0xe5ded1, 0, 1.38, end, 3.38, 2.76, .14)
+    box(car, steel, 0, 1.14, end + inward * .09, 1.14, 2.28, .06)
+    box(car, ink, 0, 1.52, end + inward * .13, .82, 1, .035)
+    block(0, end, 3.4, .14, '車廂隔門')
+  }
+  block(-1.26, 5, .84, 2, '大型行李置放架')
+  for (const dz of [4.04, 5.96]) box(car, steel, -1.26, .96, dz, .83, 1.92, .08)
+  for (const y of [.12, 1, 1.88]) box(car, steel, -1.26, y, 5, .84, .06, 2)
+  for (const [dz, y, color] of [[4.56, .5, 0xb34836], [5.43, .5, band], [4.66, 1.38, 0x24776e]]) {
+    box(car, color, -1.25, y, dz, .58, .7, .73)
+    for (const offset of [-.22, .22]) box(car, ink, -1.25, y, dz + offset, .61, .71, .045)
+    box(car, ink, -1.25, y + .39, dz, .09, .08, .26)
+  }
+  sign(car, '大型荷物置場｜車內指定席 ▶', -.81, 2.14, 5, 2.28, .33, ink, 0xffe6a1, Math.PI / 2)
+
+  const seatZ = -3.5
+  let targetSeat
+  for (const side of [-1, 1]) {
+    block(side * 1.18, -.5, 1, 7.12, '指定席座椅')
+    box(car, steel, side * 1.22, 2.04, -.5, .93, .08, 7.65)
+    box(car, fabric, side * .78, 2.13, -.5, .08, .18, 7.65)
+    box(car, light, side * .52, 2.73, .55, .14, .06, 10.8)
+    box(car, trim, side * .64, .024, -.5, .035, .008, 7.65)
+  }
+  for (let row = 0; row < 5; row++) {
+    const dz = seatZ + row * 1.5
+    const number = parseInt(seatCode, 10) - row
+    for (const side of [-1, 1]) {
+      box(car, ink, side * 1.74, 1.49, dz, .15, .91, 1.23)
+      box(car, glass, side * 1.74, 1.49, dz, .16, .78, 1.1)
+      box(car, ink, side * 1.18, .23, dz, .78, .43, .52)
+      for (const dx of [.72, 1.18, 1.64]) box(car, ink, side * dx, .7, dz, .07, .09, .62)
+      for (const dx of [.95, 1.41]) {
+        const assigned = row === 0 && side < 0 && dx === 1.41
+        const cloth = assigned ? 0xe89324 : fabric
+        // Keep the target separate when the station batches static geometry.
+        const parent = assigned ? (targetSeat = new T.Group()) : car
+        if (assigned) car.add(targetSeat)
+        const sx = side * dx
+        box(parent, cloth, sx, .49, dz, .42, .18, .64)
+        box(parent, cloth, sx, .94, dz + .29, .43, .94, .15).rotation.x = .12
+        ball(parent, cloth, sx, 1.36, dz + .34, .215, .16, .115)
+        box(parent, assigned ? light : 0xf4ead7, sx, 1.32, dz + .34, .32, .25, .21)
+      }
+    }
+    if (row === 0) {
+      sign(car, '◀ ' + carLabel.split(' ')[0] + ' ' + seatCode, -.76, 2.28, dz, 1.65, .34, ink, 0xffcf45)
+      sign(car, seatCode, -1.04, 2.21, dz, .68, .28, ink, 0xffcf45, Math.PI / 2)
+    } else {
+      sign(car, String(number), -.83, 2.29, dz, .38, .27, band)
+    }
+  }
+  targetSeat.name = seatCode
+  zCtx.mark(seatId, seatLabel, 'transit', targetSeat, x, z + seatZ, seatSub, 1.5)
+  return car
+}
+
 /**
  * Exterior 3D widebody passenger airliner for airport tarmac views (KIX / TPE).
  */

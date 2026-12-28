@@ -1,4 +1,9 @@
 const rituals = new Map([
+  ['d1_tpe_checkin', ['luggage_drop', '桃園機場', '行李託運', 'KIX']],
+  ['d7_baggage_drop', ['luggage_drop', '關西機場', '行李託運', 'TPE']],
+  ['d1_hotel_hearton', ['luggage_drop', '哈頓西梅田', '行李寄放']],
+  ['d2_takayama_hotel', ['luggage_drop', '高山住宿', '行李寄放']],
+  ['d3_coin_locker', ['locker', '白川鄉巴士站', '寄放行李']],
   ['d1_tpe_security', ['security', '桃園機場', '出境安檢']],
   ['d7_security_boarding', ['security', '關西機場', '回程安檢']],
   ['d1_tpe_gate_scan', ['scan_pass', '桃園機場 登機門', '登機證掃描驗票']],
@@ -19,7 +24,12 @@ const rituals = new Map([
 export function ritualFor(id, outcome) {
   const entry = rituals.get(id)
   if (!entry || outcome?.error || outcome?.type === 'modal' || outcome?.pitfall) return null
-  const [kind, subtitle, title] = entry
+  const [kind, subtitle, title, destination] = entry
+  if (kind === 'luggage_drop') return { kind, title, subtitle, destination }
+  if (kind === 'locker') {
+    const stored = outcome?.visualUpdates?.d3_coin_locker?.stored ?? true
+    return { kind, subtitle, stored, title: stored ? title : '取回行李' }
+  }
   return { kind, title, subtitle }
 }
 
@@ -79,7 +89,7 @@ export function createRitualOverlay(containerEl) {
         if (t >= 1) return skip()
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, 800, 420)
-        paint(ctx, t)
+        paint(ctx, t, opts)
         frame = requestAnimationFrame(draw)
       }
       draw(start)
@@ -88,7 +98,7 @@ export function createRitualOverlay(containerEl) {
   return { play, skip, dispose: skip }
 }
 
-const scenes = { security, scan_pass: scanPass, baggage, icoca_gate: gate, seatbelt }
+const scenes = { security, scan_pass: scanPass, baggage, luggage_drop: luggageDrop, locker, icoca_gate: gate, seatbelt }
 const mint = '#62ffc0', cyan = '#60eaff', ink = '#091829', steel = '#6f879e'
 
 function step(t, start, end) {
@@ -202,7 +212,7 @@ function scanPass(c, t) {
   label(c, done ? '掃描完成 VERIFIED' : 'QR  /  SCAN', 400, 380, 27, done ? mint : cyan)
 }
 
-function suitcase(c, x, y, color, tagged, selected) {
+function suitcase(c, x, y, color, tagged, selected, tag = 'KIX') {
   box(c, x - 30, y - 173, 60, 35, '#b9cddc')
   box(c, x - 23, y - 166, 46, 29, ink)
   for (const dx of [-45, 31]) box(c, x + dx, y - 23, 14, 23, ink)
@@ -215,7 +225,7 @@ function suitcase(c, x, y, color, tagged, selected) {
   if (tagged) {
     box(c, x - 15, y - 151, 30, 138, ink, 0)
     box(c, x - 22, y - 127, 44, 61, 'white')
-    label(c, 'KIX', x, y - 110, 17, ink)
+    label(c, tag, x, y - 110, tag.length > 3 ? 11 : 17, ink)
     for (let i = 0; i < 8; i++) box(c, x - 16 + i * 4, y - 96, 1 + i % 3, 22, ink)
   }
   if (selected) {
@@ -233,6 +243,76 @@ function baggage(c, t) {
   suitcase(c, center - 95, 315 - 86 * step(t, .62, .87), '#f5aa52', true, selected)
   suitcase(c, center + 95, 315 - 86 * step(t, .66, .91), '#49add2', true, selected)
   label(c, t > .81 ? '已領取 2 件行李' : 'KIX   /   BAGGAGE', 400, 390, 26, selected ? mint : cyan)
+}
+
+function confirmation(c, text) {
+  box(c, 268, 351, 264, 52, mint, 26)
+  label(c, '✓  ' + text, 400, 377, 26, ink)
+}
+
+function luggageDrop(c, t, { destination }) {
+  const gold = '#ebbd70'
+  if (destination) {
+    belt(c, Math.min(t, .54), 594, 275, true)
+    box(c, 594, 225, 150, 116, steel)
+    box(c, 604, 235, 130, 96, ink)
+    label(c, destination, 669, 260, 24, cyan)
+    label(c, t > .54 ? '2 件' : '…', 669, 302, 28, mint)
+  } else {
+    box(c, 221, 46, 358, 247, gold, 68)
+    box(c, 231, 56, 338, 232, ink, 58)
+    box(c, 390, 28, 20, 20, gold, 10)
+    for (const x of [236, 520]) box(c, x, 291, 44, 44, steel, 22)
+    box(c, 196, 275, 408, 26, gold)
+    box(c, 201, 279, 398, 12, '#983745')
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = 481 - i * 162 - 555 * (1 - step(t, 0, .54))
+    const snap = step(t, .54 + i * .09, .64 + i * .09)
+    suitcase(c, x, 275, i ? '#49add2' : '#f5aa52', snap === 1, false, destination ?? 'HOTEL')
+    if (snap > 0 && snap < 1) box(c, x - 22, 148 - 135 * (1 - snap), 44, 61, 'white')
+  }
+  if (t > .74) confirmation(c, destination ? '行李已託運' : '寄放完成')
+}
+
+function locker(c, t, { stored }) {
+  // Reverse the door, bags and key together for pickup. Only storage costs money.
+  const p = stored ? t : .81 - t
+  const open = step(p, 0, .17) - step(p, .46, .61)
+  const slide = step(p, .17, .46)
+  box(c, 303, 48, 374, 280, steel, 14)
+  box(c, 315, 60, 350, 256, ink)
+  for (let i = 0; i < 2; i++) {
+    suitcase(c, 76 + i * 150 + 339 * slide, 322 - 24 * slide, i ? '#49add2' : '#f5aa52')
+  }
+  c.save()
+  c.translate(665, 188)
+  c.scale(Math.cos(open * 1.94), 1 + .14 * open)
+  box(c, -350, -128, 350, 256, '#487198')
+  for (let y = -95; y < -65; y += 12) box(c, -216, y, 82, 5, ink)
+  box(c, -322, -46, 46, 92, ink)
+  box(c, -314, -34, 30, 6, steel)
+  c.translate(-299, 17)
+  c.rotate(step(p, .71, .81) * Math.PI / 2)
+  box(c, -15, -15, 30, 30, steel, 15)
+  box(c, -5, -8, 10, 39, '#ffd278')
+  box(c, -13, 21, 26, 22, '#ffd278', 11)
+  c.restore()
+  if (stored) {
+    label(c, '¥1,000', 173, 85, 28, cyan)
+    for (let i = 0; i < 2; i++) {
+      const fall = step(t, .56 + i * .06, .67 + i * .06)
+      if (fall === 1) continue
+      const x = 135 + i * 76
+      c.save()
+      c.translate(x + (366 - x) * fall, 142 - 74 * Math.sin(Math.PI * fall) + 15 * fall)
+      c.scale(1, 1 - .92 * fall)
+      box(c, -28, -28, 56, 56, '#ffd278', 28)
+      label(c, '500', 0, 0, 20, ink)
+      c.restore()
+    }
+  }
+  if (t > .81) confirmation(c, stored ? '寄物櫃已上鎖' : '行李已取回')
 }
 
 function gate(c, t) {

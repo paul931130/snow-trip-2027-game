@@ -17,6 +17,8 @@ test('travel rituals map successful interactions and support playback without a 
     ],
     seatbelt: ['d1_board_plane', 'd7_return_flight'],
     baggage: ['d1_kix_baggage'],
+    luggage_drop: ['d1_tpe_checkin', 'd1_hotel_hearton', 'd2_takayama_hotel', 'd7_baggage_drop'],
+    locker: ['d3_coin_locker'],
     icoca_gate: [
       'd1_haruka_gate',
       'd5_shinkansen_gate',
@@ -33,6 +35,12 @@ test('travel rituals map successful interactions and support playback without a 
     }
   }
 
+  for (const stored of [true, false]) {
+    const ritual = ritualFor('d3_coin_locker', { visualUpdates: { d3_coin_locker: { stored } } })
+    assert.equal(ritual.stored, stored)
+    assert.equal(ritual.title, stored ? '寄放行李' : '取回行李')
+  }
+  assert.equal(ritualFor('d1_tpe_checkin', { type: 'modal' }), null)
   assert.equal(ritualFor('unknown', {}), null)
   for (const outcome of [{ error: true }, { type: 'modal' }, { pitfall: true }]) {
     assert.equal(ritualFor('d1_tpe_security', outcome), null, JSON.stringify(outcome))

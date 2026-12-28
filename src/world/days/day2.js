@@ -54,7 +54,7 @@ export default function day2({world,group,ticks,zone,npc}) {
   rail.mark('d2_hida_arrival','飛驒號・高山站','transit',train,-2,-3)
 
   const town=zone({
-    id:'d2_takayama_town',title:'高山站前 → 鍛冶橋（宮川） → 三町古街 → 味藏天國',
+    id:'d2_takayama_town',title:'高山站前 → 鍛冶橋（宮川） → 三町古街 → 返回站前・味藏天國',
     index:1,minX:-18,maxX:22,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:true,backdrop:null,
     sky:{background:0xc6d0da,fogColor:0xd3dae1,fogNear:22,fogFar:110}
   })
@@ -78,6 +78,10 @@ export default function day2({world,group,ticks,zone,npc}) {
   town.mark('d2_takayama_hotel','高山住宿・寄放行李','hotel',hotel,-8,-6)
   town.side(weathered(machiya('飛驒物産館')),-12,-17,6,5)
   town.side(weathered(machiya('中華そば')),-12,-24,6,5)
+  // Outbound from the hotel, then westbound from the bridge (left is +Z).
+  rod(g,0x503d31,[-10,3.7,-9],[-2.7,3.7,-9],.06)
+  sign(g,'↙ JR高山駅・味藏天國（徒歩1分）｜鍛冶橋・三町古街 ↗',-6.35,3.28,-9,7.3,.78,0x493226)
+  sign(g,'← 高山駅・味藏天國　EPARK 16:30',-9.2,3.5,-16,5.4,.78,0x493226,0xffffff,Math.PI/2)
   const bridge=buildRiverBridge(town,{x:2,z:-14,spanAxis:'x',width:4.4,span:7.4,riverLength:70,woodColor:0x85827b,waterColor:0x2f4a50,label:'鍛冶橋・宮川'})
   town.setGroundHeight(bridge.heightAt)
   exposeRiver(bridge)
@@ -92,16 +96,14 @@ export default function day2({world,group,ticks,zone,npc}) {
   const sushi=town.side(stall('snack'),18,-12,4,2)
   sign(sushi,'飛驒牛にぎり',0,2.6,1,3,.48,0x722722)
   grill(sushi,0,1.1,1.12)
-  // 街尾換成跟三町一致的深色木格子，碰撞和標示名稱照舊
-  const diner=machiya('味藏天國')
-  diner.name='東茶屋・木虫籠'
-  town.put(weathered(diner),14,-41,6.1,5)
-  for(const x of [11,17]){
-    town.put(snowLamp(),x,-37,.45,.45)
-    box(g,glow(0xff7834),x,.32,-37,.5,.12,.5)
-    grill(g,x,1,-37)
+  // Face the station road, just before the hotel. Keep the pavement clear.
+  town.side(weathered(machiya('味藏天國')),-14,1,6.1,5)
+  for(const z of [-1.6,3.6]){
+    town.put(snowLamp(),-10.6,z,.45,.45)
+    box(g,glow(0xff7834),-10.6,.32,z,.5,.12,.5)
+    grill(g,-10.6,1,z)
   }
-  const ticket=town.put(machine('ticket'),15.7,-37,1.3,1.09)
+  const ticket=town.side(machine('ticket'),-10.6,1,1.3,1.09)
   sign(ticket,'EPARK 16:30 夕食発券機',0,2.54,.53,2.9,.48,0x912c23)
 
   const twilight=new T.Color(0x6f86bd)
@@ -133,7 +135,7 @@ export default function day2({world,group,ticks,zone,npc}) {
     const fog=group.parent?.fog
     if(fog && world.activeZone==='d2_takayama_town') fog.color.set(world.sky.fogColor).multiplyScalar(1-.72*dusk)
   })
-  town.mark('d2_ajikura_ticket','味藏天國・領整理券','kiosk',ticket,14,-36,'16:30 飛驒牛晚餐')
+  town.mark('d2_ajikura_ticket','味藏天國・領整理券','kiosk',ticket,-8.6,1,'16:30 飛驒牛晚餐')
 
   const night=zone({
     id:'d2_hidanosato',title:'飛驒之里・冬季合掌村夜間點燈',

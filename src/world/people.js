@@ -84,6 +84,13 @@ function umbrellaParts(color) {
     oval(pole,.21,1.26,.23,.018,.046,.018),oval(pole,.21,.223,.23,.022,.086,.022)]
 }
 
+export function suitcaseParts(color) {
+  const dark = 0x1a1c20
+  return [slab(color, 0, .37, 0, .324, .58, .24), ...[-.12, 0, .12].map(x => slab(0xffffff, x, .37, .1215, .012, .5, .002)),
+    ...[-.08, .08].map(x => slab(dark, x, .784, .02, .016, .34, .016)), slab(dark, 0, .945, .02, .2, .026, .03),
+    ...[-1, 1].flatMap(a => [-1, 1].map(b => oval(dark, a * .15, .04, b * .08, .028, .04, .034)))]
+}
+
 /**
  * spec: { coat, pants, hair, skin, shoes, longHair, cap, backpack, suitcase, uniform, height }
  * 回傳 { root, pose(stride, phase, time), dispose() }；root 的 +Z 是正面。
@@ -157,12 +164,7 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
     upper.rotation.z = s * .09
     arms.push({s,upper})
   }
-  if (suitcase) {
-    const dark = 0x1a1c20
-    joint(root, .266, 0, -.269, slab(suitcase, 0, .37, 0, .324, .58, .24), ...[-.12, 0, .12].map(x => slab(0xffffff, x, .37, .1215, .012, .5, .002)),
-      ...[-.08, .08].map(x => slab(dark, x, .784, .02, .016, .34, .016)), slab(dark, 0, .945, .02, .2, .026, .03),
-      ...[-1, 1].flatMap(a => [-1, 1].map(b => oval(dark, a * .15, .04, b * .08, .028, .04, .034))))
-  }
+  const luggage = suitcase ? joint(root, .266, 0, -.269, ...suitcaseParts(suitcase)) : null
   root.scale.setScalar(height / 1.73)
 
   function pose(stride, phase, time = 0) {
@@ -186,7 +188,7 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
     for(const {s,upper} of arms){
       if(s>0 && umbrella) {
         upper.rotation.x=.08
-      } else if(s>0 && suitcase) {
+      } else if(s>0 && luggage?.visible) {
         upper.rotation.x=.53
       } else {
         upper.rotation.x=.107+s*swing*.31+.025*Math.sin(time*1.62)
@@ -194,7 +196,7 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
     }
   }
   pose(0, 0)
-  return { root, pose, dispose() { root.traverse(o => o.geometry?.dispose()); material.dispose() } }
+  return { root, pose, luggage, dispose() { root.traverse(o => o.geometry?.dispose()); material.dispose() } }
 }
 
 /** 場景裡的路人：沿 z ± range 來回走；range 為 0 就站著，朝 yaw。 */

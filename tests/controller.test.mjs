@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { buildDayWorld, createCompanion } from '../src/world/index.js'
 import {
-  EYE_HEIGHT, PLAYER_RADIUS, isFree, resolveMove, findStandPoint,
+  EYE_HEIGHT, PLAYER_RADIUS, isFree, resolveMove, separatePeople, findStandPoint,
   nearestInteractable, projectPoint, bearingTo, companionAnchor
 } from '../src/game/controller.js'
 
@@ -11,6 +11,26 @@ function room(colliders = [], getGroundHeight = () => 0) {
   return { bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, colliders, getGroundHeight, interactables: [] }
 }
 const wall = { minX: -5, maxX: 5, minZ: -1.1, maxZ: -1 }
+
+test('manual steps skirt a person in a translated zone and yield in a tight aisle', () => {
+  const zone = new T.Group(), person = new T.Group()
+  zone.position.x = 10
+  person.position.x = -10
+  zone.add(person)
+  for (const width of [5, .38]) {
+    const world = room()
+    world.bounds.minX = -width
+    world.bounds.maxX = width
+    let p = { x: 0, y: 0, z: 1 }
+    for (let i = 0; i < 30; i++) {
+      const next = separatePeople(world, p, resolveMove(world, p, 0, -.1), [person])
+      assert.ok(isFree(world, next.x, next.z))
+      if (width === 5) assert.ok(Math.hypot(next.x, next.z) >= .68 - 1e-6)
+      Object.assign(p, next)
+    }
+    assert.ok(p.z < -.68)
+  }
+})
 
 test('constants', () => {
   assert.equal(EYE_HEIGHT, 1.68)

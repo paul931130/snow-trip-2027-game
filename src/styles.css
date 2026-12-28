@@ -43,6 +43,12 @@ kbd { font: inherit; font-size: .8em; padding: 0 .4em; border: 1px solid var(--e
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; }
+#hud.has-luggage::before {
+  content: ""; position: absolute; bottom: -12px; left: 64%; width: 54px; height: 34px;
+  border: solid #a1afbc; border-width: 0 5px; border-radius: 6px 6px 0 0;
+  background: linear-gradient(#475669, #202937) top / 100% 10px no-repeat;
+  box-shadow: 0 -3px 0 #263141; transform: rotate(9deg);
+}
 #hud button, #hud summary { pointer-events: auto; }
 .is-title #hud { visibility: hidden; }
 .topbar { position: absolute; z-index: 4; inset: 6px var(--safe-r) auto var(--safe-l); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 12px; border-radius: 22px; font-size: 14px; }

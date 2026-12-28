@@ -14,6 +14,7 @@ const SHADOW_INTERVAL = 0.06, SHADOW_FRAMES = 3
 
 const SUBSTEP = 0.15
 const MAX_STEP_UP = 0.35
+const MIN_PERSON_DIST = 0.68
 const WALK = 5.0
 const RUN = 8.4
 const TOUCH_JOG = 7.2
@@ -116,6 +117,39 @@ export function resolveMove(world, from, dx, dz, radius = PLAYER_RADIUS) {
     if (sz) z += sz * reach(0, sz)
   }
   return { x, z }
+}
+
+// Redirect a manual step around the nearest person. If neither side fits,
+// yield to the original geometry-safe step so a narrow aisle stays passable.
+const feet = new T.Vector3()
+export function separatePeople(world, from, next, people) {
+  const dx = next.x - from.x, dz = next.z - from.z
+  const step = Math.hypot(dx, dz)
+  if (step < 1e-6) return next
+  const ux = dx / step, uz = dz / step
+  let ahead = Infinity, offset = 0
+  for (const person of people) {
+    if (!person.visible) continue
+    person.getWorldPosition(feet)
+    if (Math.abs(feet.y - from.y) > 1) continue
+    const x = feet.x - from.x, z = feet.z - from.z
+    const along = x * ux + z * uz, side = x * uz - z * ux
+    if (along <= 0 || along >= ahead || along > step + MIN_PERSON_DIST) continue
+    if (Math.max(0, along - step) ** 2 + side ** 2 >= MIN_PERSON_DIST ** 2) continue
+    ahead = along
+    offset = side
+  }
+  if (!Number.isFinite(ahead)) return next
+  const sign = Math.sign(offset) || 1
+  for (const direction of [sign, -sign]) {
+    const slide = direction * Math.min(step * .85, MIN_PERSON_DIST - direction * offset)
+    const clearance = Math.sqrt(Math.max(0, MIN_PERSON_DIST ** 2 - (offset + slide) ** 2))
+    const forward = Math.min(Math.sqrt(step ** 2 - slide ** 2), Math.max(0, ahead - clearance))
+    if (direction !== sign && Math.abs(offset + slide) <= Math.abs(offset)) continue
+    const x = from.x + ux * forward - uz * slide, z = from.z + uz * forward + ux * slide
+    if (isFree(world, x, z) && Math.abs(world.getGroundHeight(x, z) - from.y) <= MAX_STEP_UP) return { x, z }
+  }
+  return next
 }
 
 export function bearingTo(from, yaw, position) {
@@ -288,6 +322,7 @@ export function createController(options) {
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
   let shadowAge = Infinity, shadowFrames = 0
   let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoGoal = null
+  const people = []
 
   function computePath(toX, toZ) {
     if (!world) return null
@@ -346,17 +381,24 @@ export function createController(options) {
     return pts.length ? pts : null
   }
 
-  function stopAutoWalk() { autoPath = null; autoIdx = 0; autoStuckTime = 0; autoGoal = null }
+  function stopAutoWalk() {
+    if (!autoPath) return
+    autoPath = autoGoal = null
+    autoIdx = autoStuckTime = 0
+    options.onAutoWalkChange?.(false)
+  }
   function toggleAutoWalk() {
     if (autoPath) { stopAutoWalk(); return false }
     const item = targetId && world?.interactables.find(i => i.id === targetId && (!i.zoneId || i.zoneId === world.activeZone))
-    if (!item) return false
+    if (!enabled || !item) return false
     const dest = findStandPoint(world, item)
-    autoGoal = dest
     autoPath = computePath(dest.x, dest.z)
+    if (!autoPath) return false
+    autoGoal = dest
     autoIdx = 0
     autoStuckTime = 0
-    return !!autoPath
+    options.onAutoWalkChange?.(true)
+    return true
   }
 
   const locked = () => document.pointerLockElement === canvas
@@ -543,7 +585,8 @@ export function createController(options) {
     }
     if (!enabled) velocity.x = velocity.z = 0
 
-    const next = resolveMove(world, player, velocity.x * dt, velocity.z * dt, PLAYER_RADIUS)
+    let next = resolveMove(world, player, velocity.x * dt, velocity.z * dt, PLAYER_RADIUS)
+    if (enabled && !isAuto) next = separatePeople(world, player, next, people)
     const dx = next.x - player.x, dz = next.z - player.z
     if (Math.abs(dx) < Math.abs(velocity.x * dt) - 1e-6) velocity.x = dx / dt
     if (Math.abs(dz) < Math.abs(velocity.z * dt) - 1e-6) velocity.z = dz / dt
@@ -556,7 +599,9 @@ export function createController(options) {
       if (travel < 0.02 * dt * 60) {
         autoStuckTime += dt
         if (autoStuckTime > 0.25 && autoGoal) {
-          autoPath = computePath(autoGoal.x, autoGoal.z)
+          const path = computePath(autoGoal.x, autoGoal.z)
+          if (path) autoPath = path
+          else stopAutoWalk()
           autoIdx = 0
           autoStuckTime = 0
         }
@@ -723,6 +768,8 @@ export function createController(options) {
   return {
     renderer, scene, camera,
     setWorld(nextWorld, nextCompanion = null) {
+      stopAutoWalk()
+      people.length = 0
       world?.group.removeFromParent()
       companion?.group.removeFromParent()
       world = nextWorld
@@ -734,6 +781,10 @@ export function createController(options) {
       if (!world) return
       syncSky()
       scene.add(world.group)
+      world.group.traverse(node => {
+        if (node.name.startsWith('ambient-')) people.push(node)
+      })
+      if (companion) people.push(companion.group)
       if (companion) scene.add(companion.group)
       const [x, , z] = world.spawn.position
       setPose({ x, z, yaw: world.spawn.yaw, pitch: 0 })
@@ -742,6 +793,7 @@ export function createController(options) {
     setEnabled(value) {
       enabled = !!value
       if (enabled) return
+      stopAutoWalk()
       clearInput()
       velocity.x = velocity.z = turn = 0
       unlock()
