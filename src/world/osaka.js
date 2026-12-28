@@ -16,13 +16,13 @@ export function osakaStreet(group) {
   }
 
   // Umeda concourse. The existing columns and tactile strip stay in place.
-  for(let i=0;i<=19;i++) {
+  for(let i=0;i<18;i++) {
     panel(0x92908c,0,4.824,8-i,44,.04,.949)
     panel(0x706d69,0,.004,8-i,44,.006,.019)
   }
   for(let x=-21;x<=21;x++) {
     panel(steel,x,4.79,-1,.025,.034,19)
-    panel(0x706d69,x,.004,-1,.019,.006,19)
+    panel(0x706d69,x,.004,-.75,.019,.006,18.5)
     if(x%4===0) panel(0xfff7e3,x,4.728,-1,.29,.05,18.87,0,true)
   }
   for(const s of [-1,1]) {
@@ -50,13 +50,35 @@ export function osakaStreet(group) {
     sign(group,s<0?'地下鉄　Subway':'商店街　Shopping',s*5,3.9,-6.89,4.92,.69,0x273138)
   }
 
+  // Recessed ventilation bands and ribbed stone plinths along the concourse.
+  for(const s of [-1,1]) {
+    for(const x of [2.05,6.1,10.2]) {
+      for(let k=0;k<5;k++) panel(0x363c41,s*(x+k*.057),4.77,-1,.028,.025,18.75)
+    }
+    for(const z of [5,-2,-9]) {
+      for(let j=0;j<6;j++) panel(0x5e5751,s*8,.34+j*.048,z,.722,.018,.722)
+      panel(0xf5ebcf,s*8,4.38,z,.88,.1,.88,0,true)
+      panel(steel,s*8,4.57,z,1,.24,1)
+    }
+    // Fade the arcade into a second, narrower run beyond the level boundary.
+    for(let i=0;i<7;i++) {
+      const z=-47.6-i*3.12
+      panel(i%2?0x584232:0x342f39,s*5.6,3.1,z,.35,6.2,3.1)
+      panel(0x313844,s*5.4,1.65,z,.1,2.94,2.82)
+      panel(i%2?0xffbc77:0xbde3ef,s*5.28,3.38,z,.19,.23,2.74,0,true)
+      panel(brass,s*5.12,4.5,z,.41,1.32,1.05)
+      panel(0xffdea0,s*5.12,4.48,z+.55,.36,.98,.07,0,true)
+    }
+  }
+  panel(0x847d74,0,-.058,-57,12,.1,22)
+  panel(0x505961,0,6.3,-57,12,.2,22)
   // Covered arcade, a shallow elliptical barrel vault with paired light rails.
   for(let j=0;j<20;j++) {
     const a=j*Math.PI/20,b=(j+1)*Math.PI/20
     const x=6*Math.cos(a),y=5+3.48*Math.sin(a)
     const dx=6*Math.cos(b)-x,dy=5+3.48*Math.sin(b)-y
     const angle=Math.atan2(dy,dx),len=Math.hypot(dx,dy)
-    panel(j%2?0x74878b:0x859599,x+dx/2,y+dy/2,-28,len+.02,.075,36,angle)
+    panel(j%2?0x829698:0xb3c4c1,x+dx/2,y+dy/2,-28,len+.02,.075,36,angle)
     panel(steel,x,y,-28,.07,.12,36)
     for(let k=0;k<=12;k++) panel(0x594839,x+dx/2,y+dy/2-.1,-10-k*3,len+.05,.14,.09,angle)
   }
@@ -70,6 +92,12 @@ export function osakaStreet(group) {
       for(let k=-3;k<=3;k++) {
         panel(brass,s*5.72,5.26,z+k*.42,.095,.73,.044)
         panel(0xffc567,s*5.69,5.33,z+k*.42,.16,.2,.2,0,true)
+      }
+            // Suspended warm-white pendants below the barrel vault.
+      if(i%2===0) {
+        panel(steel,s*2.2,7.18,z,.036,1.54,.036)
+        panel(0x513729,s*2.2,6.38,z,.53,.09,.53)
+        panel(0xffdb92,s*2.2,6.19,z,.38,.31,.38,0,true)
       }
       panel(brass,s*4.6,7.04,z,.14,.19,3)
       panel(0xffe2b0,s*4.6,6.91,z,.13,.09,2.9,0,true)
