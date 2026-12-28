@@ -7,11 +7,11 @@ import { DynamicSign, surface } from '../src/world/materials.js'
 import { checkout } from '../src/world/machines.js'
 
 const ids = [
-  'tpe_checkin tpe_security skip_airport kix_immigration kix_baggage kix_customs board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
+  'tpe_checkin tpe_security skip_airport kix_immigration kix_baggage kix_customs board_plane haruka_gate haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
   'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
-  'omicho_brunch icoca_charger shinkansen_gate tsuruga_wrong_exit tsuruga_thunderbird osaka_exit_gate',
+  'omicho_brunch icoca_charger shinkansen_gate shinkansen_train tsuruga_wrong_exit tsuruga_thunderbird thunderbird_train osaka_exit_gate',
   'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
   'customs_kiosk baggage_drop security_boarding return_flight'
 ]
@@ -76,6 +76,10 @@ for(const [i,row] of ids.entries()) test('Day '+(i+1)+' geometry, paths, animati
   assert.equal(sy,w.getGroundHeight(sx,sz))
   assert.deepEqual(w.interactables.map(o=>o.id).sort(),row.split(' ').map(id=>'d'+w.day+'_'+id).sort())
   for(const c of w.colliders) assert.ok(c.maxX>c.minX && c.maxZ>c.minZ)
+  if(w.day===5) {
+    for(const id of ['d5_shinkansen_gate','d5_tsuruga_thunderbird']) w.interactables.find(o=>o.id===id).setVisualState({open:true})
+    w.update(.7,1)
+  }
   const paths=reachable(w)
   for(const item of w.interactables) {
     const [x,y,z]=item.position
@@ -184,7 +188,7 @@ test('ambient patrols clear stand points and stop after disposal',()=>{
 })
 test('Day 1 opens at the Taoyuan entrance and walks through both airports',()=>{
   const w=buildDayWorld(1)
-  assert.deepEqual(w.zones.map(z=>z.id),['d1_tpe_hall','d1_tpe_flight','d1_kix_entry','d1_kix_arrival','d1_osaka_umeda'])
+  assert.deepEqual(w.zones.map(z=>z.id),['d1_tpe_hall','d1_tpe_flight','d1_kix_entry','d1_kix_arrival','d1_haruka_platform','d1_osaka_umeda'])
   assert.equal(w.activeZone,'d1_tpe_hall')
   assert.match(labels(w),/第一航廈/)
   assert.doesNotMatch(labels(w),/Gate B6/)
@@ -206,7 +210,7 @@ test('Day 1 opens at the Taoyuan entrance and walks through both airports',()=>{
 test('Kansai T1 arrivals: 1F lobby, escalator up to 2F, red Nankai gates before blue JR gates on the same side',()=>{
   const w=buildDayWorld(1), zn=w.getZone('d1_kix_arrival'), [ox,oz]=zn.offset
   const item=id=>w.interactables.find(i=>i.id===id)
-  const nankai=item('d1_wrong_train_trap'), jr=item('d1_haruka_board')
+  const nankai=item('d1_wrong_train_trap'), jr=item('d1_haruka_gate')
   assert.equal(w.getGroundHeight(zn.spawn.position[0],zn.spawn.position[2]),0)
   for(const gate of [nankai,jr]) assert.equal(w.getGroundHeight(gate.position[0],gate.position[2]),5)
   // JR 與南海官方構內圖：兩家改札同側相鄰，從航廈過來先到南海
@@ -480,7 +484,7 @@ test('skies are dark only after sunset', () => {
     found.push(...w.zones.filter(z => dark(z.sky.background)).map(z => z.id))
     w.dispose()
   }
-  assert.deepEqual(found, ['d1_kix_arrival', 'd1_osaka_umeda', 'd2_hidanosato', 'd5_osaka_arrival', 'd7_return_cabin'])
+  assert.deepEqual(found, ['d1_kix_arrival', 'd1_haruka_platform', 'd1_osaka_umeda', 'd2_hidanosato', 'd5_osaka_arrival', 'd7_return_cabin'])
 })
 
 test('Umeda street has buildings on every side and none of them casts shadows', () => {

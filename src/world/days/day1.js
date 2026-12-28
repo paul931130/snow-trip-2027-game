@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { box, rod, glow, surface } from '../materials.js'
-import { sign, vendingMachine, streetLamp } from '../landmarks.js'
+import { sign, vendingMachine, streetLamp, vehicle } from '../landmarks.js'
+import { benchRow } from '../kansaiProps.js'
+import { bake } from '../fitout.js'
 import { rack, walkInStore } from '../shops.js'
 
 import { buildWalkableFlightBoarding } from '../cabins.js'
@@ -25,13 +27,43 @@ function roomDoor() {
 }
 
 
+function harukaPlatform({group,put,side,solid,paving,mark}) {
+  const steel=0x526576, light=glow(0xfff5dc)
+  box(group,0x91a0ae,0,5.6,-8,22,.2,38)
+  for(let z=8;z>=-24;z-=8) {
+    box(group,steel,0,5.33,z,22,.34,.24)
+    for(const x of [-10,6]) {
+      box(group,steel,x,2.6,z,.36,5.2,.36)
+      solid(x,z,.36,.36,'月台柱')
+      for(const s of [-1,1]) rod(group,steel,[x,4,z],[x+s*1.6,5.3,z],.08)
+    }
+    for(const x of [-4,2]) box(group,light,x,5.1,z,.22,.09,5.6)
+  }
+  for(const x of [-3.6,3.6]) rod(group,steel,[x,4,-2],[x,5.5,-2],.035)
+  sign(group,'4番のりば　JR特急はるか HARUKA　大阪・新大阪・京都',0,3.6,-2,9,.88,0x124586)
+  side(benchRow(5),5,-5,3.1,.8)
+  side(vendingMachine(),5,-10,1.4,1)
+
+  // Keep the track bed off the walking surface, including beyond both ends of the train.
+  box(group,0x30363d,-9,.008,-8,6.3,.016,40)
+  solid(-9,-8,6.3,40,'軌道')
+  for(let z=11;z>=-27;z-=.75) box(group,0x514d48,-7.5,.038,z,2.55,.05,.21)
+  for(const x of [-8.2,-6.8]) box(group,steel,x,.1,-8,.1,.11,40)
+  box(group,0xf3f1e5,-5.76,.012,-8,.18,.024,36)
+  paving(-5.28,-8,.56,36)
+  for(const z of [-9,-7]) box(group,0x1977bd,-4.18,.016,z,1.62,.03,.1)
+  const train=put(vehicle('haruka'),-7.5,-8)
+  mark('d1_haruka_board','登上 JR 特急 HARUKA（4 番線）','transit',train,-4.7,-8,'大阪方面・每小時 :16／:46 發車',1.6)
+  bake(group)
+}
+
 export default function day1(ctx) {
   buildTaoyuanHall(ctx.zone({id:'d1_tpe_hall',title:'桃園機場 T1 入口 → 報到託運 → 安檢・證照查驗',
     index:0,minX:-14,maxX:14,minZ:-31,maxZ:11.5,spawn:[0,9.6,0],snowy:false,backdrop:'flight-day',
     sky:{background:0x7fbdf0,fogColor:0xc4def2,fogNear:34,fogFar:120}}))
 
   const z0=ctx.zone({id:'d1_tpe_flight',title:'桃園機場 T1 登機門 → 空橋 → 14:40 飛往關西客艙',
-    index:1,minX:-9,maxX:9,minZ:-31,maxZ:7,spawn:[0,4.2,0],snowy:false,indoor:true,backdrop:'flight-day',
+    index:1,minX:-14,maxX:14,minZ:-24,maxZ:7,spawn:[0,4.2,0],snowy:false,indoor:true,backdrop:'flight-day',
     sky:{background:0x5ca6eb,fogColor:0xaad4f8,fogNear:28,fogFar:110}})
   buildWalkableFlightBoarding(z0,{night:false,gateText:'桃園國際機場 T1 登機門　14:40 往大阪關西 KIX',
     flightSub:'走進空橋踏入客艙 → 17:55 抵關西',seatId:'d1_board_plane',seatLabel:'入座靠窗座位 14A（起飛）'})
@@ -47,8 +79,12 @@ export default function day1(ctx) {
     light:{sky:0xfff4e7,ground:0x8c857d,ambient:1.4,sun:.3},
     sky:{background:0x161d33,fogColor:0x3f3c3b,fogNear:46,fogFar:190}}))
 
+  harukaPlatform(ctx.zone({id:'d1_haruka_platform',title:'關西空港站 JR 4 番線月台 → 特急 HARUKA',
+    index:4,minX:-12,maxX:12,minZ:-26,maxZ:10,spawn:[0,6,0],snowy:false,floorType:'stationtile',backdrop:'airport-bay',
+    sky:{background:0x161d33,fogColor:0x26324d,fogNear:34,fogFar:130}}))
+
   const city=ctx.zone({id:'d1_osaka_umeda',title:'HARUKA 47 分鐘抵達大阪站 B2 → 1F 西口 → 西梅田街區・哈頓飯店 → UNIQLO 21:00 旗艦店',
-    index:4,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:false,floorType:'stationtile',backdrop:'osaka-night',
+    index:5,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:false,floorType:'stationtile',backdrop:'osaka-night',
     sky:{background:0x101833,fogColor:0x1e294d,fogNear:22,fogFar:88}})
   const {group,put,mark,npc,banner}=city
   banner('JR大阪駅 B2梅北→1F西口（KITTE大阪横・徒歩3分）',0,12,3.7,0x154493,-6,14)

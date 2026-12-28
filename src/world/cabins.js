@@ -97,15 +97,7 @@ export function parkedAirliner(liveryColor = 0x1a5fb4) {
   return g
 }
 
-/**
- * Walkable Airport Gate Lounge -> Glass Jetbridge -> 3D Widebody Passenger Airplane Cabin!
- * Local coordinates inside zone:
- *   - Gate lounge: x in [-7, 7], z in [-2, 6] (spawn at [0, 0, 4])
- *   - Glass jetbridge corridor: x in [-1.7, 1.7], z in [-13, -2]
- *   - 3D Aircraft cabin interior: x in [-3.4, 3.4], z in [-30, -13]
- *     * Center walkable aisle: x in [-0.85, 0.85], z in [-28.2, -13]
- *     * Window seat target at [1.85, 0, -22.5] (reachable from aisle x=0.5, z=-22.5 within radius 3!)
- */
+// Walk forward through L2, then right along the X-axis to economy.
 export function buildWalkableFlightBoarding(zCtx, {
   night = false,
   gateText = '桃園國際機場 T1 登機門　14:40 往大阪關西 KIX',
@@ -129,7 +121,7 @@ export function buildWalkableFlightBoarding(zCtx, {
   })
 
   // 1. Gate Lounge (z: -2 .. +6)
-  box(root, carpet, 0, 0.01, 2, 15, 0.02, 8.4)
+  box(root, carpet, 0, 0.01, 2, 14, 0.02, 8)
   box(root, 0xd8e0ec, 0, 4.3, 2, 15.4, 0.24, 8.6)
   for (const s of [-1, 1]) {
     box(root, glow(0xfff5dc), s * 3.8, 4.14, 2, 0.45, 0.08, 6.8)
@@ -140,8 +132,8 @@ export function buildWalkableFlightBoarding(zCtx, {
       zCtx.solid(s * 4.6, bz, 3.3, 0.75, '候機椅')
     }
     // Side walls of gate lounge
-    box(root, 0xcbd5e3, s * 7.6, 2.15, 2, 0.28, 4.3, 8.6)
-    zCtx.solid(s * 7.6, 2, 0.4, 8.6, '候機室牆')
+    box(root, 0xcbd5e3, s * 7.14, 2.15, 2, 0.28, 4.3, 8.6)
+    zCtx.solid(s * 7.14, 2, 0.28, 8.6, '候機室牆')
   }
   // Back wall behind spawn
   box(root, 0xc3cfdf, 0, 2.15, 6.2, 15.4, 4.3, 0.28)
@@ -158,120 +150,137 @@ export function buildWalkableFlightBoarding(zCtx, {
     zCtx.solid(s * 4.65, -1.95, 5.9, 0.35, '候機室玻璃幕牆')
   }
 
-  // 2. Walkable Glass Jetbridge (z: -13 .. -2, width 3.3m)
-  box(root, 0x2c3748, 0, 0.015, -7.5, 3.4, 0.04, 11.2)
-  // Yellow center guide stripe & handrails
-  box(root, 0xf2c14e, 0, 0.038, -7.5, 0.14, 0.01, 10.6)
-  box(root, steel, 0, 2.88, -7.5, 3.5, 0.18, 11.2)
-  box(root, glow(0xe8f4ff), 0, 2.77, -7.5, 0.55, 0.05, 9.8)
+  // Glass bridge and the flexible L2 seal. Only the jambs reach the floor.
+  box(root, 0x2c3748, 0, 0.02, -8.8, 3.8, 0.04, 13.6)
+  box(root, 0xf2c14e, 0, 0.045, -8.8, 0.12, 0.01, 13.6)
+  box(root, steel, 0, 2.88, -7.3, 3.8, 0.18, 10.6)
+  box(root, glow(0xe8f4ff), 0, 2.76, -7.3, 0.44, 0.05, 10.4)
   for (const s of [-1, 1]) {
-    box(root, glass, s * 1.68, 1.45, -7.5, 0.1, 2.8, 11.0)
-    rod(root, steel, [s * 1.52, 0.96, -2.2], [s * 1.52, 0.96, -12.8], 0.035)
-    for (let z = -2.5; z >= -12.5; z -= 2.0) {
-      box(root, steel, s * 1.7, 1.45, z, 0.18, 2.9, 0.18)
+    box(root, glass, s * 1.83, 1.4, -7.3, 0.08, 2.8, 10.6)
+    rod(root, steel, [s * 1.71, 0.96, -2], [s * 1.71, 0.96, -12.6], 0.035)
+    for (let z = -2.5; z >= -12.5; z -= 2) {
+      box(root, steel, s * 1.82, 1.4, z, 0.12, 2.8, 0.12)
     }
-    zCtx.solid(s * 1.75, -7.5, 0.35, 11.1, '空橋玻璃壁')
+    zCtx.solid(s * 1.9, -7.3, 0.26, 10.6, '空橋玻璃壁')
+    box(root, 0x404958, s * 1.65, 1.35, -14.1, 0.26, 2.7, 3)
+    zCtx.solid(s * 1.65, -14.1, 0.5, 3, 'L2 艙門側框')
   }
-  // Accordion canopy collar at aircraft fuselage door (z = -13)
-  box(root, 0x232933, 0, 1.55, -13.0, 3.6, 3.2, 0.55)
-  sign(root, '✈ 歡迎登機 WELCOME ABOARD｜請往走道靠窗 14A 座位', 0, 2.55, -12.7, 3.1, 0.44, 0x123258)
+  box(root, 0x404958, 0, 2.8, -14.1, 3.6, 0.32, 3)
+  for (let i = 0; i <= 10; i++) {
+    const z = -12.6 - i * 0.3
+    box(root, 0x232933, 0, 2.77, z, 3.7, 0.54, 0.1)
+    for (const s of [-1, 1]) box(root, 0x232933, s * 1.625, 1.25, z, 0.45, 2.5, 0.1)
+  }
+  sign(root, 'L2　歡迎登機 WELCOME ABOARD', 0, 2.62, -12.51, 3.1, 0.39, 0x123258)
 
-  // 3. Walk-in 3D Passenger Aircraft Cabin (z: -29.5 .. -13.1, x in [-3.3, 3.3])
-  box(root, carpet, 0, 0.02, -21.3, 6.6, 0.04, 16.4)
-  // Illuminated aisle floor strips
-  for (const s of [-1, 1]) {
-    box(root, glow(0x7ad7ff), s * 0.82, 0.045, -21.3, 0.05, 0.01, 15.6)
+  // The cylindrical skin is continuous except for the near-side L2 opening.
+  const aisle = -19
+  const blue = new T.MeshStandardMaterial({ color: 0x1459a8, metalness: 0.22 })
+  const windowLight = glow(night ? 0xffdf9f : 0xfff1ce)
+  cabinWall.side = T.DoubleSide
+  function skin(x, length, radius, start, arc, material) {
+    const mesh = new T.Mesh(new T.CylinderGeometry(radius, radius, length, 64, 1, true, start, arc), material)
+    mesh.rotation.z = Math.PI / 2
+    place(root, mesh, x, 1.45, aisle)
   }
-  // Curved cabin ceiling + overhead luggage bins
-  box(root, cabinWall, 0, 3.05, -21.3, 6.5, 0.22, 16.4)
-  box(root, glow(night ? 0x6ea8ff : 0xfff3da), 0, 2.92, -21.3, 0.72, 0.06, 15.4)
+  skin(0, 3.6, 3.4, 0.46, 2 * Math.PI - 0.92, cabinWall)
+  box(root, carpet, 0, 0.02, aisle, 27, 0.04, 6.8)
+  box(root, cabinWall, 0, 3.04, aisle, 27, 0.18, 6.4)
+  box(root, glow(night ? 0x85baff : 0xfff3da), 0, 2.93, aisle, 26, 0.05, 0.64)
+  zCtx.solid(0, -22.32, 27, 0.24, '機艙壁')
   for (const s of [-1, 1]) {
-    // Overhead bins
-    box(root, 0xdce3ee, s * 2.15, 2.48, -21.3, 1.65, 0.58, 15.6)
-    box(root, 0x9aa9be, s * 1.32, 2.28, -21.3, 0.06, 0.14, 15.6)
-    // Outer cabin wall with oval window cutouts (upper & lower bands + pillars between windows)
-    box(root, cabinWall, s * 3.28, 0.62, -21.3, 0.18, 1.24, 16.4)
-    box(root, cabinWall, s * 3.28, 2.42, -21.3, 0.18, 1.32, 16.4)
-    for (let wz = -14.0; wz >= -28.8; wz -= 1.6) {
-      box(root, cabinWall, s * 3.28, 1.5, wz + 0.8, 0.18, 0.64, 0.62)
-      box(root, glass, s * 3.3, 1.5, wz, 0.05, 0.58, 0.96)
-    }
-    zCtx.solid(s * 3.32, -21.3, 0.35, 16.4, '機艙壁')
-    // Seat blocks collider leaving center aisle x in [-0.88, 0.88] wide open!
-    zCtx.solid(s * 2.05, -21.8, 2.25, 14.4, '客艙座椅區')
-  }
-  // Cabin front & rear bulkheads (entry gap at z = -13.1 for x in [-1.4, 1.4])
-  for (const s of [-1, 1]) {
-    box(root, cabinWall, s * 2.38, 1.55, -13.15, 1.85, 3.1, 0.24)
-    zCtx.solid(s * 2.38, -13.15, 1.85, 0.36, '艙門隔板')
-  }
-  box(root, cabinWall, 0, 1.55, -29.4, 6.6, 3.1, 0.28)
-  sign(root, night ? '19:55 KIX ✈ 22:30 TPE｜夜間巡航' : '14:40 TPE ✈ 17:55 KIX｜巡航高度 10,600m', 0, 2.25, -29.2, 4.2, 0.62, 0x102846)
-  zCtx.solid(0, -29.4, 6.6, 0.4, '機艙後壁')
-
-  // 8 Rows of 2+2 sculpted airline seats + glowing 14A target seat!
-  let targetSeatMesh = null
-  for (let row = 0; row < 8; row++) {
-    const rz = -15.2 - row * 1.75
-    const isTargetRow = row === 4 // z = -22.2 (Row 14)
-    sign(root, `${10 + row} ABC｜DEF`, 0, 2.35, rz, 0.95, 0.2, 0x1b3558)
-    for (const s of [-1, 1]) {
-      for (const k of [0, 1]) {
-        const sx = s * (1.35 + k * 0.95)
-        const is14A = isTargetRow && s === 1 && k === 1
-        const seatGroup = place(root, new T.Group(), sx, 0, rz)
-        const mat = is14A ? new T.MeshStandardMaterial({ color: 0x2a7de1, emissive: 0x163d7a, emissiveIntensity: 0.45, roughness: 0.5 }) : seatFabric
-        box(seatGroup, mat, 0, 0.46, 0, 0.76, 0.16, 0.68)
-        box(seatGroup, mat, 0, 0.95, -0.26, 0.74, 0.88, 0.14)
-        box(seatGroup, headrest, 0, 1.32, -0.24, 0.58, 0.22, 0.16)
-        rod(seatGroup, steel, [-0.26, 0.04, 0], [-0.26, 0.42, 0], 0.04)
-        rod(seatGroup, steel, [0.26, 0.04, 0], [0.26, 0.42, 0], 0.04)
-        if (is14A) targetSeatMesh = seatGroup
+    skin(s * 7.65, 11.7, 3.4, 0, 2 * Math.PI, cabinWall)
+    skin(s * 7.65, 11.7, 3.415, 0.125, 0.11, blue)
+    zCtx.solid(s * 7.65, -15.68, 11.7, 0.24, '機艙壁')
+    box(root, cabinWall, s * 13.2, 1.5, aisle, 0.24, 3, 6.6)
+    zCtx.solid(s * 13.2, aisle, 0.24, 6.8, s < 0 ? '駕駛艙隔板' : '機尾隔板')
+    box(root, glow(0x7ad7ff), 0, 0.05, aisle + s * 0.85, 26, 0.01, 0.04)
+    for (const side of [-1, 1]) {
+      const z = aisle + side * 2.14
+      zCtx.solid(s * 7.6, z, 10.8, 1.84, '客艙座椅區')
+      box(root, cabinWall, s * 7.14, 2.59, z, 10.8, 0.58, 1.58)
+      for (let i = 0; i < 10; i++) {
+        const x = s * (2.54 + i * 1.12)
+        box(root, 0xcbd6e4, x, 2.57, aisle + side * 1.34, 1.1, 0.49, 0.08)
+        box(root, steel, x, 2.43, aisle + side * 1.29, 0.24, 0.04, 0.03)
+        ball(root, steel, x, 1.45, aisle + side * 3.385, 0.235, 0.345, 0.065)
+        ball(root, windowLight, x, 1.45, aisle + side * 3.385, 0.19, 0.29, 0.085)
       }
     }
   }
-
-  // 4. Exterior Wing, Engine & Moving Cloud / City Light Sea visible right outside the Cabin & Jetbridge windows!
-  const vista = place(root, new T.Group(), 0, 0, 0)
+  // Rounded end fairings outside the two bulkheads.
   for (const s of [-1, 1]) {
-    const wing = new T.Mesh(new T.BoxGeometry(11.5, 0.22, 3.6), steel)
-    wing.rotation.y = s * -0.24
-    place(vista, wing, s * 8.8, 0.75, -22.5)
-    const pod = new T.Mesh(new T.CylinderGeometry(0.82, 0.75, 2.9, 14), cabinWall)
-    pod.rotation.x = Math.PI / 2
-    place(vista, pod, s * 6.4, 0.1, -21.2)
-    const strobe = ball(vista, glow(s > 0 ? 0x38f27e : 0xff3b30), s * 14.3, 0.95, -23.8, 0.2)
-    strobe.userData.moving = true
+    const cap = new T.Mesh(new T.SphereGeometry(3.4, 32, 20, s < 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI), cabinWall)
+    cap.scale.x = s < 0 ? 1.22 : 1.8
+    place(root, cap, s * 13.5, 1.45, aisle)
   }
+  box(root, 0x294468, -13.04, 1.17, aisle, 0.1, 2.3, 1.16)
+  sign(root, '駕駛艙 FLIGHT DECK', -12.95, 2.52, aisle, 2, 0.32, 0x123258, 0xffffff, Math.PI / 2)
+  box(root, steel, 0, 0.55, -21.88, 3.4, 1.1, 0.64)
+  box(root, cabinWall, 0, 1.13, -21.88, 3.48, 0.08, 0.72)
+  for (const x of [-1.2, -0.4, 0.4, 1.2]) {
+    box(root, 0xc1ccda, x, 1.97, -21.88, 0.77, 0.74, 0.46)
+    box(root, steel, x, 1.76, -21.63, 0.25, 0.05, 0.04)
+  }
+  zCtx.solid(0, -21.88, 3.48, 0.72, '廚房工作檯')
+  zCtx.npc('staff', -2.5, -19.0)
+  sign(root, '◀ 商務艙 BUSINESS | 經濟艙 ECONOMY 10–17 ▶', 0, 2.43, -19.85, 4.35, 0.45, 0x102846, 0xffe5a0)
 
-  const clouds = []
-  const cloudMat = night
-    ? glow(0xffcf77)
-    : new T.MeshStandardMaterial({ color: 0xf7fbff, roughness: 0.95, emissive: 0xcbe4ff, emissiveIntensity: 0.22 })
-  for (let i = 0; i < 22; i++) {
-    const s = i % 2 ? 1 : -1
-    const puff = ball(
-      vista,
-      cloudMat,
-      s * (7 + (i % 5) * 3.4),
-      night ? -3.8 - (i % 3) * 0.6 : -1.6 - (i % 4) * 0.7,
-      -4 - i * 1.5,
-      night ? 0.35 : 2.6 + (i % 3) * 0.9,
-      night ? 0.08 : 0.65,
-      night ? 0.9 : 1.9
-    )
-    puff.userData.moving = true
-    clouds.push(puff)
+  // Face the cockpit (-X). The aft rows have a shorter pitch to fit row 17.
+  const business = new T.MeshStandardMaterial({ color: 0x295057, roughness: 0.75 })
+  const target = glow(0x2589f7)
+  function seat(x, z, fabric, width) {
+    const g = place(root, new T.Group(), x, 0, z)
+    box(g, steel, 0, 0.23, 0, 0.42, 0.42, width * 0.65)
+    box(g, fabric, 0, 0.49, 0, 0.72, 0.18, width)
+    box(g, fabric, 0.31, 0.98, 0, 0.15, 0.96, width)
+    box(g, headrest, 0.22, 1.32, 0, 0.09, 0.22, width * 0.76)
+    for (const s of [-1, 1]) box(g, steel, 0, 0.72, s * width / 2, 0.62, 0.08, 0.075)
+    return g
   }
-  root.tick = (dt) => {
-    for (const puff of clouds) {
-      puff.position.z += dt * (night ? 5.5 : 4.2)
-      if (puff.position.z > 6) puff.position.z -= 38
+  for (const x of [-3.1, -5.4, -7.7, -10]) {
+    for (const s of [-1, 1]) seat(x, aisle + s * 2.05, business, 1.32)
+  }
+  const rows = [3.2, 4.7, 6.2, 7.7, 9.2, 10.3, 11.4, 12.5]
+  rows.forEach((x, i) => {
+    const row = 10 + i
+    sign(root, row === 14 ? '14A ◀　14　▶ CD' : `AB　${row}　CD`, x, 2.4, aisle, 1.35, 0.26,
+      row === 14 ? 0x1269ac : 0x1b3558, 0xffffff, -Math.PI / 2)
+    for (const dz of [-2.2, -1.38, 1.38, 2.2]) {
+      const is14A = row === 14 && dz === -2.2
+      const g = seat(x, aisle + dz, is14A ? target : seatFabric, 0.74)
+      if (is14A) {
+        g.name = '14A'
+        zCtx.mark(seatId, seatLabel, 'transit', g, x, aisle, flightSub)
+      }
     }
-  }
+  })
 
-  // Mark the window seat row from the walkable aisle (player stands in aisle at x=0.25, z=-22.2 facing window seat!)
-  zCtx.mark(seatId, seatLabel, 'transit', targetSeatMesh || root, 0.25, -22.2, flightSub)
+  // Swept wings sit aft of the door, with the intakes facing the bridge.
+  for (const s of [-1, 1]) {
+    const wing = new T.Shape()
+    wing.moveTo(2.6, 0)
+    wing.lineTo(8.2, 0)
+    wing.lineTo(12.2, 12)
+    wing.lineTo(10.7, 12)
+    wing.closePath()
+    const foil = new T.Mesh(new T.ExtrudeGeometry(wing, { depth: 0.16, bevelEnabled: false }), steel)
+    foil.rotation.x = s * Math.PI / 2
+    place(root, foil, 0, 1.78, aisle + s * 3.2)
+    box(root, blue, 11.45, 2.18, aisle + s * 15.2, 1.5, 0.94, 0.12)
+    ball(root, glow(s > 0 ? 0x39ee93 : 0xff4242), 10.72, 2.59, aisle + s * 15.2, 0.09)
+    const z = aisle + s * 7.7
+    box(root, steel, 5.7, 1.54, z, 1.95, 0.54, 0.22)
+    const pod = new T.Mesh(new T.CylinderGeometry(0.79, 0.65, 3.1, 32), cabinWall)
+    pod.rotation.z = Math.PI / 2
+    place(root, pod, 4.86, 0.94, z)
+    ball(root, 0x152337, 3.3, 0.94, z, 0.04, 0.7, 0.7)
+    for (let i = 0; i < 12; i++) {
+      const blade = box(root, steel, 3.25, 0.94, z, 0.025, 1.27, 0.045)
+      blade.rotation.x = i * Math.PI / 12
+    }
+    ball(root, blue, 3.22, 0.94, z, 0.16)
+  }
   return root
 }
 

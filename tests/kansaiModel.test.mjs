@@ -71,7 +71,7 @@ test('without a browser the stand-in scene stays, with gates and passengers in p
   const zone = w.group.getObjectByName('zone-d1_kix_arrival')
   assert.ok(zone.getObjectByName('kansai-stand-in').children.length > 50)
   assert.ok(zone.getObjectByName('foot-shadows').count > 30)
-  for (const id of ['d1_wrong_train_trap', 'd1_haruka_board']) {
+  for (const id of ['d1_wrong_train_trap', 'd1_haruka_gate']) {
     const item = w.interactables.find(i => i.id === id)
     // 互動點不能掛在會被換掉的場景裡
     for (let o = item.mesh; o; o = o.parent) assert.notEqual(o.name, 'kansai-stand-in')

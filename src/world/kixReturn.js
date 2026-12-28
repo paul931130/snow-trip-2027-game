@@ -176,17 +176,8 @@ function sails(group, roof) {
   group.add(flip)
 }
 
-export function boardingLounge(group,flight) {
+export function boardingLounge(group) {
   const {slab,finish}=fittings(group,'回程候機室與夜航客艙')
-  // The stock accordion collar is a solid visual slab across the open aisle.
-  // Refit only this flight's copy as a lintel with two side jambs.
-  const collar=flight.children.find(o=>o.geometry?.type==='BoxGeometry' &&
-    o.position.z===-13 && o.scale.x===3.6 && o.scale.y===3.2)
-  if(collar) {
-    collar.position.y=2.75
-    collar.scale.y=.8
-    for(const s of sides) slab(0x232933,s*1.6,1.17,-13,.4,2.36,.55)
-  }
   for(let j=0;j<50;j++) slab(j%3?0x7b6249:0x6d5640,-7.35+j*.3,.026,2,.296,.01,8)
   for(let j=0;j<13;j++) slab(alloy,0,4.115,-1.9+j*.66,15,.05,.038)
   for(const s of sides) {
@@ -203,50 +194,12 @@ export function boardingLounge(group,flight) {
     }
     slab(navy,s*1.57,1.42,-1.89,.16,2.84,.16)
     for(let i=0;i<5;i++) slab(silver,s*1.6,1.48,-3.5-2*i,.11,2.57,.09)
-    for(let i=0;i<44;i++) {
+    for(let i=0;i<18;i++) {
       const z=-5-i*.58
       slab(i%4?0x71caff:0xffc464,s*(5+i%6),.19,z,.12,.12,.12,0,true)
     }
-    slab(0x243044,s*10.7,.088,-14,14,.11,24)
-    // A curved lining inside the stock bin envelope, with individual hatches.
-    for(let row=0;row<8;row++) {
-      const z=-15.2-1.75*row
-      slab(0x617692,s*1.265,2.51,z,.12,.51,1.72,s*.18)
-      slab(0xb5c4d2,s*1.215,2.51,z,.09,.45,1.68,s*.18)
-      slab(navy,s*1.18,2.39,z,.08,.051,.32,s*.18)
-      slab(0x8195b5,s*1.08,2.793,z,.47,.09,1.73,s*.4)
-      slab(0x81cfff,s*.812,2.855,z,.11,.06,1.67,0,true)
-      for(const dx of [1.35,2.3]) {
-        const x=s*dx
-        for(const side of sides) {
-          slab(0x283755,x+side*.35,.712,z,.078,.095,.61)
-          slab(0x415882,x+side*.292,1.27,z-.12,.097,.31,.22)
-        }
-        slab(0x263654,x,.96,z-.162,.51,.39,.047)
-        slab(0x324d79,x,.96,z-.131,.44,.31,.027)
-        slab(silver,x,1.086,z-.11,.128,.033,.019)
-      }
-    }
+    slab(0x243044,s*10.7,.088,-8.5,14,.11,13)
   }
-  // One instanced liner per rectangular opening, 1 cm inside the wall.
-  const frame=new T.Shape()
-  frame.moveTo(-.51,-.29)
-  frame.lineTo(.51,-.29)
-  frame.lineTo(.51,.29)
-  frame.lineTo(-.51,.29)
-  frame.closePath()
-  const opening=new T.Path()
-  opening.absellipse(0,0,.213,.244,0,Math.PI*2,true)
-  frame.holes.push(opening)
-  const windows=new T.InstancedMesh(new T.ShapeGeometry(frame,6),
-    new T.MeshStandardMaterial({color:0xc3cdd9,roughness:.82}),20)
-  windows.name='客艙舷窗內襯'
-  for(let i=0;i<20;i++) {
-    const s=i<10?-1:1
-    windows.setMatrixAt(i,new T.Matrix4().makeRotationY(-s*Math.PI/2)
-      .setPosition(s*3.18,1.5,-14-(i%10)*1.6))
-  }
-  group.add(windows)
   const signs=boards(group,'登機門標示')
   const gateNo=(c,w,h)=>{fill(c,'#141517',0,0,w,h);text(c,'22',w/2,h*.54,h*.78,'#ffe500',{align:'center'})}
   slab(0x141517,4.99,2.75,-1.67,1.5,1.2,.17)

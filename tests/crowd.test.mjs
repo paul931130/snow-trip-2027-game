@@ -37,7 +37,7 @@ test('Kansai crowds keep the walking route and the interaction points clear', ()
   }
   const w = buildDayWorld(1), zone = w.group.getObjectByName('zone-d1_kix_arrival')
   const zn = w.getZone('d1_kix_arrival'), [ox, oz] = zn.offset
-  const stands = w.interactables.filter(i => i.zone === zn.id || /d1_(wrong_train_trap|haruka_board)/.test(i.id)).map(i => findStandPoint(w, i))
+  const stands = w.interactables.filter(i => i.zoneId === zn.id).map(i => findStandPoint(w, i))
   assert.ok(stands.length >= 2)
   for (const [name, list] of Object.entries(CROWDS)) for (const [, x, z] of list) {
     for (const p of stands) assert.ok(Math.hypot(x + ox - p.x, z + oz - p.z) > 1, `${name} ${x},${z} 擋到互動點`)

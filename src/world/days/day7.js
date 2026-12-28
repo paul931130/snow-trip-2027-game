@@ -66,16 +66,16 @@ export default function day7(ctx){
   mark('d7_security_boarding','通過安檢並登機','gate',security,0,-19.42)
   const z1=ctx.zone({
     id:'d7_return_cabin',title:'登機門 Gate 22 → 空橋 → 19:55 返台夜航客艙 → 22:30 桃園',
-    index:1,offset:[260,0],minX:-9,maxX:9,minZ:-31,maxZ:7,spawn:[0,4.2,0],
+    index:1,offset:[260,0],minX:-14,maxX:14,minZ:-24,maxZ:7,spawn:[0,4.2,0],
     snowy:false,indoor:true,backdrop:'flight-night',
     sky:{background:0x0b132b,fogColor:0x162244,fogNear:28,fogFar:110}
   })
-  const flight=buildWalkableFlightBoarding(z1,{
+  buildWalkableFlightBoarding(z1,{
     night:true,gateText:'關西機場 T1｜Gate 22　19:55 往台北桃園 TPE',
     flightSub:'走進空橋登機 → 22:30 返抵桃園',seatId:'d7_return_flight',
     seatLabel:'入座靠窗座位 14A（起飛返台）'
   })
-  boardingLounge(z1.group,flight)
+  boardingLounge(z1.group)
   z1.npc('staff',-4.2,-.5)
   bake(group)
   bake(z1.group)

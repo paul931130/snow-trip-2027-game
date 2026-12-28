@@ -1,7 +1,7 @@
 # ❄️ 雪國雙人行前彩排 3D
 
 **[▶ 立即在瀏覽器開始遊戲](https://paul931130.github.io/snow-trip-2027-game/)** · 單人遊玩，搭配 3D 旅伴 · 支援電腦、手機與平板  
-`137 / 137 自動化測試通過` · `實機 WebGL Console 0 錯誤` · `2027/1/8–1/14 實景時刻表校準`
+`138 / 138 自動化測試通過` · `實機 WebGL Console 0 錯誤` · `2027/1/8–1/14 實景時刻表校準`
 
 抵達白川鄉，城山展望台就在雪坡上。你會拖著行李直接上山，還是先花時間找寄物櫃？飛驒之里點燈看完，能不能趕上 **19:50 末班免費夜間接駁車**？別忘了，下午還得趕上往金澤的濃飛巴士。
 
@@ -15,6 +15,10 @@
 
 ## 實機 3D 畫面預覽（7 日全程）
 
+| Day 1 · 桃園 T1 側面空橋進 L2 機艙門 | Day 1 · 機艙橢圓窗飛往關西（TPE ✈ KIX） |
+| :---: | :---: |
+| ![Day 1 桃園機場 T1 登機門走進空橋對接客機側面艙門](docs/screenshots/01a_jetbridge_side.png) | ![Day 1 桃園飛關西機艙窗景、機翼與雲海過場動畫](docs/screenshots/01b_flight_window.png) |
+
 | Day 1 · 關西機場 T1 → JR HARUKA | Day 2 · 飛驒之里點燈與 19:50 免費接駁 |
 | :---: | :---: |
 | ![Day 1 關西機場大廳與 JR HARUKA 藍色改札閘門](docs/screenshots/01_day1_kansai.png) | ![Day 2 飛驒之里合掌屋點燈、星空漸層與 19:50 免費接駁指標](docs/screenshots/02_day2_hida.png) |
@@ -23,13 +27,13 @@
 | :---: | :---: |
 | ![Day 3 白川鄉合掌屋與覆雪林蔭步道](docs/screenshots/03_day3_shirakawago.png) | ![Day 4 兼六園唐崎松雪吊與和服旅伴合照場景](docs/screenshots/04_day4_kenrokuen.png) |
 
-| Day 5 · 敦賀轉乘大廳 → 雷鳥號 | Day 6 · 大阪商店街與退稅優惠券專櫃 |
+| Day 5 · 金澤月台實體北陸新幹線車門登車 | Day 5 · 敦賀轉乘大廳 → 雷鳥號 |
 | :---: | :---: |
-| ![Day 5 敦賀木質肋條挑高大廳與在來線特急轉乘口](docs/screenshots/05_day5_tsuruga.png) | ![Day 6 大阪圓拱商店街與 2026/11 退稅新制優惠專櫃](docs/screenshots/06_day6_osaka.png) |
+| ![Day 5 過改札後走到月台邊停靠的北陸新幹線開啟車門登車](docs/screenshots/05a_shinkansen_platform.png) | ![Day 5 敦賀木質肋條挑高大廳與在來線特急轉乘口](docs/screenshots/05_day5_tsuruga.png) |
 
-| Day 7 · 7 日行前總體檢報告（S 級 100 分） |
-| :---: |
-| ![Day 7 返抵桃園後結算的 S 級 100 分行前總體檢報告](docs/screenshots/07_day7_report.png) |
+| Day 6 · 大阪商店街與退稅優惠券專櫃 | Day 7 · 7 日行前總體檢報告（S 級 100 分） |
+| :---: | :---: |
+| ![Day 6 大阪圓拱商店街與 2026/11 退稅新制優惠專櫃](docs/screenshots/06_day6_osaka.png) | ![Day 7 返抵桃園後結算的 S 級 100 分行前總體檢報告](docs/screenshots/07_day7_report.png) |
 
 ### 手機直式介面實拍（390×844）
 
@@ -80,17 +84,3 @@
 | **Day 7** | **1/14（四）回程** | 關西機場出境大廳：**託運行李前先去「稅關電子退稅機台」刷兩人護照** → 託運領登機證 → 搭 **19:55 班機 → 22:30 返抵桃園**，查看 S～C 級行前總體檢報告！ |
 
 </details>
-
-## 在本機執行
-
-遊戲使用 Three.js 與 Vite。安裝 Node.js 後，在專案根目錄執行：
-
-```sh
-npm ci
-npm run dev
-```
-
-用瀏覽器開啟 [本機遊戲](http://127.0.0.1:5179/)。若連接埠已被占用，請使用終端機顯示的網址。
-
-- 執行全部自動化測試（`137` 項測試涵蓋 3D 幾何動線、物理碰撞、7 日狀態機、v3.0 實景校正與 22 項踩雷情境）：`npm test`
-- 打包正式靜態版（輸出至 `dist/`）：`npm run build`

@@ -2,6 +2,41 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCampaign } from '../src/game/campaign.js'
 import { createSkyBackdrop } from '../src/world/atmosphere.js'
+import { createRitualOverlay, ritualFor } from '../src/ui/ritual.js'
+
+test('travel rituals map successful interactions and support playback without a DOM', async () => {
+  const interactions = {
+    security: ['d1_tpe_security', 'd7_security_boarding'],
+    scan_pass: ['d1_kix_immigration', 'd1_board_plane', 'd7_return_flight'],
+    baggage: ['d1_kix_baggage'],
+    icoca_gate: [
+      'd1_haruka_gate',
+      'd5_shinkansen_gate',
+      'd5_tsuruga_thunderbird',
+      'd5_osaka_exit_gate',
+      'd3_bus_to_shirakawa',
+      'd3_bus_to_kanazawa'
+    ]
+  }
+  for (const [kind, ids] of Object.entries(interactions)) {
+    for (const id of ids) {
+      const ritual = ritualFor(id, {})
+      assert.equal(ritual?.kind, kind, id)
+      assert.ok(ritual.title.trim(), id)
+      assert.ok(ritual.subtitle.trim(), id)
+    }
+  }
+
+  assert.equal(ritualFor('unknown', {}), null)
+  for (const outcome of [{ error: true }, { type: 'modal' }, { pitfall: true }]) {
+    assert.equal(ritualFor('d1_tpe_security', outcome), null, JSON.stringify(outcome))
+  }
+
+  const overlay = createRitualOverlay(null)
+  await overlay.play(ritualFor('d1_tpe_security', {}))
+  overlay.skip()
+  overlay.dispose()
+})
 
 function runSteps(game, steps) {
   let out
@@ -62,7 +97,11 @@ test('v3.0 Day 1: HARUKA takes 47 min (18:46 -> 19:33) and flight uses flight vi
   assert.equal(flightOut.ride?.scene, 'flight')
   runSteps(game, [['d1_kix_immigration', 'ready'], 'd1_kix_baggage', 'd1_kix_customs'])
   assert.equal(game.getState().clock, '18:35')
+  const gate = game.interact('d1_haruka_gate')
+  assert.equal(gate.nextZone, 'd1_haruka_platform')
+  assert.ok(!gate.ride)
   const harukaOut = game.interact('d1_haruka_board')
+  assert.equal(harukaOut.ride?.scene, 'city')
   assert.match(harukaOut.title, /18:46/)
   assert.equal(game.getState().clock, '19:33')
 })

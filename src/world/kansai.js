@@ -927,7 +927,7 @@ export function buildKansaiArrival(k) {
     return o
   }
   k.mark('d1_wrong_train_trap', '南海改札・難波方向', 'trap', spot('南海改札口', -39.4), 4.2, -39.4, '紅色看板')
-  k.mark('d1_haruka_board', 'JR 改札・搭 HARUKA', 'transit', spot('JR改札口 B', -58.3), 4.2, -58.3, '藍色看板・往大阪')
+  k.mark('d1_haruka_gate', '關西空港站 JR 藍色改札', 'gate', spot('JR改札口 B', -58.3), 4.2, -58.3, '刷票進站下 4 番月台搭 HARUKA')
   const people = TRAVELLERS.map(([spec, x, z, range, yaw, upstairs]) =>
     k.put(traveller(spec, x, z, range, yaw), x, z, 0, 0, 0, upstairs ? F2 : 0))
   const crowds = Object.entries(CROWDS).map(([name, list]) => {

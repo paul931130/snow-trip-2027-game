@@ -33,7 +33,8 @@ export const DAYS = [null,
   { date: '1/8（五）', city: '桃園 → 大阪', title: '桃園出發、抵達關西＆梅田防寒採買', start: '12:00', temperature: 6, weather: '晴',
     objectives: [['d1_tpe_checkin', '桃園機場報到、託運行李'], ['d1_tpe_security', '通過安檢與證照查驗'],
       ['d1_board_plane', '走空橋登機，找到座位 14A'], ['d1_kix_immigration', '關西機場入境審查'],
-      ['d1_kix_baggage', '領取託運行李'], ['d1_kix_customs', '通過海關，前往到達大廳'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
+      ['d1_kix_baggage', '領取託運行李'], ['d1_kix_customs', '通過海關，前往到達大廳'],
+      ['d1_haruka_gate', '過 JR 改札下 4 番線月台'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
       ['d1_gear_thermal', '買發熱衣'], ['d1_gear_beanie', '買毛帽'], ['d1_gear_scarf_gloves', '買手套圍巾'],
       ['d1_gear_socks', '買羊毛襪'], ['d1_sleep_finish', '回房休息']] },
   { date: '1/9（六）', city: '高山', title: '味藏天國整理券＆飛驒之里點燈', start: '08:00', temperature: -2, weather: '雪',
@@ -49,7 +50,8 @@ export const DAYS = [null,
       ['d4_kenrokuen_yukitsuri', '看兼六園雪吊'], ['d4_photo_spot', '拍雙人照'], ['d4_higashi_chaya', '逛東茶屋街'], ['d4_kimono_return', '歸還和服']] },
   { date: '1/12（二）', city: '金澤 → 大阪', title: '近江町早午餐與敦賀轉乘', start: '10:00', temperature: 4, weather: '陰',
     objectives: [['d5_omicho_brunch', '近江町市場早午餐'], ['d5_icoca_charger', '兩張 ICOCA 都儲到 ¥2,310 以上'],
-      ['d5_shinkansen_gate', '進站搭 15:19 新幹線'], ['d5_tsuruga_thunderbird', '敦賀轉乘雷鳥號，18:09 抵大阪'], ['d5_osaka_exit_gate', '大阪出站刷 ICOCA 扣 ¥2,310']] },
+      ['d5_shinkansen_gate', '通過金澤站新幹線改札'], ['d5_shinkansen_train', '登上 15:19 北陸新幹線'],
+      ['d5_tsuruga_thunderbird', '通過敦賀站轉乘改札'], ['d5_thunderbird_train', '搭雷鳥號，18:09 抵大阪'], ['d5_osaka_exit_gate', '大阪出站刷 ICOCA 扣 ¥2,310']] },
   { date: '1/13（三）', city: '大阪', title: '優惠券與分開結帳', start: '10:30', temperature: 7, weather: '晴',
     objectives: [['d6_coupon_counter', '領齊優惠券'], ['d6_pick_consumables', '挑選消耗品'], ['d6_pick_clothes', '挑選衣服'],
       ['d6_taxfree_register', '分開結帳並套用優惠券']] },
@@ -66,9 +68,12 @@ const NEEDS = {
   d1_kix_baggage: [['d1_kix_immigration'], '先完成入境審查，才能去領行李。'],
   d1_kix_customs: [['d1_kix_baggage'], '行李還在轉盤上，領完再過海關。'],
   d1_wrong_train_trap: [['d1_kix_customs'], '先完成入境手續，才會走到車站。'],
-  d1_haruka_board: [['d1_kix_customs'], '先完成入境手續，才會走到車站。'],
+  d1_haruka_board: [['d1_haruka_gate'], '先過 JR 藍色改札，下到 4 番線月台。'],
+  d1_haruka_gate: [['d1_kix_customs'], '先完成入境手續，才會走到車站。'],
   d3_shuttle_bus: [['d3_bus_to_shirakawa'], '先搭巴士到白川鄉。'],
-  d5_osaka_exit_gate: [['d5_tsuruga_thunderbird'], '先在敦賀轉乘雷鳥。'],
+  d5_shinkansen_train: [['d5_shinkansen_gate'], '先通過金澤站新幹線改札。'],
+  d5_thunderbird_train: [['d5_tsuruga_thunderbird'], '先通過敦賀站轉乘改札。'],
+  d5_osaka_exit_gate: [['d5_thunderbird_train'], '先在敦賀轉乘雷鳥。'],
   d7_return_flight: [['d7_security_boarding'], '請先通過安檢。'],
   d1_hotel_hearton: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去飯店。'],
   d1_gear_thermal: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
@@ -91,13 +96,13 @@ const NEEDS = {
   d4_photo_spot: [['d4_karen_kimono', 'd4_kenrokuen_yukitsuri'], '先換好和服、看過雪吊，再來找拍照角度。'],
   d4_kimono_return: [['d4_karen_kimono', 'd4_higashi_chaya', 'd4_kenrokuen_yukitsuri', 'd4_photo_spot'],
     '歸還前先確認：東茶屋街、兼六園雪吊和雙人照都完成了嗎？'],
-  d5_tsuruga_wrong_exit: [['d5_shinkansen_gate'], '先從金澤刷進新幹線改札，搭到敦賀。'],
-  d5_tsuruga_thunderbird: [['d5_shinkansen_gate'], '先從金澤刷進新幹線改札，搭到敦賀。'],
+  d5_tsuruga_wrong_exit: [['d5_shinkansen_train'], '先從金澤刷進新幹線改札，搭到敦賀。'],
+  d5_tsuruga_thunderbird: [['d5_shinkansen_train'], '先從金澤刷進新幹線改札，搭到敦賀。'],
   d6_taxfree_register: [['d6_pick_consumables', 'd6_pick_clothes'], '消耗品和衣服都挑好，再來結帳。'],
   d7_security_boarding: [['d7_baggage_drop'], '還沒託運行李、領登機證，不能進安檢。']
 }
 // 陷阱過了這個階段就不再有意義。
-const EXPIRES = { d3_shuttle_bus: 'd3_observatory_view', d5_icoca_charger: 'd5_shinkansen_gate', d5_tsuruga_wrong_exit: 'd5_tsuruga_thunderbird', d1_wrong_train_trap: 'd1_haruka_board', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
+const EXPIRES = { d3_shuttle_bus: 'd3_observatory_view', d5_icoca_charger: 'd5_shinkansen_gate', d5_tsuruga_wrong_exit: 'd5_tsuruga_thunderbird', d1_wrong_train_trap: 'd1_haruka_gate', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
 const REPEATABLE = new Set(['d3_coin_locker', 'd5_icoca_charger', 'd6_kaiyukan_notice'])
 
 const minutes = text => Number(text.slice(0, 2)) * 60 + Number(text.slice(3))
@@ -359,6 +364,11 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       return toast('略過機場流程', '直接來到關西機場到達大廳，18:35，行李已經領好。', '找 JR 的 HARUKA！', 'flight', marked(id),
         { nextZone: 'd1_kix_arrival', ride: { label: '桃園機場 TPE ✈ 關西機場 KIX（略過機場流程）', scene: 'flight' } })
     },
+    d1_haruka_gate(id) {
+      complete(id)
+      return toast('通過 JR 藍色改札', '搭手扶梯下到 4 番線月台，走到 HARUKA 車門旁上車。', '找藍白色的 HARUKA！',
+        'gate_open', marked(id, { open: true }), { nextZone: 'd1_haruka_platform' })
+    },
     d1_haruka_board(id) {
       const wait = Math.min(...HARUKA_MINUTES.map(m => (m - s.clock % 60 + 60) % 60))
       const departs = clockText(s.clock + wait)
@@ -579,14 +589,18 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       ]), kind: 'icoca', balance: s.icocaBalance, required: ICOCA_FARE
     }, `兩張卡目前各有 ${money(s.icocaBalance)}，這趟每人需要 ${money(ICOCA_FARE)}。`, '兩張卡都要儲到夠喔！'),
     d5_shinkansen_gate(id) {
-      step(0, -5)
-      until('16:16')
       skip('d5_omicho_brunch')
       complete(id)
-      return toast('15:19 早特7 新幹線eチケット', '金澤進站驗票，16:16 抵達敦賀。',
-        s.icocaBalance < ICOCA_FARE ? '大阪出站會扣 ¥2,310，目前餘額不足，出站前記得補儲值！' : '到敦賀跟著「在來線特急」走。',
-        'gate_open', marked(id, { open: true, error: false }),
-        { nextZone: 'd5_tsuruga', ride: { label: '15:19 北陸新幹線 早特7 → 16:16 敦賀', scene: 'tunnel' } })
+      return toast('15:19 早特7 新幹線eチケット', '驗票完成，穿過改札走到左側月台，從停靠的北陸新幹線車門上車。',
+        s.icocaBalance < ICOCA_FARE ? '大阪出站會扣 ¥2,310，目前餘額不足，出站前記得補儲值！' : '找 15:19 往敦賀的新幹線。',
+        'gate_open', marked(id, { open: true }))
+    },
+    d5_shinkansen_train(id) {
+      step(0, -5)
+      until('16:16')
+      complete(id)
+      return toast('搭上 15:19 北陸新幹線', '16:16 抵達敦賀。', '跟著「在來線特急」走。', 'train', marked(id),
+        { nextZone: 'd5_tsuruga', ride: { label: '15:19 北陸新幹線 早特7 → 16:16 敦賀', scene: 'snow' } })
     },
     d5_tsuruga_wrong_exit(id) {
       step(10, -8)
@@ -594,11 +608,15 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       return fall('d5_wrong_exit', '站務員攔下你們：這裡是一般出口，轉乘雷鳥號要走在來線特急通道。', '走錯了！指標要看「サンダーバード」。', 'gate_error')
     },
     d5_tsuruga_thunderbird(id) {
+      complete(id)
+      return toast('通過敦賀站轉乘改札', '穿過改札，走到左側月台停靠的特急雷鳥號車門旁上車。', '找往大阪的サンダーバード。',
+        'gate_open', marked(id, { open: true }))
+    },
+    d5_thunderbird_train(id) {
       step(0, 5)
       until('18:09')
       complete(id)
-      return toast('2F 新幹線乗換改札 → 1F 雷鳥號', '轉乘完成，18:09 抵達大阪。', '出站記得刷 ICOCA。', 'train',
-        marked(id, { open: true, error: false }),
+      return toast('搭上特急雷鳥號', '18:09 抵達大阪。', '出站記得刷 ICOCA。', 'train', marked(id),
         { nextZone: 'd5_osaka_arrival', ride: { label: '敦賀轉乘特急雷鳥號 Thunderbird → 18:09 JR大阪站', scene: 'city' } })
     },
     d5_osaka_exit_gate(id) {

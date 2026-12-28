@@ -1,4 +1,5 @@
 import { createRideVignette } from './world/rideVignette.js'
+import { createRitualOverlay, ritualFor } from './ui/ritual.js'
 import { buildDayWorld, createCompanion } from './world/index.js'
 import { createCampaign } from './game/campaign.js'
 import { createPendingStore } from './game/pendingStore.js'
@@ -29,6 +30,7 @@ function boot() {
   minimal.checked = preference(minimalKey)
   document.body.classList.toggle('minimal-hud', minimal.checked)
   const rideVignette = createRideVignette(document.body)
+  const ritualOverlay = createRitualOverlay(document.body)
   let riding = false, generation = 0
   const canvas = $('#scene'), modal = $('#modal'), days = $('#days'), pendingDialog = $('#pending')
   const dialogs = [modal, days, pendingDialog, settings]
@@ -64,7 +66,8 @@ function boot() {
   function targetId() {
     if (state.dayComplete) return null
     if (state.currentDay === 5 && completed.has('d5_shinkansen_gate')) {
-      return completed.has('d5_tsuruga_thunderbird') ? 'd5_osaka_exit_gate' : 'd5_tsuruga_thunderbird'
+      return ['d5_shinkansen_train', 'd5_tsuruga_thunderbird', 'd5_thunderbird_train', 'd5_osaka_exit_gate']
+        .find(id => !completed.has(id)) ?? null
     }
     // 已經拖著行李上過展望台，就不再往回指寄物櫃
     const climbed = state.completed.includes('d3_observatory_view')
@@ -88,6 +91,7 @@ function boot() {
   }
   function enterDay({ curtain = true } = {}) {
     generation++
+    ritualOverlay.skip()
     rideVignette.skip()
     riding = false
     closeDialogs()
@@ -169,23 +173,27 @@ function boot() {
   }
 
   // ---------- 引擎回傳 → 畫面 ----------
-  function present(outcome, id = null) {
+  async function present(outcome, id = null) {
     playSound(outcome.sound)
     applyVisuals(outcome.visualUpdates)
     if (outcome.nextZone) controller.goToZone(outcome.nextZone)
     if (outcome.moveTo) controller.moveNear(outcome.moveTo)
     sync()
-    if (outcome.ride && !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const ritual = ritualFor(id, outcome)
+    if ((ritual || outcome.ride) && !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const token = ++generation
       riding = true
       refreshEnabled()
-      rideVignette.play(outcome.ride).catch(console.error).then(() => {
+      if (ritual) {
+        await ritualOverlay.play(ritual).catch(console.error)
         if (generation !== token) return
-        riding = false
-        refreshEnabled()
-        displayOutcome(outcome, id)
-      })
-    } else displayOutcome(outcome, id)
+      }
+      if (outcome.ride) await rideVignette.play(outcome.ride).catch(console.error)
+      if (generation !== token) return
+      riding = false
+      refreshEnabled()
+    }
+    displayOutcome(outcome, id)
   }
   function displayOutcome(outcome, id) {
     if (outcome.warning) toast({ title: '失溫警告', message: outcome.warning, tone: 'danger' })

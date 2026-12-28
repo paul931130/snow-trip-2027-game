@@ -179,24 +179,9 @@ export function gateLounge(day) {
       panel(steel,s*1.59,1.49,z,.06,2.88,.1)
       if(s===1) panel(ivory,0,2.72,z,3.15,.05,.06)
     }
-    for(let i=0;i<8;i++) {
-      const z=-15.2-i*1.75
-      panel(alloy,s*1.26,2.51,z,.09,.51,1.72,s*.19)
-      panel(0xdce4ea,s*1.21,2.51,z,.07,.46,1.67,s*.19)
-      panel(steel,s*1.16,2.41,z,.08,.038,.29,s*.19)
-      light(0xffefcb,s*.91,2.878,z,.13,.045,1.68)
-    }
     // Apron visible between the glass mullions.
     panel(0x808b92,s*11,-.045,-8.4,17,.07,17)
     for(let j=0;j<12;j++) panel(brass,s*(2.6+j*.64),.03,-5,.35,.012,.095)
-    panel(graphite,s*1.64,1.15,-13,.38,2.3,.55)
-  }
-  // Turn the solid visual collar into a lintel above the existing open aisle.
-  const collar=flight.children.find(o=>o.geometry?.type==='BoxGeometry' &&
-    o.position.z===-13 && o.scale.x===3.6 && o.scale.y===3.2)
-  if(collar) {
-    collar.position.y=2.72
-    collar.scale.y=.86
   }
   for(const x of [-3.16,-1.84]) panel(alloy,x,.57,-.71,.06,1.14,.06)
   panel(ivory,-2.5,1.15,-1.1,1.58,.08,.82)

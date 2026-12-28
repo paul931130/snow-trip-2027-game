@@ -39,11 +39,32 @@ const transit={
  bus:['濃飛バス  NOHI',0x197981,0xcb3836,.32],
  taxi:['空車',0x168171,0xf1c644,1.1]
 }
+const doorHalf=.75
+function openVestibule(p,w,h,base,light){
+ const d=doorHalf*2
+ // Recessed vestibule between the two coach sections, facing the platform.
+ box(p,ivory,0,(h+2.86)/2,0,2*w,h-2.86,d)
+ box(p,steel,0,.4,0,2*w,.26,d)
+ box(p,ivory,-w+.06,1.69,0,.12,2.34,d)
+ box(p,0xe9dbbd,-.58,1.69,0,.1,2.34,d)
+ box(p,glass,-.51,1.93,0,.04,.87,1.02)
+ box(p,light,.45,2.8,0,1.95,.08,1.35)
+ box(p,light,w,2.88,0,.12,.08,d)
+ for(const side of [-1,1]){
+   box(p,base,w,1.68,side*doorHalf,.12,2.42,.085)
+   rod(p,0xffba39,[w-.19,.74,side*.65],[w-.19,2.15,side*.65],.033)
+ }
+ for(let i=0;i<2;i++){
+   box(p,steel,w+i*.22,.43-i*.2,0,.42,.19,d)
+   box(p,light,w+.2+i*.22,.49-i*.2,0,.035,.05,d)
+ }
+}
 export function vehicle(type){
  const root=new T.Group(),p=new T.Group();root.add(p);root.name=type
  const [title,base,trim,nose]=transit[type],car=type==='taxi',bus=type==='bus'||type==='shuttle',bullet=type==='shinkansen'
  const w=car?.93:bus?1.23:1.48,h=car?1.64:3.38,L=car?2.4:bus?5.4:10,s=L-nose,b=car?.26:.36
  const light=glow(0xffecaf)
+ const boarding=bullet||type==='thunderbird'||type==='haruka'
  if(car){
  coachHull(p,0x13202b,[[-L,.72,b,.8],[-2,w,b,.93],[1.95,w,b,.94],[L,.78,b,.79]])
  coachHull(p,glass,[[-1.78,.83,.84,.95],[-1.12,.8,.84,h],[.6,.8,.84,h],[1.48,.84,.84,.95]])
@@ -53,7 +74,12 @@ export function vehicle(type){
  for(let i=-3;i<=3;i++)box(p,steel,i*.092,.59,L+.02,.05,.29,.06)
  }else{
  const end=bullet?1.06:bus?3.25:type==='hida'?2.86:1.84
- coachHull(p,ivory,[[-L,w,.35,h],[s,w,b,h],[s+nose*.38,w*.96,b,h-.15],[s+nose*.75,w*.84,b,end+.42],[L,w*.62,b,end],[L+.08,w*.45,.48,end-.12]])
+ if(boarding){
+   coachHull(p,ivory,[[-L,w,.35,h],[-doorHalf,w,b,h]])
+   openVestibule(p,w,h,base,light)
+ }
+ const start=boarding?[doorHalf,w,b,h]:[-L,w,.35,h]
+ coachHull(p,ivory,[start,[s,w,b,h],[s+nose*.38,w*.96,b,h-.15],[s+nose*.75,w*.84,b,end+.42],[L,w*.62,b,end],[L+.08,w*.45,.48,end-.12]])
  if(bullet)coachHull(p,base,[[-L,1.33,2.85,3.44],[s,1.34,2.85,3.44],[s+2,1.23,2.76,3.31],[s+3.8,.67,1.79,1.87]])
  // Raked cab canopy, with an arched brow and two swept windscreen posts.
  const blunt=bus||type==='hida'
@@ -81,11 +107,16 @@ export function vehicle(type){
  }
  for(const side of [-1,1]){
  const x=w*side
- box(p,base,x,(car?.7:1.31),(s-L)/2,.036,car?.14:.27,L+s)
- box(p,trim,x,car?.8:1.52,(s-L)/2,.039,.077,L+s)
+ const platformSide=boarding&&side===1
+ for(const [from,to] of platformSide?[[-L,-doorHalf],[doorHalf,s]]:[[-L,s]]){
+   const center=(from+to)/2,length=to-from
+   box(p,base,x,car?.7:1.31,center,.036,car?.14:.27,length)
+   box(p,trim,x,car?.8:1.52,center,.039,.077,length)
+   if(!car)box(p,glass,x,2.14,center,.024,1.04,length)
+ }
  if(!car){
- box(p,glass,x,2.14,(s-L)/2,.024,1.04,L+s)
  for(let z=-L+1;z<s-2;z+=1.5){
+ if(platformSide&&Math.abs(z)<doorHalf+.59)continue
  box(p,0x41637b,x*1.013,2.16,z,.03,.79,1.18)
  box(p,glow(0xffdda4),x*1.026,2.49,z,.018,.05,1.06)
  box(p,steel,x*1.03,2.12,z,.02,.8,.04)
