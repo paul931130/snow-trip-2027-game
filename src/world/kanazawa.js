@@ -51,7 +51,13 @@ export function winterPond(pond) {
 
 export function sidePine(tree,s) {
   combine(tree,tree.children.filter(o=>o.name==='雪吊縄'),'雪吊・側松')
-  tree.scale.set(s>0?1.25:1.08,s>0?.77:.89,.96)
+  // Smaller projected crowns on the two secondary pines need fewer facets.
+  const crown=new T.SphereGeometry(1,9,6)
+  for(const part of tree.children) {
+    if(part.geometry?.type==='SphereGeometry' && part.geometry.parameters.radius===1)
+      part.geometry=crown
+  }
+  tree.scale.set(s>0?1.25:1.08,s>0 ? .77 : .89,.96)
   return tree
 }
 
@@ -63,9 +69,9 @@ export function winterGarden(group) {
     const a=i*2.4, x=i<34?i*1.8-22:32+2*Math.cos(a), z=i<34?-68+2*Math.sin(a):-67+(i-34)*1.85
     const h=5.6+2.3*Math.cos(a)+1.4*Math.sin(i*.53)
     crown(0xc3d4d9,x,0,z,4,1.7,4)
-    block(wood,x,h*.44,z,.47,h*.92,.46,.13*Math.sin(a))
+    block(wood,x,h*.5,z,.47,h,.46,.13*Math.sin(a))
     for(let j=0;j<5;j++) {
-      const u=x+Math.cos(a+j*4)*1.2,v=z+Math.sin(a+j*4),y=h*(.45+j*.14),r=2.5-j*.23
+      const u=x+Math.cos(a+j*4)*.72,v=z+Math.sin(a+j*4)*.63,y=h*(.45+j*.14),r=2.5-j*.23
       crown(j%2?0x173e36:0x254d42,u,y,v,r,1.37,r)
       crown(snow,u,y+.84,v,r*.94,.68,r*.89)
     }
@@ -150,4 +156,3 @@ export function chayaLane(group) {
   }
   finish()
 }
-
