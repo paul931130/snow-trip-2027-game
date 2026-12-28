@@ -482,3 +482,26 @@ test('skies are dark only after sunset', () => {
   }
   assert.deepEqual(found, ['d1_kix_arrival', 'd1_osaka_umeda', 'd2_hidanosato', 'd5_osaka_arrival', 'd7_return_cabin'])
 })
+
+test('Umeda street has buildings on every side and none of them casts shadows', () => {
+  const w = buildDayWorld(1), zone = w.zones.find(z => z.id === 'd1_osaka_umeda')
+  const root = w.group.getObjectByName('zone-d1_osaka_umeda'), walls = []
+  root.traverse(o => { if (o.name.startsWith('facade-')) walls.push(o) })
+  assert.ok(walls.length >= 4)
+  assert.ok(walls.every(o => !o.castShadow))
+  root.updateMatrixWorld(true)
+  const { minX, maxX, minZ, maxZ } = zone.bounds, near = { n: 0, s: 0, w: 0, e: 0 }
+  for (const o of walls) {
+    if (o.parent.name.startsWith('backdrop')) continue
+    const p = o.geometry.attributes.position, [ox, oz] = zone.offset
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + ox, z = p.getZ(i) + oz
+      if (x < minX && x > minX - 12) near.w++
+      if (x > maxX && x < maxX + 12) near.e++
+      if (z < minZ && z > minZ - 12) near.n++
+      if (z > maxZ && z < maxZ + 12) near.s++
+    }
+  }
+  assert.ok(Object.values(near).every(Boolean), JSON.stringify(near))
+  w.dispose()
+})

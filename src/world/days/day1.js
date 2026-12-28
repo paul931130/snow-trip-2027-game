@@ -6,8 +6,9 @@ import { rack, walkInStore } from '../shops.js'
 import { buildWalkableFlightBoarding } from '../cabins.js'
 import { buildTaoyuanHall, buildKansaiEntry } from '../airport.js'
 import { buildKansaiArrival } from '../kansai.js'
+import { buildUmedaSurroundings, buildHeartonFront } from '../umeda.js'
 
-const ink=0x162941, cyan=0x66edff, pink=0xff609c
+const ink=0x162941
 
 function roomDoor() {
   const g=new T.Group()
@@ -61,23 +62,12 @@ export default function day1(ctx) {
   for(const x of [-13,-2,6,20]){
     put(streetLamp(),x,-3,.5,.5)
     put(vendingMachine(),x,-15,1.5,.9)
-    sign(group,x<0?'喫茶':'冬市',x,3,-15,1.5,1,ink,x<0?pink:cyan)
   }
+  buildUmedaSurroundings(city)
   npc('tourist',-11,-8,3)
   npc('tourist',17,-10,3)
-  walkInStore(city,-8,-24,14,16,'哈頓西梅田　Hearton Hotel Nishi Umeda',ink,0,true)
-  // Guest rooms rise above the lobby, facing the crossing.
-  box(group,0x454050,-8,12.2,-24,14,15,16)
-  for(let floor=0;floor<5;floor++){
-    const y=6.1+floor*2.9
-    box(group,ink,-8,y-1.25,-15.9,14,.18,.4)
-    for(let col=0;col<6;col++){
-      const x=-13.5+col*2.2
-      box(group,(floor+col*3)%5<2?glow(0xffcd84):0x243047,x,y,-15.95,1.52,1.7,.15)
-      box(group,ink,x,y,-15.85,.07,1.7,.08)
-    }
-  }
-  sign(group,'HEARTON HOTEL',-8,19.6,-15.8,11,1.1,ink,0xffebba)
+  walkInStore(city,-8,-24,14,16,'ハートンホテル西梅田（哈頓西梅田）',ink,0,true)
+  buildHeartonFront(city)
   const desk=new T.Group()
   box(desk,surface('cedar'),0,.54,0,5,1.08,1.2)
   box(desk,glow(0xffdc91),0,1.1,0,5.2,.08,1.3)

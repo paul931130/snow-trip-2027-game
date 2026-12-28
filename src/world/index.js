@@ -317,7 +317,7 @@ function assemble(dayNumber, pendingConfig) {
 
   // Enable shadow casting/receiving on architectural meshes while keeping batching clean
   group.traverse(o => {
-    if (o.isMesh && !o.material?.transparent) {
+    if (o.isMesh && !o.material?.transparent && !o.userData.unshaded) {
       o.castShadow = true
       o.receiveShadow = true
     }
