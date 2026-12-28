@@ -157,10 +157,11 @@ export function createCompanion(initialAppearance = {}) {
     const cuff=joint(socks,'bootCuff')
     oval(cuff,boot,0,-.309,0,.065,.093,.07)
     oval(cuff,cream,0,-.265,0,.068,.022,.073)
-    const arm=joint(body,'shoulder',s*.165,1.291)
+    const arm=joint(body,'shoulder',s*.15,1.275)
     arm.rotation.z=s*.132
     const sleeve=joint(arm,'sleeve')
-    oval(sleeve,wool,0,-.109,0,.063,.178,.071)
+    oval(sleeve,wool,0,-.125,0,.06,.165,.068)
+    oval(sleeve,wool,-s*.02,-.02,0,.062,.05,.07)
     oval(sleeve,wool,0,-.352,.024,.055,.164,.06).rotation.x=-.18
     oval(sleeve,shadow,0,-.479,.047,.046,.028,.049)
     const drape=joint(arm,'furisode')

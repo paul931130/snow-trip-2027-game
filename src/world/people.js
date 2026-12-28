@@ -150,8 +150,9 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
       taper(seam,0,-.226,0,.04,.039,.03),
       oval(skin,0,-.275,.008,.03,.052,.034)
     ].map(g=>g.rotateX(elbow).translate(0,-.285,0))
-    const upper = joint(body,s*.178,SHOULDER,0,
-      oval(coat,0,-.02,0,.065,.063,.071),taper(coat,0,-.15,0,.062,.05,.28),...forearm)
+    // 肩頭壓低、往內收，跟上衣連在一起，不要像墊肩
+    const upper = joint(body,s*.163,SHOULDER-.015,0,
+      oval(coat,-s*.012,-.022,0,.062,.052,.067),taper(coat,0,-.15,0,.062,.05,.28),...forearm)
     upper.rotation.z = s * .09
     arms.push({s,upper})
   }
