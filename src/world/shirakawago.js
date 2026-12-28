@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sign } from './landmarks.js'
 import { steam } from './heritage.js'
+import { paint } from './materials.js'
 
 // Unit primitives and a single material per zone. Instance colours let the
 // timber, glass and snow share one draw per shape, even across distant rows.
@@ -50,7 +51,32 @@ const sides=[-1,1]
 function terminal(batch,group) {
   // Keep every ground-level post within the original counter/locker footprints.
   const {block,drift,finish}=batch(group,'白川郷バスターミナル')
-  block(0x505861,.3,.006,-10,11.5,.01,16)
+  // Irregular meltwater and two darker tyre tracks, without a mirror pass.
+  const asphalt=paint(512,512,c=>{
+    c.fillStyle='#515862'
+    c.fillRect(0,0,512,512)
+    for(let i=0;i<4000;i++) {
+      c.fillStyle=i%2?'#adccdb22':'#1b2a3829'
+      c.fillRect((i*73.4)%512,256+256*Math.sin(i*2.39),2+i%13,1)
+    }
+    for(const x of [26,103]) {
+      c.fillStyle='#17273445'
+      c.fillRect(x,0,14,512)
+    }
+  })
+  const apron=new T.Mesh(new T.PlaneGeometry(11.5,16),
+    new T.MeshStandardMaterial({map:asphalt,roughness:.27}))
+  apron.rotation.x=-Math.PI/2
+  apron.position.set(.3,.011,-10)
+  group.add(apron)
+  for(let i=0;i<24;i++) {
+    drift(frost,-5.61,.12,-17.6+i*.67,.51,.28+.14*Math.sin(i*4),.72)
+    block(trim,3.28,2.76,-18.57+i*.35,.22,.1,.074)
+  }
+  for(const z of [-12.56,-16]) {
+    block(0xffdf9e,3.75,2.91,z,.19,.09,2.1)
+    block(trim,3.75,3,z,.25,.09,2.22)
+  }
   for(const x of [-5.7,-2.3]) block(0xe5e1cf,x,.014,-8,.11,.005,12)
   for(let i=0;i<6;i++) block(0xe5e1cf,-1.8+.62*i,.014,-14,.34,.005,1.35)
   for(const z of [-11.24,-13.84,-14.13,-17.87]) {
@@ -82,6 +108,8 @@ function terminal(batch,group) {
 function farmhouse(batch,index) {
   const house=new T.Group()
   house.name='合掌造'
+  // Rotated eaves must stay within the reserved footprint at eye height.
+  if(index===6) house.scale.set(.83,1,.83)
   const {block,drift,peak,tip,finish}=batch(house,'荻町')
   const wood=[0x523426,0x3e2c26,0x65432e][index%3]
   const wall=2.15, rise=[4.02,3.2,3.56,3.78][index%4], ridge=wall+rise
@@ -180,7 +208,7 @@ function valley(batch,group) {
       }
     }
     for(let i=0;i<43;i++) {
-      cedar(2+s*(16.9+random()*1.6),-.1,-81+i*2.15,1+random()*(s<0?9:2.4))
+      cedar(2+s*(18.25+random()*1.6),-.1,-81+i*2.15,1+random()*(s<0?9:2.4))
       cedar(-45+random()*93,0,s>0?10+random()*5:-80-random()*5,4+random()*11)
     }
   }
@@ -224,7 +252,7 @@ export function snowTrail(path,height) {
       const z=-20.25-i*.5,y=height(z),x=-7.5+s*(1.92+.12*Math.sin(i*.39))
       const lean=Math.atan2(height(z-.25)-height(z+.25),.5)
       drift(i%4===0?0xc6d7ea:frost,x,y+.05,z,.51,.26+.12*Math.cos(i*.71),.68,0,lean)
-      block(0xb5c7d6,-7.5+s*.77+.18*Math.sin(i*.23),y+.012,z,.39,.014,.5/Math.cos(lean),0,lean)
+      block(i%3?0x9faebe:0xa4b7c4,-7.5+s*.77+.18*Math.sin(i*.23),y+.012,z,.46+.06*Math.sin(i),.014,.5/Math.cos(lean),0,lean)
       if(i%2===(s>0?1:0)) drift(0x95adbf,-7.5+s*.16+.16*Math.sin(i*.32),y+.01,z,.089,.02,.19,0,lean)
     }
     for(let i=0;i<27;i++) {
