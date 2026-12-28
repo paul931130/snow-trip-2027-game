@@ -1,3 +1,5 @@
+import { agedTimber, fuse, winterGarden, winterPond, karasakiPine, sidePine, teaHouse, chayaLane } from '../kanazawa.js'
+import { overcast } from '../snowScenery.js'
 import * as T from 'three'
 import { box, ball, rod, glow } from '../materials.js'
 import { machiya, yukitsuri, kotojitoro, pond, bridge, archHeight, sign } from '../landmarks.js'
@@ -6,13 +8,15 @@ import { rack, stall } from '../shops.js'
 import { buildRiverBridge } from '../cabins.js'
 import { exposeRiver, timberGate, waterPavilion } from '../heritage.js'
 
-export default function day4({zone,redraw,npc}) {
+export default function day4({group:day,zone,redraw,npc}) {
+  overcast(day)
   const garden = zone({
     id:'d4_kanazawa', title:'金澤・兼六園與東茶屋街', offset:[0,0],
-    minX:-20,maxX:28,minZ:-64,maxZ:8,snowy:true,backdrop:'alps-snow'
+    minX:-20,maxX:28,minZ:-64,maxZ:8,snowy:true,backdrop:null,
+    sky:{background:0xc8d0d7,fogColor:0xd4dadf,fogNear:20,fogFar:112}
   })
   const {group,solid,put,mark,side,lodging,banner} = garden
-  const river = buildRiverBridge(garden,{x:9,z:-22,spanAxis:'x',label:'浅野川大橋',riverLength:32})
+  const river = buildRiverBridge(garden,{x:9,z:-22,spanAxis:'x',label:'浅野川大橋',riverLength:32,woodColor:0x8b8780,waterColor:0x30484c})
   exposeRiver(river)
   garden.setGroundHeight((x,z)=>Math.max(
     Math.abs(x)<4 && Math.abs(z+46)<1.3 ? archHeight(x) : 0,
@@ -29,7 +33,7 @@ export default function day4({zone,redraw,npc}) {
     box(group,0x462625,x,3.89,.82,.22,.09,.22)
   }
   banner('花戀（兼六元町） → 徒歩3分 兼六園桂坂口 → 東茶屋街',-12,8,3.6,0x244c40,-1,9)
-  const studio = side(machiya('花戀和服',true),-6,-2,6,5)
+  const studio = side(fuse(agedTimber(machiya('花戀和服',true))),-6,-2,6,5)
   const schedule = sign(studio,'',0,3.92,2.35,5,.88,0x812f46)
   redraw.push(({kimonoTime,kimonoPrice,mutePendingReminders})=>{
     const time = kimonoTime?.value ?? kimonoTime?.time ?? kimonoTime
@@ -49,7 +53,7 @@ export default function day4({zone,redraw,npc}) {
   for(let i=0;i<28;i++){
     const z=-12-i, x=-5*Math.min(1,i/9)
     for(let j=-1;j<=1;j++)
-      box(group,[0x858487,0x969596,0x908c87][(i+j+1)%3],x+j*1.35,.013,z,1.33,.026,.98)
+      box(group,[0x66655f,0x74716b,0x5c5b58][(i+j+1)%3],x+j*1.35,.013,z,1.33,.026,.98)
     if(i%4===1) for(const s of [-1,1]){
       const edge=x+s*2.8
       box(group,0x514843,edge,.35,z,.35,.7,.35)
@@ -67,40 +71,32 @@ export default function day4({zone,redraw,npc}) {
     solid(x,-30,7,.3,'土塀')
     for(let i=0;i<6;i++){
       const z=-14-i*4.4
-      ball(group,0x274d40,x,.45,z,1.3,.83,1.8)
-      ball(group,0xf2f7ff,x,1,z,1.18,.38,1.61)
+      ball(group,0x2c372a,x,.45,z,1.3,.83,1.8)
+      ball(group,0xdfe5ea,x,1,z,1.18,.38,1.61)
       solid(x,z,2.4,3,'植栽')
     }
   }
   sign(group,'東茶屋街 → 浅野川大橋',2,1.7,-24,3.5,.56,0x62362b)
   const names = ['金箔冰淇淋','加賀麩','茶房','九谷焼','金箔工房','焙じ茶','金沢箔','お茶屋']
+  chayaLane(group)
   names.forEach((name,i)=>{
     // Leave an open junction at the east abutment.
     const east=i%2, z=[-15,-8.5,-29,-35.5][Math.floor(i/2)]
-    const shop=put(machiya(name,true),east?25:15.8,z,5,6,east?-Math.PI/2:Math.PI/2)
+    const shop=put(teaHouse(machiya(name,true),i),east?25:15.8,z,5,6,east?-Math.PI/2:Math.PI/2)
     if(!i) mark('d4_higashi_chaya','東茶屋街金箔甜點','shop',shop,19.7,z)
   })
   side(stall('snack'),24,-22,4,2)
   banner('ひがし茶屋街　東茶屋街',-25,4,4,0x7a392a,20.4,5.6)
   waterPavilion(garden,0,-41.1)
-  put(pond(3.9,6),0,-46)
+  winterGarden(group)
+  put(winterPond(pond(3.9,6)),0,-46)
   put(bridge(),0,-46)
   for(const s of [-1,1]) {
     solid(0,-46+s*3.7,8,5.22,'霞之池')
-    put(yukitsuri(),s*9,-55,2,2)
+    put(sidePine(yukitsuri(),s),s*9,-55,4.6,4)
   }
-  put(kotojitoro(),-4.65,-49,1.6,1.6)
-  const pine = put(yukitsuri(),0,-56,2.4,2.4)
-  const gold=glow(0xffc14a)
-  ball(pine,gold,0,8.67,0,.24,.26,.24)
-  rod(pine,gold,[0,8.88,0],[0,9.13,0],.045)
-  for(let i=0;i<12;i++){
-    const a=i*2.4, r=2.2-i*.12, y=3.15+i*.17
-    const x=r*Math.cos(a), z=r*Math.sin(a)
-    rod(pine,0x704632,[0,y-.55,0],[x,y,z],.077)
-    ball(pine,0x16483e,x,y,z,.89,.32,.73)
-    ball(pine,0xf2f8ff,x,y+.19,z,.83,.2,.69)
-  }
+  put(fuse(kotojitoro()),-4.65,-49,1.6,1.6)
+  const pine = put(karasakiPine(yukitsuri(),{extra:52,poles:[[-2.3,.9,5.6],[2.2,1.1,5.2],[-1.5,-2.1,6.4],[2,-1.7,6]]}),0,-56,4.8,4.4)
   mark('d4_kenrokuen_yukitsuri','兼六園唐崎松雪吊','sight',pine,4.8,-51.6)
   const camera = put(new T.Group(),-5.4,-40,1.4,1.4)
   for(let i=0;i<3;i++) rod(camera,0x303342,[.65*Math.cos(i*2.094),0,.65*Math.sin(i*2.094)],[0,1.42,0],.034)
@@ -110,5 +106,7 @@ export default function day4({zone,redraw,npc}) {
   ball(camera,0xe25e43,.2,1.65,.13,.03)
   camera.rotation.y=-.32
   mark('d4_photo_spot','雙人攝影取景點','photo',camera,-5.4,-38.35)
-  mark('d4_kimono_return','歸還和服','shop',side(machiya('花戀・返却處',true),-6,-8.6,6,5),-2.3,-8.6)
+  mark('d4_kimono_return','歸還和服','shop',side(fuse(agedTimber(machiya('花戀・返却處',true))),-6,-8.6,6,5),-2.3,-8.6)
+  // 冠木門、內橋亭和石板步道：同一塊地方的零件各烘成幾個網格
+  for(const part of [...group.children]) if(['冠木門','内橋亭','石橋','旅館・受付'].includes(part.name)) fuse(part)
 }

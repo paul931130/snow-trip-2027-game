@@ -1,9 +1,11 @@
 import * as T from 'three'
-import { box, rod, part, glow, paint, softMap } from './materials.js'
+import { box, rod, part, glow, paint, softMap, disposeTree } from './materials.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { gateRow, ticketMachine, lampPost, airTower, cartRow, benchRow, infoKiosk, shopFront, signPillar, ropeLine, stall, clothBanner, planter, stairwell, wallClock, queueRope, baggageCounter } from './kansaiProps.js'
 import { traveller } from './people.js'
+import { standingCrowd } from './crowd.js'
 import { KANSAI_VIEWS } from './realViews.js'
+import { loadKansaiModel } from './kansaiModel.js'
 
 /**
  * 關西機場 T1 到達大廳（1F）→ 手扶梯 → 2F 連絡通路 → 關西空港站改札（2F）。
@@ -553,7 +555,7 @@ function station(k, { floor, pane, satin }, { shade, down }) {
   under(-58.3, 5.2, '#f4f4f2', [['入口 Entrance', .03, .52, .36, '#222', 'left', .34], ['B  GATE  B', .7, .54, .8, '#fff', 'center']], [[JR_LIGHT, .4, 0, .6, 1]])
   under(-49.4, 5.2, '#f4f4f2', [['A  GATE  A', .3, .54, .8, '#fff', 'center'], ['入口 Entrance', .97, .52, .36, '#222', 'right', .34]], [[JR_LIGHT, 0, 0, .6, 1]])
   under(-39.4, 4.6, '#f4f4f2', [['南海線 入口', .04, .52, .42, '#c22a22', 'left', .42], ['NANKAI Entrance', .96, .52, .3, '#333', 'right', .46]])
-  for (const z of [-32.6, -46.6, -63]) {
+  for (const z of [-32.6, -46.6, -63.3]) {
     column(GATE_X + .5, z, .55)
     k.solid(GATE_X + .5, z, 1.1, 1.1, '圓柱')
   }
@@ -732,6 +734,12 @@ function station(k, { floor, pane, satin }, { shade, down }) {
   g.getObjectByName('排隊圍欄').position.y = F2
   k.solid(-9.5, -38.9, 1.8, .3, '排隊圍欄')
   k.solid(-8.7, -40.75, .3, 3.8, '排隊圍欄')
+  k.solid(-7.75, -39.5, .6, 2.9, '立式海報')
+  k.solid(-8.5, -49.7, .3, 3.3, '排隊圍欄')
+  k.solid(-8.5, -54.4, .3, 3.3, '排隊圍欄')
+  k.solid(-8.15, -47.55, .5, .8, '立牌')
+  k.solid(-7.6, -58.6, .9, 2.4, '白色櫃台')
+  k.solid(5.72, -46.6, .5, 1.6, '告示牌')
   k.solid(-11.7, -46.8, 1.3, 33.6, '售票處')
   // 南海服務中心：靠航廈的轉角，外牆分別指 T1 / T2
   box(g, grey(5, 6), -9.6, F2 + H / 2, -33, 5.2, H, 4.6)
@@ -763,59 +771,175 @@ function station(k, { floor, pane, satin }, { shade, down }) {
 }
 
 const TRAVELLERS = [
-  // [造型, x, z, 來回範圍, 站立朝向, 是否在 2F]
+  // [造型, x, z, 來回範圍, 站立朝向, 是否在 2F]。只放走動的人和離主要動線近的人；遠處站著的在 CROWDS
+  // 到達大廳
   [{ coat: 0x3a3f47, backpack: 0x20242a, height: 1.74 }, -12.4, 1.4, 4.5, 0, false],
   [{ coat: 0x7d6a55, longHair: true, suitcase: 0xb9a13c, height: 1.6 }, 4.4, 1.2, 2.6, 0, false],
   [{ coat: 0x24344f, uniform: 0x24344f, cap: 0x1b2740, hair: 0x1a1a1a, height: 1.7 }, 19.4, .4, 0, -1.8, false],
-  [{ coat: 0x6d2f36, longHair: true, pants: 0x30333c, height: 1.58 }, -6.8, -7.4, 0, .5, false],
   [{ coat: 0x41525f, backpack: 0x7c3b2c, height: 1.79 }, -14, -4.2, 2.4, 0, false],
   [{ coat: 0xa58f7a, longHair: true, height: 1.56 }, 13.4, 1.6, 0, 2.6, false],
-  [{ coat: 0x20242b, suitcase: 0x2f3338, height: 1.76 }, 2.6, -21, 5, 0, true],
-  [{ coat: 0x5b3f4e, longHair: true, suitcase: 0xc2c5c8, height: 1.61 }, -2.6, -22, 4.6, 0, true],
-  [{ coat: 0x2b2f38, backpack: 0x44515f, height: 1.8 }, -5.4, -42, 2.6, 0, true],
-  [{ coat: 0x8b7355, height: 1.68 }, -9.8, -51.4, 0, -1.4, true],
-  [{ coat: 0x37423a, longHair: true, height: 1.6 }, 4.9, -52.4, 0, 1.4, true],
-  [{ coat: 0x17191e, suitcase: 0x23364e, height: 1.75 }, 2.6, -59.4, 0, 1.2, true],
-  [{ coat: 0x54665a, backpack: 0x333a2c, height: 1.68 }, -2.8, -36.4, 4, 0, true],
-  [{ coat: 0xb8b2a6, longHair: true, suitcase: 0x3b6a8c, height: 1.62 }, -4.8, -50, 5.6, 0, true],
-  [{ coat: 0x272c35, suitcase: 0x9a2f2f, height: 1.77 }, 2, -46.2, 3.2, 0, true],
-  [{ coat: 0x1c5f86, uniform: 0x12344c, height: 1.63, longHair: true }, 5, -62, 0, -1.9, true],
-  [{ coat: 0x8fa3b8, uniform: 0x2b3a52, height: 1.72 }, 5, -36, 0, -1.4, true],
-  [{ coat: 0x4a4038, height: 1.7 }, -10.2, -49.8, 0, -1.57, true],
-  [{ coat: 0x30465e, longHair: true, height: 1.59 }, -10.2, -42.6, 0, -1.57, true],
-  // 三三兩兩的旅客：都避開主要動線
   [{ coat: 0x7b8794, suitcase: 0x1f4e5f, height: 1.73 }, 11.6, 3.2, 0, 2.2, false],
   [{ coat: 0xc9bda9, longHair: true, suitcase: 0xb0485a, height: 1.6 }, 12.5, 3, 0, -2.4, false],
-  [{ coat: 0x2f4a3c, backpack: 0x1e2226, height: 1.77 }, -2.2, -6.6, 0, 3, false],
-  [{ coat: 0x8a3b3b, longHair: true, height: 1.57 }, -3, -6.9, 0, 2.6, false],
   [{ coat: 0x4b5568, suitcase: 0x8f959b, height: 1.7 }, -7.4, .4, 3, 0, false],
   [{ coat: 0xd8d4cb, longHair: true, suitcase: 0x3c3f46, height: 1.63 }, -12, -2, 3.4, 0, false],
-  [{ coat: 0x3d3a52, backpack: 0x5a5f66, height: 1.75 }, 3.2, -42.6, 0, 1.2, true],
-  [{ coat: 0xb5895f, longHair: true, suitcase: 0x54708a, height: 1.61 }, 3.6, -43.5, 0, .4, true],
-  [{ coat: 0x64707a, suitcase: 0x202327, height: 1.78 }, -8.9, -50.4, 0, -1.5, true],
-  [{ coat: 0x9c4a55, longHair: true, height: 1.58 }, -8.8, -53.2, 0, -1.6, true],
-  [{ coat: 0x2d3d5a, backpack: 0x8a6a3c, height: 1.72 }, -8.9, -43.6, 0, -1.4, true],
+  [{ coat: 0x2f4f63, suitcase: 0x9a3b3b, height: 1.75 }, 2.6, -.6, 2.6, 0, false],
+  [{ coat: 0x5a4a58, longHair: true, backpack: 0x2d3138, height: 1.6 }, -5.4, -3.4, 2.4, 0, false],
+  // 連絡通路
+  [{ coat: 0x20242b, suitcase: 0x2f3338, height: 1.76 }, 2.6, -21, 5, 0, true],
+  [{ coat: 0x5b3f4e, longHair: true, suitcase: 0xc2c5c8, height: 1.61 }, -2.6, -22, 4.6, 0, true],
+  // 車站大廳
+  [{ coat: 0x2b2f38, backpack: 0x44515f, height: 1.8 }, -5.4, -42, 2.6, 0, true],
+  [{ coat: 0x54665a, backpack: 0x333a2c, height: 1.68 }, -2.8, -36.4, 4, 0, true],
+  [{ coat: 0xb8b2a6, longHair: true, suitcase: 0x3b6a8c, height: 1.62 }, -4.8, -50, 5.6, 0, true],
+  [{ coat: 0x272c35, suitcase: 0x9a2f2f, height: 1.77 }, -2.4, -46.2, 3.2, 0, true],
   [{ coat: 0xcfc7b8, suitcase: 0x6b2f38, height: 1.66, longHair: true }, -3.9, -54.6, 3.6, 0, true],
-  [{ coat: 0x40464f, suitcase: 0xb7a15a, height: 1.8 }, -4.6, -59.8, 0, 1.9, true],
-  [{ coat: 0x597a6b, longHair: true, height: 1.59 }, -3.8, -60.2, 0, -1.2, true],
-  // 已經進站的人
-  [{ coat: 0x6f7f8f, suitcase: 0xa33b3b, height: 1.74 }, 9.2, -57.2, 0, 1.4, true],
-  [{ coat: 0xa9927a, longHair: true, backpack: 0x3b3f46, height: 1.6 }, 9.1, -60.4, 0, 1.7, true],
-  [{ coat: 0x3a4a3f, suitcase: 0x50555c, height: 1.79 }, 9.3, -39.8, 0, 1.5, true]
+  [{ coat: 0x6b5a45, suitcase: 0x2b2f36, height: 1.74 }, -6.3, -47.6, 4.2, 0, true],
+  [{ coat: 0x8fa9bd, longHair: true, backpack: 0x7a3440, height: 1.58 }, -2.2, -55.8, 3.4, 0, true],
+  [{ coat: 0x8fa3b8, uniform: 0x2b3a52, height: 1.72 }, 5, -36, 0, -1.4, true],
+  [{ coat: 0x3d3a52, backpack: 0x5a5f66, height: 1.75 }, 3.2, -43.2, 0, 1.2, true],
+  [{ coat: 0x17191e, suitcase: 0x23364e, height: 1.75 }, -2.3, -62, 0, 1.2, true]
 ]
+
+const W = -Math.PI / 2, E = Math.PI / 2
+/** 遠處站著的人：一群合併成一次繪製。[造型, x, z, 朝向] */
+export const CROWDS = {
+  lobby: [
+    [{ coat: 0x6d2f36, longHair: true, pants: 0x30333c, height: 1.58 }, -6.8, -7.4, .5],
+    [{ coat: 0x2f4a3c, backpack: 0x1e2226, height: 1.77 }, -2.2, -6.6, 3],
+    [{ coat: 0x8a3b3b, longHair: true, height: 1.57 }, -3, -6.9, 2.6],
+    // 往左縱深裡的旅客
+    [{ coat: 0x3b4658, suitcase: 0x1f6f63, height: 1.75 }, -17.8, -3.8, -1.2],
+    [{ coat: 0xb9a48c, longHair: true, suitcase: 0xb5456a, height: 1.6 }, -18.6, -4.6, -1.5],
+    [{ coat: 0x202a38, backpack: 0x58616b, height: 1.78 }, -21, 1.2, 1.4],
+    [{ coat: 0x7a3f3a, suitcase: 0x33373d, height: 1.7 }, -23.6, -6.3, -1.7],
+    [{ coat: 0xd2cabb, longHair: true, height: 1.59 }, -24.4, -6.6, .3],
+    [{ coat: 0x4a5a48, suitcase: 0xc0c3c6, height: 1.8 }, -27, -3.6, 1.6],
+    [{ coat: 0x2d3340, height: 1.72 }, -30.4, 1.8, -.8],
+    [{ coat: 0x86705a, longHair: true, suitcase: 0x3a4d78, height: 1.62 }, -33, -4.4, -1.4],
+    [{ coat: 0x515b66, backpack: 0x2a2e33, height: 1.76 }, -37, -2.2, 1.5],
+    [{ coat: 0x23282f, suitcase: 0x8d2f35, height: 1.74 }, -42, -4, -1.6]
+  ],
+  tickets: [
+    // 南海窗口與售票機
+    [{ coat: 0x8b7355, height: 1.68 }, -10.3, -40.4, W],
+    [{ coat: 0x30465e, longHair: true, height: 1.59 }, -10.7, -42.75, W],
+    [{ coat: 0x2d3d5a, backpack: 0x8a6a3c, height: 1.72 }, -10.7, -43.7, W],
+    [{ coat: 0x6a6f75, suitcase: 0x202327, height: 1.77 }, -10.7, -45.4, W],
+    [{ coat: 0xa8543f, longHair: true, backpack: 0x3b3f46, height: 1.6 }, -9.5, -43.4, W + .3],
+    [{ coat: 0x22262d, suitcase: 0xb8b2a6, height: 1.79 }, -9.3, -44.9, W - .4],
+    // JR 售票機
+    [{ coat: 0x4a4038, height: 1.7 }, -10.7, -48.2, W],
+    [{ coat: 0xc9bfae, longHair: true, height: 1.6 }, -10.7, -49.2, W],
+    [{ coat: 0x64707a, suitcase: 0x202327, height: 1.78 }, -10.7, -51.1, W],
+    [{ coat: 0x20242a, backpack: 0x4f6b8a, height: 1.76 }, -10.7, -52.1, W],
+    [{ coat: 0x7c8b6a, longHair: true, height: 1.58 }, -10.7, -54, W],
+    [{ coat: 0x3a3f47, suitcase: 0x7a3a2f, height: 1.74 }, -9.5, -49.8, W + .2],
+    [{ coat: 0x9c4a55, longHair: true, height: 1.58 }, -9.4, -53.2, W],
+    [{ coat: 0x51606e, backpack: 0x23272c, height: 1.81 }, -9.4, -55, W - .3],
+    // みどりの窓口與寄物櫃台前
+    [{ coat: 0x2a3a34, suitcase: 0xa9adb0, height: 1.73 }, -9.7, -59.2, W],
+    [{ coat: 0xb48a5e, longHair: true, height: 1.6 }, -9.8, -60.3, W + .4],
+    [{ coat: 0x40464f, suitcase: 0xb7a15a, height: 1.8 }, -4.6, -60.4, 3.1],
+    [{ coat: 0x597a6b, longHair: true, height: 1.59 }, -3.7, -60.5, 2.8],
+    // 大廳中央三三兩兩
+    [{ coat: 0x2f3a45, suitcase: 0x2f6f86, height: 1.76 }, -4.1, -37.6, 1.1],
+    [{ coat: 0xc7a7a0, longHair: true, height: 1.6 }, -4, -38.5, 2.5],
+    [{ coat: 0x4b4238, backpack: 0x26343f, height: 1.72 }, -7.2, -44.6, .6],
+    [{ coat: 0x7f93a6, longHair: true, suitcase: 0x9a9da0, height: 1.61 }, -6.9, -43.7, 3.2],
+    [{ coat: 0x26303a, height: 1.78 }, -.9, -61.4, .4],
+    [{ coat: 0xb5a58d, longHair: true, suitcase: 0x7b2f45, height: 1.6 }, 0, -61.6, -.6]
+  ],
+  gates: [
+    [{ coat: 0x1c5f86, uniform: 0x12344c, height: 1.63, longHair: true }, 5.3, -62.7, -1.9],
+    [{ coat: 0x37423a, longHair: true, height: 1.6 }, 5.5, -53.2, E],
+    [{ coat: 0x2f3742, backpack: 0x6d4f86, height: 1.72 }, 5.4, -54.3, E],
+    [{ coat: 0xb5895f, longHair: true, suitcase: 0x54708a, height: 1.61 }, 4.6, -44, 1.3],
+    [{ coat: 0x39424d, suitcase: 0x303338, height: 1.77 }, 3, -34, 2.2],
+    [{ coat: 0xa34f45, longHair: true, height: 1.58 }, 3.8, -34.5, -1.5],
+    [{ coat: 0xd6d0c2, backpack: 0x3d5a45, height: 1.7 }, 4.5, -46.9, .5],
+    [{ coat: 0x5a4f66, longHair: true, suitcase: 0xb59a58, height: 1.6 }, 4.9, -47.8, 2.7],
+    // 南海改札前後
+    [{ coat: 0x2a4a6a, suitcase: 0xc8a23a, height: 1.75 }, 5, -42.3, 1.9],
+    [{ coat: 0xc4b6a4, longHair: true, height: 1.59 }, 4.6, -43.1, .9],
+    [{ coat: 0x33393f, backpack: 0x7a5a34, height: 1.79 }, 5.1, -36.9, E],
+    [{ coat: 0x7b5560, longHair: true, suitcase: 0x40607c, height: 1.62 }, 5.2, -51.8, 2.4],
+    // 已經進站的人
+    [{ coat: 0x6f7f8f, suitcase: 0xa33b3b, height: 1.74 }, 9.7, -58.2, 1.4],
+    [{ coat: 0xa9927a, longHair: true, backpack: 0x3b3f46, height: 1.6 }, 9.6, -60.4, 1.7],
+    [{ coat: 0x24303c, backpack: 0x8a4a3a, height: 1.77 }, 8.7, -59.5, 1.2],
+    [{ coat: 0xcdb9a0, longHair: true, suitcase: 0x2f3338, height: 1.6 }, 10.3, -59.2, 2],
+    [{ coat: 0x4d3b45, longHair: true, height: 1.57 }, 9.9, -61.6, .8],
+    [{ coat: 0x5a6a7a, suitcase: 0xb04a38, height: 1.8 }, 9.1, -48.6, 1.4],
+    [{ coat: 0x2b2f36, backpack: 0x55606a, height: 1.75 }, 8.9, -50.8, 1.7],
+    [{ coat: 0x3a4a3f, suitcase: 0x50555c, height: 1.79 }, 9.1, -39.3, 1.5],
+    [{ coat: 0x8f4f5f, longHair: true, height: 1.6 }, 8.8, -37.7, 1.9]
+  ]
+}
+
+/** 路人腳下的柔和陰影：全部一次畫完，每幀跟著人移動。 */
+function footShadows(g, people) {
+  const shadow = new T.InstancedMesh(new T.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ map: softMap(), color: 0x14100d, transparent: true, opacity: .42, depthWrite: false }), people.length)
+  shadow.name = 'foot-shadows'
+  shadow.userData.moving = true
+  shadow.frustumCulled = false
+  const at = new T.Matrix4()
+  shadow.tick = () => {
+    people.forEach(({ position: { x, y, z } }, i) => shadow.setMatrixAt(i, at.makeTranslation(x, y + .016, z)))
+    shadow.instanceMatrix.needsUpdate = true
+  }
+  shadow.tick()
+  g.add(shadow)
+}
+
+/** Blender 模型載入後換掉程式畫的場景；載入失敗就留著原本的，路線和碰撞都一樣。 */
+async function upgrade(g, stand) {
+  const floor = g.children[0], horizon = g.children[1]
+  const model = await loadKansaiModel()
+  // 還在下載就換天了：直接收掉
+  if (!g.parent) return disposeTree(model)
+  disposeTree(stand)
+  stand.removeFromParent()
+  floor.visible = horizon.visible = false
+  g.add(model)
+}
 
 export function buildKansaiArrival(k) {
   k.setGroundHeight(kansaiGround)
-  const arrivals = finishes(false), rail = finishes(true), lights = lighting(k.group)
-  lobby(k, arrivals, lights)
-  escalator(k, arrivals)
-  bridge(k, rail)
-  station(k, rail, lights)
-  lights.finish()
-  mergeFrames(k.group)
   const g = k.group
-  k.mark('d1_wrong_train_trap', '南海改札・難波方向', 'trap', g.getObjectByName('南海改札'), 4.2, -39.4, '紅色看板')
-  k.mark('d1_haruka_board', 'JR 改札・搭 HARUKA', 'transit', g.getObjectByName('JR改札 B'), 4.2, -58.3, '藍色看板・往大阪')
-  for (const [spec, x, z, range, yaw, upstairs] of TRAVELLERS) k.put(traveller(spec, x, z, range, yaw), x, z, 0, 0, 0, upstairs ? F2 : 0)
+  const stand = new T.Group()
+  stand.name = 'kansai-stand-in'
+  g.add(stand)
+  const visual = { ...k, group: stand }
+  const arrivals = finishes(false), rail = finishes(true), lights = lighting(stand)
+  lobby(visual, arrivals, lights)
+  escalator(visual, arrivals)
+  bridge(visual, rail)
+  station(visual, rail, lights)
+  lights.finish()
+  mergeFrames(stand)
+  // 互動點掛在不會被換掉的空物件上
+  const spot = (name, z) => {
+    const o = new T.Object3D()
+    o.name = name
+    o.position.set(GATE_X, F2, z)
+    g.add(o)
+    return o
+  }
+  k.mark('d1_wrong_train_trap', '南海改札・難波方向', 'trap', spot('南海改札口', -39.4), 4.2, -39.4, '紅色看板')
+  k.mark('d1_haruka_board', 'JR 改札・搭 HARUKA', 'transit', spot('JR改札口 B', -58.3), 4.2, -58.3, '藍色看板・往大阪')
+  const people = TRAVELLERS.map(([spec, x, z, range, yaw, upstairs]) =>
+    k.put(traveller(spec, x, z, range, yaw), x, z, 0, 0, 0, upstairs ? F2 : 0))
+  const crowds = Object.entries(CROWDS).map(([name, list]) => {
+    const y = name === 'lobby' ? 0 : F2
+    const crowd = standingCrowd(list.map(([spec, x, z, yaw]) => [spec, x, y, z, yaw]), { cell: .037 })
+    crowd.name = 'crowd-' + name
+    g.add(crowd)
+    return crowd
+  })
+  footShadows(g, [...people, ...crowds.flatMap(c => c.userData.people)])
   k.views(KANSAI_VIEWS)
+  if (typeof document !== 'undefined') {
+    upgrade(g, stand).catch(error => console.warn('關西機場模型載入失敗，改用簡化場景', error))
+  }
 }

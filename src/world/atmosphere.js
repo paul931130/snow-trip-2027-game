@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { facades } from './facades.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 /**
@@ -54,38 +55,14 @@ export function createSkyBackdrop(preset = 'alps-snow', radius = 64) {
       g.add(cap)
     }
   } else if (isCity) {
-    // 360° Osaka Umeda / Bay skyline towers with glowing windows
-    const towerMat = new T.MeshStandardMaterial({
-      color: isNight ? 0x141d34 : 0x53667f,
-      roughness: 0.65,
-      metalness: 0.25
-    })
-    const litMat = new T.MeshBasicMaterial({
-      color: isNight ? 0xffdfa0 : 0xdff2ff
-    })
-    const neonMat = new T.MeshBasicMaterial({
-      color: isNight ? 0xff5f8f : 0xff9d5c
-    })
-    const count = 24
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2
-      const dist = radius + (i % 2) * 8
-      const h = 18 + ((i * 13) % 18) * 1.6
-      const w = 7 + (i % 3) * 2.6
-      const bx = Math.cos(a) * dist
-      const bz = Math.sin(a) * dist
-      const tower = new T.Mesh(new T.BoxGeometry(w, h, w), towerMat)
-      tower.position.set(bx, h / 2 - 1, bz)
-      tower.lookAt(0, h / 2 - 1, 0)
-      tower.name = `skyline-${i}`
-      g.add(tower)
-
-      const strip = new T.Mesh(new T.PlaneGeometry(w * 0.68, h * 0.72), i % 5 === 0 ? neonMat : litMat)
-      strip.position.set(bx * 0.96, h * 0.52, bz * 0.96)
-      strip.lookAt(0, h * 0.52, 0)
-      strip.name = `skyline-win-${i}`
-      g.add(strip)
+    // 360° Osaka Umeda / Bay skyline; every tower shares one mesh, windows are part of the wall
+    const towers = []
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, dist = radius + (i % 2) * 8, w = 7 + (i % 3) * 2.6
+      towers.push({ x: Math.cos(a) * dist, z: Math.sin(a) * dist, w, d: w, y: -1,
+        h: 18 + ((i * 13) % 18) * 1.6, turn: -a - Math.PI / 2, sides: 'swe' })
     }
+    g.add(isNight ? facades('office', towers, { dim: .62, fog: false }) : facades('day', towers))
   } else if (isFlight) {
     // High-altitude cloud horizon ring at 10,000m
     const cloudMat = new T.MeshStandardMaterial({

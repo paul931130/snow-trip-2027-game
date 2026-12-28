@@ -4,6 +4,7 @@ import * as T from 'three'
 import { buildDayWorld, createCompanion, createRideVignette } from '../src/world/index.js'
 import { findStandPoint, nearestInteractable, nearestView, resolveMove, PLAYER_RADIUS } from '../src/game/controller.js'
 import { DynamicSign, surface } from '../src/world/materials.js'
+import { checkout } from '../src/world/machines.js'
 
 const ids = [
   'tpe_checkin tpe_security skip_airport kix_immigration kix_baggage kix_customs board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
@@ -444,4 +445,63 @@ test('ride consumes skip keys and cleans up on day changes', async t => {
     assert.equal(frames.size, 0)
     assert.ok(events.dispatchEvent(new Event('keydown', { cancelable: true })))
   }
+})
+
+test('batching keeps every rounded part at its own size', () => {
+  // 以前免稅櫃台上的衣服會被換成櫃台外殼的大小，變成一大塊白盒子
+  const surfaceArea = root => {
+    const [a, b, c] = [0, 1, 2].map(() => new T.Vector3()), m = new T.Matrix4()
+    let total = 0
+    root.updateMatrixWorld(true)
+    root.traverse(o => {
+      if (!o.isMesh) return
+      const pos = o.geometry.attributes.position, idx = o.geometry.index
+      for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
+        m.copy(o.matrixWorld)
+        if (o.isInstancedMesh) { const i = new T.Matrix4(); o.getMatrixAt(k, i); m.multiply(i) }
+        for (let i = 0; i < (idx ?? pos).count; i += 3) {
+          [a, b, c].forEach((v, j) => v.fromBufferAttribute(pos, idx ? idx.getX(i + j) : i + j).applyMatrix4(m))
+          total += b.sub(a).cross(c.sub(a)).length() / 2
+        }
+      }
+    })
+    return total
+  }
+  const w = buildDayWorld(6), fresh = checkout()
+  const counter = w.interactables.find(i => i.id === 'd6_taxfree_register').mesh
+  assert.ok(Math.abs(surfaceArea(counter) / surfaceArea(fresh) - 1) < .001)
+  w.dispose()
+})
+test('skies are dark only after sunset', () => {
+  const dark = c => new T.Color(c).getHSL({}).l < .35
+  const found = []
+  for (let day = 1; day <= 7; day++) {
+    const w = buildDayWorld(day)
+    found.push(...w.zones.filter(z => dark(z.sky.background)).map(z => z.id))
+    w.dispose()
+  }
+  assert.deepEqual(found, ['d1_kix_arrival', 'd1_osaka_umeda', 'd2_hidanosato', 'd5_osaka_arrival', 'd7_return_cabin'])
+})
+
+test('Umeda street has buildings on every side and none of them casts shadows', () => {
+  const w = buildDayWorld(1), zone = w.zones.find(z => z.id === 'd1_osaka_umeda')
+  const root = w.group.getObjectByName('zone-d1_osaka_umeda'), walls = []
+  root.traverse(o => { if (o.name.startsWith('facade-')) walls.push(o) })
+  assert.ok(walls.length >= 4)
+  assert.ok(walls.every(o => !o.castShadow))
+  root.updateMatrixWorld(true)
+  const { minX, maxX, minZ, maxZ } = zone.bounds, near = { n: 0, s: 0, w: 0, e: 0 }
+  for (const o of walls) {
+    if (o.parent.name.startsWith('backdrop')) continue
+    const p = o.geometry.attributes.position, [ox, oz] = zone.offset
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + ox, z = p.getZ(i) + oz
+      if (x < minX && x > minX - 12) near.w++
+      if (x > maxX && x < maxX + 12) near.e++
+      if (z < minZ && z > minZ - 12) near.n++
+      if (z > maxZ && z < maxZ + 12) near.s++
+    }
+  }
+  assert.ok(Object.values(near).every(Boolean), JSON.stringify(near))
+  w.dispose()
 })

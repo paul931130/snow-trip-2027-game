@@ -1,21 +1,22 @@
 import * as T from 'three'
-import { createFigure } from './people.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { portrait, stridePose, createFigure } from './people.js'
 
-// Local +Z is the face. Each doll owns its shared shapes and cloth palette.
+// Local +Z is forward. Keep removable clothing separate from the permanent face.
 export function createCompanion(initialAppearance = {}) {
   const group = new T.Group()
   group.name = '旅伴'
   const shapes = new Set()
   const palette = new Map()
-  const sphere = new T.SphereGeometry(1, 16, 12)
+  const sphere = new T.SphereGeometry(1, 12, 8)
   const cube = new T.BoxGeometry()
-  const skin = 0xffd5b1, hair = 0x382432, ink = 0x241927, rose = 0xef796a
-  const wool = 0x257478, shadow = 0x164256, cream = 0xffeed2, gold = 0xffbd53
+  const skin = 0xe8b494, hair = 0x382432, ink = 0x241927, rose = 0xb95853
+  const wool = 0x215e62, shadow = 0x164256, cream = 0xffeed2, gold = 0xffbd53
   const plum = 0x942347, silk = 0xc94160, boot = 0x633e38
 
   function cloth(color) {
     if (!palette.has(color)) palette.set(color, new T.MeshStandardMaterial({
-      color, roughness: color === gold ? .34 : .8, metalness: color === gold ? .45 : 0
+      color, roughness: color === gold ? .42 : .97, metalness: color === gold ? .45 : 0
     }))
     return palette.get(color)
   }
@@ -52,7 +53,7 @@ export function createCompanion(initialAppearance = {}) {
   }
 
   const body = joint(group, 'stride')
-  const head = joint(body, 'head', 0, 1.335, .014)
+  const head = joint(body, 'head', 0, 1.405, .002)
   const coat = joint(body, 'coat')
   const kimono = joint(body, 'wearingKimono')
   const hat = joint(head, 'hasBeanie')
@@ -60,25 +61,32 @@ export function createCompanion(initialAppearance = {}) {
   const collar = joint(body, 'hasThermal')
   const socks = joint(body, 'hasSocks')
   const pin = joint(head, 'kanzashi')
-  const eyes = joint(head, 'blink', 0, -.02, .235)
   const limbs = []
-
-  oval(head, hair, 0, .034, -.041, .32, .315, .285)
-  oval(head, skin, 0, -.012, .028, .29, .263, .253)
-  oval(head, hair, 0, .175, .054, .297, .165, .236)
-  for (const s of [-1, 1]) {
-    oval(head, skin, s * .28, -.056, 0, .052, .064, .052)
-    oval(head, gold, s * .302, -.108, .038, .014, .024, .014)
-    oval(head, hair, s * .263, .024, .109, .047, .183, .073).rotation.z = s * .17
-    oval(head, hair, s * .117, .162, .207, .155, .074, .073).rotation.z = s * -.46
-    oval(eyes, ink, s * .108, 0, .028, .031, .047, .019)
-    oval(eyes, 0xffffff, s * .108 - .008, .016, .045, .01, .012, .005)
-    oval(head, hair, s * .11, .054, .258, .043, .009, .01).rotation.z = s * -.12
-    oval(head, 0xff9985, s * .165, -.081, .224, .046, .021, .012).rotation.y = s * .62
+  const portraitParts = portrait(skin,hair,true,null)
+  const faceMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:.95})
+  palette.set('portrait',faceMaterial)
+  const face = mergeGeometries(portraitParts)
+  portraitParts.forEach(p=>p.dispose())
+  shapes.add(face)
+  attach(head,new T.Mesh(face,faceMaterial),0,0,0).castShadow = true
+  const eyes = joint(head,'blink',0,.125,.097)
+  for (const s of [-1,1]) {
+    oval(eyes,skin,s*.03,0,0,.015,.009,.003)
+    oval(head,gold,s*.08,.086,.013,.005,.01,.005)
   }
-  const smile = new T.QuadraticBezierCurve3(new T.Vector3(-.042,-.092,.266),
-    new T.Vector3(0,-.132,.264), new T.Vector3(.042,-.092,.266))
-  part(head, new T.TubeGeometry(smile, 10, .006, 6), ink, 0, 0, 0)
+
+  // Resize accessories in their own coordinate systems; attachment targets
+  // and equipment visibility names remain unchanged across outfit switches.
+  for (const piece of [hat,pin]) {
+    piece.scale.set(.29,.29,.33)
+    piece.position.set(0,.148,0)
+  }
+  for (const piece of [coat,scarf,collar]) {
+    piece.scale.set(.73,.96,.72)
+    piece.position.y=.358
+  }
+  kimono.scale.set(.77,1.335,.69)
+  kimono.position.y=-.087
   oval(pin, hair, -.095, .226, -.194, .174, .147, .155)
   strip(pin, gold, -.243, .19, .096, .013, .3, .013).rotation.z = .5
   flower(pin, -.271, .144, .169, .055, cream)
@@ -130,36 +138,65 @@ export function createCompanion(initialAppearance = {}) {
   flower(kimono, 0, .735, .198, .019, silk)
 
   for (const s of [-1, 1]) {
-    const leg = joint(body, 'hip', s * .107, .494)
-    const knee = joint(leg, 'knee', 0, -.217)
-    oval(leg, shadow, 0, -.124, 0, .082, .166, .085)
-    oval(knee, shadow, 0, -.085, 0, .069, .143, .074)
-    const shoe = oval(knee, boot, 0, -.205, .032, .086, .072, .137)
-    const tabi = joint(knee, 'tabi')
-    oval(tabi, cream, 0, -.205, .032, .081, .068, .13)
-    for (const edge of [-1, 1]) {
-      strip(tabi, plum, edge * .036, -.154, .085, .019, .018, .122).rotation.set(.32, -edge * .58, 0)
+    const thigh=joint(body,'hip',s*.081,.851)
+    const shin=joint(thigh,'knee',0,-.397)
+    const trouser=joint(thigh,'trouser')
+    weave(trouser,shadow,1,[-.417,.059],[-.35,.064],[-.19,.077],[-.05,.084],[0,.079])
+    const calf=joint(shin,'calf')
+    weave(calf,shadow,1,[-.383,.052],[-.225,.058],[-.095,.069],[0,.059])
+    oval(calf,shadow,0,0,0,.059,.059,.059)
+    const shoe=joint(shin,'boot')
+    oval(shoe,boot,0,-.39,.033,.054,.053,.112)
+    oval(shoe,boot,0,-.349,0,.057,.074,.062)
+    const tabi=joint(shin,'tabi')
+    oval(tabi,cream,0,-.371,.029,.052,.063,.114)
+    for(const edge of [-1,1]) {
+      strip(tabi,plum,edge*.023,-.342,.083,.013,.012,.098).rotation.set(.32,-edge*.58,0)
     }
-    oval(knee, ink, 0, -.244, .035, .09, .031, .139)
-    const cuff = joint(socks, 'bootCuff')
-    oval(cuff, boot, 0, -.154, 0, .09, .102, .096)
-    oval(cuff, cream, 0, -.087, 0, .097, .043, .1)
-    const arm = joint(body, 'shoulder', s * .215, .955)
-    arm.rotation.z = s * .152
-    const sleeve = joint(arm, 'sleeve')
-    oval(sleeve, wool, 0, -.117, 0, .084, .186, .09)
-    oval(sleeve, shadow, 0, -.262, .016, .079, .057, .083)
-    const drape = joint(arm, 'furisode')
-    oval(drape, silk, 0, -.182, 0, .102, .284, .142)
-    oval(drape, plum, 0, -.393, 0, .078, .061, .107)
-    flower(drape, 0, -.22, .142, .028, cream)
-    const hand = oval(arm, skin, 0, -.327, .031, .06, .074, .062)
-    const mitten = joint(arm, 'mitten')
-    oval(mitten, rose, 0, -.333, .031, .071, .085, .073)
-    oval(mitten, rose, -s * .04, -.313, .088, .032, .047, .039)
-    oval(mitten, cream, 0, -.276, .018, .08, .027, .084)
-    limbs.push({ s, arm, leg, knee, cuff, sleeve, drape, hand, mitten, shoe, tabi })
+    oval(shin,ink,0,-.43,.032,.057,.024,.115)
+    const cuff=joint(socks,'bootCuff')
+    oval(cuff,boot,0,-.309,0,.065,.093,.07)
+    oval(cuff,cream,0,-.265,0,.068,.022,.073)
+    const arm=joint(body,'shoulder',s*.15,1.275)
+    arm.rotation.z=s*.132
+    const sleeve=joint(arm,'sleeve')
+    oval(sleeve,wool,0,-.125,0,.06,.165,.068)
+    oval(sleeve,wool,-s*.02,-.02,0,.062,.05,.07)
+    oval(sleeve,wool,0,-.352,.024,.055,.164,.06).rotation.x=-.18
+    oval(sleeve,shadow,0,-.479,.047,.046,.028,.049)
+    const drape=joint(arm,'furisode')
+    oval(drape,silk,0,-.248,.022,.081,.336,.12)
+    oval(drape,plum,0,-.501,.026,.065,.095,.114)
+    flower(drape,0,-.35,.14,.03,cream)
+    const hand=oval(arm,skin,0,-.527,.061,.033,.056,.037)
+    const mitten=joint(arm,'mitten')
+    oval(mitten,rose,0,-.533,.061,.044,.062,.051)
+    oval(mitten,rose,-s*.032,-.516,.089,.016,.033,.021)
+    oval(mitten,cream,0,-.485,.048,.049,.018,.055)
+    limbs.push({s,arm,thigh,shin,cuff,sleeve,drape,hand,mitten,shoe,tabi,trouser,calf})
   }
+
+  // Fixed fabric details can move together with the parent. Never merge a
+  // child with a different visibility switch or a moving skeletal joint.
+  function stitch(parent) {
+    const byMaterial=new Map()
+    for(const part of parent.children) {
+      if(!part.isMesh) continue
+      if(!byMaterial.has(part.material)) byMaterial.set(part.material,[])
+      byMaterial.get(part.material).push(part)
+    }
+    for(const [material,parts] of byMaterial) {
+      if(parts.length<2) continue
+      const geometry=mergeGeometries(parts.map(part=>{
+        part.updateMatrix()
+        part.removeFromParent()
+        return part.geometry.clone().applyMatrix4(part.matrix)
+      }))
+      shapes.add(geometry)
+      attach(parent,new T.Mesh(geometry,material),0,0,0).castShadow=true
+    }
+  }
+  for(const layer of [hat,coat,tail,pin,kimono,...limbs.map(l=>l.drape)]) stitch(layer)
 
   const appearance = {}
   function setAppearance(opts = {}) {
@@ -170,7 +207,9 @@ export function createCompanion(initialAppearance = {}) {
     for (const gear of [collar, hat, scarf, socks]) {
       gear.visible = coat.visible && !!appearance[gear.name]
     }
-    for (const { sleeve, drape, hand, mitten, shoe, tabi } of limbs) {
+    for (const { sleeve, drape, hand, mitten, shoe, tabi, trouser, calf } of limbs) {
+      trouser.visible = coat.visible
+      calf.visible = coat.visible
       shoe.visible = coat.visible
       tabi.visible = kimono.visible
       sleeve.visible = coat.visible
@@ -226,25 +265,29 @@ export function createCompanion(initialAppearance = {}) {
     const da = facing - group.rotation.y
     group.rotation.y += Math.atan2(Math.sin(da), Math.cos(da)) * k
     placed = true
-    const swing = Math.sin(phase) * stride * (kimono.visible ? .17 : .48)
-    body.position.y = .032 * stride * Math.sin(phase) ** 2
-    head.rotation.z = .037 * Math.sin(elapsed * 1.85)
-    head.position.y = 1.335 + .005 * Math.sin(elapsed * 2.7)
-    eyes.scale.y = Math.min(1, .06 + Math.abs(elapsed % 3.7 - 3.42) * 12)
-    tail.rotation.z = -.15 + swing * .24
-    for (const { s, arm, leg, knee, cuff } of limbs) {
-      arm.rotation.x = -s * swing - .085
-      leg.rotation.x = s * swing
-      knee.rotation.x = Math.max(0, -s * Math.cos(phase)) * stride * .42
-      cuff.position.copy(knee.position).applyQuaternion(leg.quaternion).add(leg.position)
-      cuff.quaternion.multiplyQuaternions(leg.quaternion, knee.quaternion)
+    const pace = stride*(kimono.visible ? .34 : 1)
+    const swing = Math.sin(phase)*pace
+    body.position.y = -.031*pace*Math.sin(phase)**2
+    body.rotation.y = -.055*swing
+    body.position.x = .013*pace*Math.cos(phase)
+    head.rotation.y = .093*Math.sin(elapsed*.86)
+    head.rotation.z = .023*Math.sin(elapsed*1.13)
+    head.rotation.x = -.061+.012*Math.cos(phase*2)*stride
+    head.position.y = 1.405+.0028*Math.sin(elapsed*2.3)
+    eyes.scale.y = Math.max(.001,1-Math.abs(elapsed%3.7-3.42)*14)
+    tail.rotation.z = -.09+swing*.14
+    stridePose(limbs,pace,phase)
+    for (const { s, arm, thigh, shin, cuff } of limbs) {
+      arm.rotation.x = s*swing*.33-.044+.02*Math.sin(elapsed*1.3)
+      cuff.position.copy(shin.position).applyQuaternion(thigh.quaternion).add(thigh.position)
+      cuff.quaternion.multiplyQuaternions(thigh.quaternion, shin.quaternion)
     }
     if (realistic) figure.pose(stride, phase, elapsed)
   }
   return {
     group, update, setAppearance, setRealistic,
     getAnchorWorldPosition(target = new T.Vector3()) {
-      return head.localToWorld(target.set(0, hat.visible ? .62 : .48, 0))
+      return head.localToWorld(target.set(0, hat.visible ? .396 : .35, 0))
     },
     dispose() {
       group.removeFromParent()

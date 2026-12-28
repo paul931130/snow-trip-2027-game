@@ -199,8 +199,15 @@ export function companionAnchor(world, player, yaw) {
   const spots = COMPANION_SPOTS.map(([right, forward]) => ({
     x: player.x + c * right - s * forward, z: player.z - s * right - c * forward
   }))
-  const spot = spots.find(p => isFree(world, p.x, p.z) &&
-    Math.abs(world.getGroundHeight(p.x, p.z) - player.y) < 1.2) ?? spots.at(-1)
+  // 中間隔著牆或玻璃的位置不能站，旅伴才不會跑到窗外
+  const open = p => {
+    for (let i = 1; i <= 7; i++) {
+      const x = player.x + (p.x - player.x) * i / 7, z = player.z + (p.z - player.z) * i / 7
+      if (!isFree(world, x, z, 0.3)) return false
+    }
+    return isFree(world, p.x, p.z) && Math.abs(world.getGroundHeight(p.x, p.z) - player.y) < 1.2
+  }
+  const spot = spots.find(open) ?? spots.at(-1)
   const dx = spot.x - player.x, dz = spot.z - player.z
   const k = COMPANION_REACH / Math.hypot(dx, dz)
   return { spot, position: { x: spot.x - dx * k, y: player.y, z: spot.z - dz * k }, yaw: Math.atan2(dx, dz) - COMPANION_ANGLE }

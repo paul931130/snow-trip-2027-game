@@ -202,7 +202,7 @@ export function checkout() {
   const g=group('tax-free')
   for(const s of sides) {
     const x=s*1.21
-    register(g,x,s<0?0xb13739:blue,s<0?'消耗品｜密封':'服飾｜一般物品')
+    register(g,x,s<0?0xb13739:blue,s<0?'消耗品｜藥妝零食':'服飾｜一般物品')
     rod(g,ink,[s*2.13,1,-.62],[s*2.13,2.513,-.62],.034)
     if(s<0) for(let i=0;i<4;i++){
       const px=x-.84+.196*i
@@ -233,7 +233,7 @@ export function baggage() {
   for(let i=0;i<6;i++) shell(bag,0xff9856,.704+i*.138,1,.299,.05,.75,.047)
   box(bag,milk,1.313,1,.33,.12,1,.013)
   for (const s of sides) rod(g,ink,[s*2.25,0,-.83],[s*2.25,3.18,-.83],.06)
-  panel(g,'A　國際線　CHECK-IN',0,2.911,-.809,4.88,.709,blue)
+  panel(g,'A　國際線　CHECK-IN',0,2.911,-.7,4.88,.709,blue)
   g.setVisualState = ({completed}) => { if(completed!==undefined) bag.visible=!completed }
   return g
 }
