@@ -1,3 +1,4 @@
+import { departureHall, boardingLounge } from '../kixReturn.js'
 import { MeshPhysicalMaterial } from 'three'
 import { box, rod, ball, glow } from '../materials.js'
 import { terminal, baggage, machine, sign } from '../landmarks.js'
@@ -11,6 +12,7 @@ export default function day7(ctx){
     offset:[0,0], minX:-16,maxX:16,minZ:-28,maxZ:8,spawn:[0,4,0],
     snowy:false,backdrop:'airport-bay'
   })
+  departureHall(group)
   put(terminal(),0,-7).scale.x=16/13
   for(const x of [-16,16]) solid(x,-7,.34,40,'帷幕牆')
   const glass=new MeshPhysicalMaterial({color:0xaad9fc,transparent:true,opacity:.16,depthWrite:false})
@@ -67,5 +69,6 @@ export default function day7(ctx){
     flightSub:'走進空橋登機 → 22:30 返抵桃園',seatId:'d7_return_flight',
     seatLabel:'入座靠窗座位 14A（起飛返台）'
   })
+  boardingLounge(z1.group)
   z1.npc('staff',-4.2,-.5)
 }
