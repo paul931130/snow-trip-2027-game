@@ -63,6 +63,21 @@ export function sanmachi(text,id) {
     for(let k=-11;k<=11;k++) box(wood,k*.27,y-.1,z,.08,.12,d-.07,a)
   }
   for(let i=0;i<8;i++) box(wood,0,top+i*.1,0,6.09,.11,4.89-i*.61)
+  // Packed snow overhanging the lower canopy and upper roof.
+  for(let j=-8;j<=8;j++) {
+    const x=j*.35, h=.14+.09*Math.sin(j*5+id)
+    for(const [y,z] of [[top+.19,2.51],[3.00,2.92]])
+      add('round',snow,x,y,z,.59,.18+h,.35)
+  }
+  for(const d of [-1,1]) {
+    box(0x2c2523,d*2.82,1.48,2.29,.084,2.82,.091)
+    for(let k=0;k<6;k++) box(wood,d*1.91,.55+k*.083,2.35,1.63,.051,.11)
+  }
+  // Small wood signs stand perpendicular to the dark facades, beneath the eaves.
+  const side=id%2 ? -1 : 1
+  box(wood,side*1.32,2.62,2.53,.087,.082,.74)
+  box(0xa27749,side*1.32,2.16,2.58,.08,.73,.48)
+  sign(shop,sake?'酒':text.charAt(0),side*1.374,2.17,2.58,.42,.61,0x523521,0xffdfaa,side*Math.PI/2)
   sign(shop,text,0,2.54,2.44,2.27,.41,0x42281a,0xffe3ab)
   if(sake) {
     box(frame,-1.88,2.61,2.52,.05,.56,.05)
@@ -85,7 +100,24 @@ export function sanmachi(text,id) {
 
 export function winterStreet(group) {
   const {box,add,finish}=kit(group)
-  box(0x59565a,13.85,.002,-26.5,5.28,.004,19.48)
+  // Darkened slush, wheel tracks and granular snow along the drains.
+  const road=paint(256,1024,c=>{
+    c.fillStyle='#5a5a5f'; c.fillRect(0,0,256,1024)
+    for(let i=0;i<5500;i++) {
+      const x=(i*155.79)%256, y=(i*217.24)%1024, side=Math.abs(x-128)
+      const edge=77+4*Math.sin(y*.045)+6*Math.sin(y*.123)
+      c.fillStyle=side>edge?'#dee4ebbd':Math.abs(side-43)<9?'#24262b48':i%2?'#828c9744':'#333b4139'
+      c.fillRect(x,y,1+Math.abs(Math.sin(i*9))*6,2+18*Math.abs(Math.cos(i*11)))
+    }
+    for(let i=0;i<140;i++) {
+      c.fillStyle='#c1c9cd27'
+      c.fillRect(56+i*177.52%123,13+i*161.71%988,3+7*Math.sin(i),1.5)
+    }
+  })
+  const lane=new T.Mesh(new T.PlaneGeometry(5.28,19.48),new T.MeshStandardMaterial({map:road,roughness:.27}))
+  lane.rotation.x=-Math.PI/2
+  lane.position.set(13.85,.005,-26.5)
+  group.add(lane)
   for(const s of [-1,1]) {
     const x=13.85+s*2.03
     box(0x203841,x,.008,-26.35,.36,.008,19.04)
@@ -128,6 +160,19 @@ export function frozenPond() {
       light.addColorStop(0,'#ffd692'); light.addColorStop(.32,'#b37548bc'); light.addColorStop(1,'#d0784400')
       c.fillStyle=light; c.fillRect(-250,-250,500,500); c.restore()
     }
+    // Fragmented reflections of the two rear gables and warm window rows.
+    for(const side of [-1,1]) {
+      for(let y=0;y<165;y+=2) {
+        const center=256+side*152+7*Math.sin(y*4.72)
+        const width=(165-y)*.48
+        c.fillStyle=y<65?'#d79b5ca1':'#edc48187'
+        c.fillRect(center-width,y+57,width*2,1.6)
+        if(y%10<8) {
+          c.fillStyle='#ffdd88bc'
+          for(let k=-2;k<=2;k++) c.fillRect(center+k*width*.36,y+57,width*.135,1.5)
+        }
+      }
+    }
     for(let i=0;i<3500;i++) {
       const x=(i*179.13)%512,y=256+251*Math.sin(i*11.839)
       c.fillStyle=i%2?'#c1d7fb23':'#13193134'
@@ -151,9 +196,34 @@ export function frozenPond() {
 export function mountainVillage(group) {
   const {add,box,finish}=kit(group)
   const snow=0xdde8ff, trunk=0x3c2d2b
+  // Cold blue snow with amber spill near the original lamps. Keep the
+  // lighting baked in a local surface so background brightness stays stable.
+  const floor=group.children.find(p=>p.material?.name==='snow' && p.geometry?.type==='BoxGeometry')
+  if(floor) {
+    const snowMap=paint(512,640,c=>{
+      c.fillStyle='#627998'; c.fillRect(0,0,512,640)
+      for(let i=0;i<12000;i++) {
+        c.fillStyle=i%2?'#e3edff18':'#26345016'
+        c.fillRect(i*79.157%512,i*139.543%640,2,1)
+      }
+      for(const s of [-1,1]) {
+        for(let i=0;i<8;i++) {
+          const x=256+s*6*512/44, z=(17+i*1.9)*640/58
+          const tint=c.createRadialGradient(x,z,0,x,z,21)
+          tint.addColorStop(0,'#ffce83'); tint.addColorStop(1,'#ffcc8100')
+          c.fillStyle=tint; c.fillRect(x-21,z-21,42,42)
+        }
+      }
+    })
+    floor.material=new T.MeshBasicMaterial({map:snowMap})
+  }
   // A rising forest beyond the walkable perimeter, framing the pond and gate.
   for(let i=0;i<92;i++) {
-    const a=i*2.4, r=30+5*Math.sin(i*5), x=r*Math.cos(a), z=-17+(r+8)*Math.sin(a)
+    // Intersect a radial ray with an expanded rectangle. Even the full hill
+    // footprint (5.5 by 6 m radii) stays clear of the playable corners.
+    const a=i*2.4, c=Math.cos(a), s=Math.sin(a)
+    const r=1/Math.max(Math.abs(c)/24,Math.abs(s)/31.5)+2.5*(1+Math.sin(i*5))
+    const x=r*c, z=-17+r*s
     const h=6+3*Math.cos(i*9)+6*Math.abs(Math.sin(a))
     add('round',0x29374e,x,-2,z,11,h,12)
     box(trunk,x,h*.31,z,.32,h*.68,.32)
@@ -172,6 +242,18 @@ export function mountainVillage(group) {
       box(0x242332,x,.98,z,.46,.08,.46)
       add('round',snow,x,1.04,z,.55,.21,.55)
       add('round',snow,x,.04,z,.62,.32,.53)
+    }
+    // Leafless branches, entirely over the existing back wall.
+    for(let k=0;k<4;k++) {
+      const x=s*(4.92+k*3.76), h=3.5+1.3*Math.sin(k*2)
+      box(trunk,x,h/2,-29,.14,h,.14)
+      for(let j=0;j<8;j++) {
+        const d=j%2 ? 1 : -1
+        const y=h*(.46+.063*j)
+        box(trunk,x+d*.33,y+.49,-29,.069,1.23,.077,0,-d*.59)
+        box(snow,x+d*.37,y+.55,-28.96,.037,.84,.034,0,-d*.59)
+        box(trunk,x+d*.57,y+1.15,-29,.037,.54,.045,0,d*.4)
+      }
     }
     for(let i=0;i<16;i++) {
       const x=s*(3.55+i*.94),z=-28.78
