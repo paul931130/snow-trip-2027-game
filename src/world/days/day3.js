@@ -157,6 +157,9 @@ export default function day3(ctx) {
   for(const [x,z,yaw] of [[7.8,-28,-1.42],[7.4,-36.5,-1.78],[8,-47,-1.33],
     [-7,-55,1.31],[6,-56,-1.66],[-7,-65,1.52],[13,-5,-.64],[-6,2,2.91]]) {
     const house=put(farmhouse(houseIndex++),x,z,7,7,yaw)
+    // A snowy eave reaches 3.65 m locally. Fit its rotated square inside the 7 m lot.
+    const fit=3.49/(3.65*(Math.abs(Math.cos(yaw))+Math.abs(Math.sin(yaw))))
+    house.scale.x=house.scale.z=fit
     // 展望台正前方兩棟壓低，站在台上才看得到後面的聚落
     if(z===-55 || z===-56) house.scale.y=.74
     if(z===-28) sign(house,'和田家',0,2.22,3.15,1.4,.44,0x523727)

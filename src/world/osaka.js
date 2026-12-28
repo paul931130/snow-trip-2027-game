@@ -29,7 +29,9 @@ export function osakaStreet(zone) {
   const signs = boards(group, '大阪招牌', { density: 120 })
 
   // —— 梅田地下連絡通道 ——
-  floorFinish(group, { z: -.75, w: 52, d: 20.5, tile: [5, 5], color: 0x6b645a, roughness: .36, shine: .1,
+  // Both finishes share the larger arcade reflection backing and meet at z = -11.
+  const y = .0065
+  floorFinish(group, { y, backing: false, z: -.75, w: 52, d: 20.5, tile: [5, 5], color: 0x6b645a, roughness: .36, shine: .1,
     draw: c => {
       speckle(c, 9000, '#ffffff18', '#00000026')
       c.strokeStyle = '#463f37'; c.lineWidth = 2
@@ -87,7 +89,7 @@ export function osakaStreet(zone) {
   }, s * (8.4 + k * 3), 3.55, -10.54, 2.8, .56, { scale: .7 })
 
   // —— 心齋橋筋拱廊 ——
-  floorFinish(group, { z: -37, w: 52, d: 52, tile: [6, 6], color: 0x66645f, roughness: .5, shine: .06,
+  floorFinish(group, { y, z: -37, w: 52, d: 52, tile: [6, 6], color: 0x66645f, roughness: .5, shine: .06,
     draw: c => {
       speckle(c, 7000, '#ffffff12', '#00000020'); joints(c, 85.33, 42.67, '#4b4945', 2, 42.67)
       fill(c, '#7d6f5e', 0, 0, 512, 30); fill(c, '#46423e', 0, 30, 512, 4)

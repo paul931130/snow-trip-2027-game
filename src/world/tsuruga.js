@@ -70,7 +70,17 @@ export function seafoodShop(index) {
     for(const s of [-1,1]) block(cream,x+s*.354,1.15,.38,.04,.13,1.25,.13)
     block(0xffcc54,x,1.06,1.055,.4,.18,.02)
     for(let j=-2;j<=2;j++) block(ink,x+j*.058,1.06,1.07,.032,.09,.01)
-    if(index===2 || (index===1 && i<0)) {
+    if(index===1 && i>=0) {
+      // 海鮮丼 at the interactive brunch counter.
+      for(const z of [.09,.62]) {
+        const y=1.29-.13*z
+        oval(0x621b11,x,y,z,.49,.26,.49)
+        oval(cream,x,y+.075,z,.46,.18,.46)
+        for(let k=-1;k<=1;k++)
+          block([0xbe2b24,0xeb8041,0xd4ae4d][k+1],x+k*.106,y+.161,z,.11,.064,.28,.07,-.33,-.04)
+        oval(0x539344,x+.112,y+.2,z+.116,.076,.071,.07)
+      }
+    } else if(index===2 || index===1) {
       for(const z of [.12,.68]) {
         const y=1.26-.13*z
         oval(0xc92e19,x,y,z,.32,.155,.27)
@@ -134,7 +144,7 @@ export function tsurugaHall(zone) {
 
   for (let z = 8; z >= -32; z -= 4) {
     for (const s of [-1, 1]) {
-      solid(s * 14, z, .5, .5, '柱')
+      solid(s * 14.42, z, 1.38, .53, '柱')
       slab(granite, s * 14.42, 1, z, 1.35, 2, .5)
       slab(0x8b8f93, s * 14.42, .09, z, 1.38, .18, .53, { kind: 'gloss' })
       slab(seam, s * 14.42, 3.4, z, 1.35, 2.8, .48)
@@ -157,19 +167,19 @@ export function tsurugaHall(zone) {
   for (let z = 8; z >= -32; z -= 1.333) slab(0x8f9394, -15.12, 2.5, z, .16, 3.7, .09)
   for (const y of [.35, 3.05, 4.1]) slab(0x8f9394, -15.12, y, -12, .18, y < 1 ? .7 : .09, 40)
   slab(0xa7a59f, 15.12, 3, -12, .14, 6, 40)
-  slab(granite, 15.03, 1, -12, .05, 2, 40)
+  slab(granite, 15.065, 1, -12, .05, 2, 40)
   slab(0x111215, 15, 2.55, -12, .08, .42, 40)
   for (let z = 6; z > -32; z -= 4) {
     slab(0x6d6b66, 15.03, 3.4, z, .02, 5.2, .02)
-    lamp(0xe9e4d2, 14.97, 1.55, z - 2, .02, 1, 1.7, { gain: .62 })
+    lamp(0xe9e4d2, 15.02, 1.55, z - 2, .02, 1, 1.7, { gain: .62 })
   }
   // 盡頭：黑色石牆與紅磚格柵
-  slab(granite, 0, 3.4, -32.05, 30, 6.8, .2)
+  slab(granite, 0, 3.4, -32.22, 30, 6.8, .2)
   signs.add((c, w, h) => {
     fill(c, '#241012', 0, 0, w, h)
     for (let row = 0; row < 14; row++) for (let i = -1; i < 26; i++) fill(c, (i + row) % 3 ? '#74352b' : '#5f2a24', (i + row % 2 * .5) * w / 26, (row + .2) * h / 14, w / 26 * .55, h / 14 * .55)
-  }, 3.4, 1.65, -31.93, 11, 3, { scale: .5 })
-  for (let x = -12; x <= 12; x += 6) lamp(0xffdca4, x, 4.9, -31.92, 1.1, .5, .02, { gain: .32 })
+  }, 3.4, 1.65, -32.10, 11, 3, { scale: .5 })
+  for (let x = -12; x <= 12; x += 6) lamp(0xffdca4, x, 4.9, -32.09, 1.1, .5, .02, { gain: .32 })
   slab(0xa7a59f, 0, 3.4, 8.2, 30, 6.8, .2)
 
   // 「1F 特急月台」：雷鳥號停在玻璃隔間後面，範圍等於原本的車廂碰撞體

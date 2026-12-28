@@ -180,13 +180,13 @@ export function karasakiPine(tree,{poles=[],extra=40}={}) {
   }
   for(let i=0;i<extra;i++) {
     const a=i/extra*Math.PI*2, r=2.1+1.1*roll()
-    line([.08*Math.cos(a),8.3,.08*Math.sin(a)],[r*Math.cos(a),2.1+roll()*.7,r*.86*Math.sin(a)],.013,i%3?0xa8966f:0x8e7f60)
+    line([.08*Math.cos(a),8.3,.08*Math.sin(a)],[r*Math.cos(a),2.6+roll()*.7,r*.86*Math.sin(a)],.013,i%3?0xa8966f:0x8e7f60)
   }
   for(const [x,z,h] of poles) {
     line([x,0,z],[x,h,z],.07,0x5d5346)
     for(let i=0;i<22;i++) {
       const a=i/22*Math.PI*2, r=1.05+roll()*.35
-      line([x+.05*Math.cos(a),h-.15,z+.05*Math.sin(a)],[x+r*Math.cos(a),1.9+roll()*.5,z+r*.85*Math.sin(a)],.012,i%3?0xa8966f:0x8e7f60)
+      line([x+.05*Math.cos(a),h-.15,z+.05*Math.sin(a)],[x+r*Math.cos(a),2.4+roll()*.5,z+r*.85*Math.sin(a)],.012,i%3?0xa8966f:0x8e7f60)
     }
   }
   distant(instances(tree,new T.CylinderGeometry(1,1,1,5),new T.MeshStandardMaterial({roughness:.95}),ropes,'細雪吊'))
@@ -198,7 +198,7 @@ export function karasakiPine(tree,{poles=[],extra=40}={}) {
 export function sidePine(tree,s) {
   karasakiPine(tree,{extra:34})
   combine(tree,tree.children.filter(o=>o.name==='雪吊縄'),'雪吊・側松')
-  tree.scale.set(s>0?.92:.84,s>0 ? .8 : .9,.82)
+  tree.scale.set(s>0?.92:.84,1,.82)
   return tree
 }
 

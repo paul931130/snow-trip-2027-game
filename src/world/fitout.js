@@ -112,7 +112,7 @@ export function bake(root) {
 }
 
 /** 自訂地磚。shine 時地板微透，看得到燈具倒影，原本的底板沉到下面。 */
-export function floorFinish(group, { x = 0, z, w, d, tile = [4, 4], color, draw, roughness = .42, shine = 0, y = .003 }) {
+export function floorFinish(group, { x = 0, z, w, d, tile = [4, 4], color, draw, roughness = .42, shine = 0, y = .003, backing = true }) {
   const map = paint(512, 512, c => { c.fillStyle = hex(color); c.fillRect(0, 0, 512, 512); draw?.(c) })
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.repeat.set(w / tile[0], d / tile[1])
@@ -126,7 +126,7 @@ export function floorFinish(group, { x = 0, z, w, d, tile = [4, 4], color, draw,
   mesh.position.set(x, y, z)
   mesh.receiveShadow = true
   mesh.renderOrder = -1
-  if (shine) {
+  if (shine && backing) {
     const base = group.children.find(o => o.geometry?.type === 'BoxGeometry' && o.scale.y === .32)
     if (base) base.visible = false
     const under = new T.Mesh(new T.PlaneGeometry(w * 7, d * 7), new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(.8), fog: false }))

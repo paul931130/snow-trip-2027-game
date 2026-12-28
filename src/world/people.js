@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // 真人比例（約 7.5 頭身）的人物。每個關節合併成一個 mesh，人多也不增加太多繪製次數。
-const HIP = .9, SHOULDER = .475
+const SHOULDER = .475
 const tint = (geo, color) => {
   const c = new T.Color(color), n = geo.attributes.position.count
   const data = new Float32Array(n * 3)
@@ -106,7 +106,6 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
     return g
   }
   const body = new T.Group()
-  body.position.y = HIP
   root.add(body)
   const face = portrait(skin,hair,longHair,cap)
   // children[0] 固定是頭
@@ -140,7 +139,9 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
   for (const s of [-1, 1]) {
     const thigh = joint(body, s * .085, -.03, 0, taper(pants, 0, -.2, 0, .082, .058, .42))
     const shin = joint(thigh, 0, -.41, 0, oval(pants,0,0,0,.06,.067,.062), taper(pants, 0, -.2, 0, .059, .046, .4), oval(shoes, 0, -.425, .045, .046, .04, .115), slab(shoes, 0, -.452, .045, .086, .02, .23))
-    legs.push({ s, thigh, shin })
+    const geometry = shin.children[0].geometry
+    geometry.computeBoundingBox()
+    legs.push({ s, thigh, shin, bounds: geometry.boundingBox })
     // Fixed hand grips and the sleeve share the shoulder pivot. Bake the
     // relaxed elbow into the sleeve instead of drawing another joint.
     const elbow = s>0 && umbrella ? -1.34 : s>0 && suitcase ? -.122 : -.27
@@ -167,12 +168,21 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
   function pose(stride, phase, time = 0) {
     stride = T.MathUtils.clamp(stride,0,1)
     const swing = Math.sin(phase)*stride
-    body.position.y = HIP - .033*stride*Math.sin(phase)**2
     body.position.x = .012*stride*Math.cos(phase)
     body.rotation.y = -.05*swing
     head.rotation.x = .018+.034*Math.sin(time*.83)+.009*stride*Math.sin(2*phase)
     head.rotation.y = .13*Math.sin(time*.51)*(1-stride*.7)
     stridePose(legs,stride,phase)
+    // Project the shin/shoe box onto Y. Both joints pitch about X, so the
+    // lowest corner switches between heel and toe as the foot rolls.
+    let hip = 0
+    for (const { thigh, shin, bounds } of legs) {
+      const pitch = thigh.rotation.x + shin.rotation.x
+      const kneeY = thigh.position.y + shin.position.y * Math.cos(thigh.rotation.x)
+      const edge = pitch >= 0 ? bounds.max.z : bounds.min.z
+      hip = Math.max(hip, -kneeY - bounds.min.y * Math.cos(pitch) + edge * Math.sin(pitch))
+    }
+    body.position.y = hip
     for(const {s,upper} of arms){
       if(s>0 && umbrella) {
         upper.rotation.x=.08

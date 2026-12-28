@@ -1,6 +1,6 @@
 import { bake } from '../fitout.js'
 import { osakaStreet, displayRack } from '../osaka.js'
-import { Group } from 'three'
+import { Group, Mesh, PlaneGeometry } from 'three'
 import { box, rod, glow, surface } from '../materials.js'
 import { aquarium, notice, checkout, sign, vendingMachine } from '../landmarks.js'
 import { rack, walkInStore } from '../shops.js'
@@ -21,7 +21,7 @@ function coupons(){
 
 export default function day6(ctx){
   const area=ctx.zone({id:'d6_osaka',title:'大阪 Metro → 心斎橋・梅田商店街',offset:[0,0],minX:-22,maxX:22,minZ:-46,maxZ:8,backdrop:'osaka-sunset',sky:{background:0xc9dcea,fogColor:0xc3cdd3}})
-  const {group,put,side,solid,mark,paving,npc}=area
+  const {group,put,side,solid,mark,npc}=area
   for(const s of [-1,1]){
     side(vendingMachine(),s*6,-12,1.5,.9)
     walkInStore(area,s*13,-26,16,14,s<0?'薬  藥妝・化粧品':'冬物  COAT & STYLE',s<0?0xb73548:0x12477a,-s)
@@ -35,7 +35,10 @@ export default function day6(ctx){
   npc('tourist',-3,-26,5)
   npc('tourist',3,-32,4)
   npc('tourist',5,-5,2)
-  paving(1,-5,.52,13)
+  // Single face between the tiles (6.5 mm) and the notice shadow (16 mm).
+  const paving = new Mesh(new PlaneGeometry(.52,13),surface('tenji',1,13/.64))
+  paving.rotation.x = -Math.PI/2
+  put(paving,1,-5,0,0,0,.011)
   const portal=put(aquarium(),-4,-7.5)
   // The passage through the aquarium sign is open between the two pillars.
   for(const x of [-6.62,-1.38]) solid(x,-7.5,.77,.93,'海遊館拱門')

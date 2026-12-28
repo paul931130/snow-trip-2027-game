@@ -228,6 +228,25 @@ export function boardingLounge(group,flight) {
       }
     }
   }
+  // One instanced liner per rectangular opening, 1 cm inside the wall.
+  const frame=new T.Shape()
+  frame.moveTo(-.51,-.29)
+  frame.lineTo(.51,-.29)
+  frame.lineTo(.51,.29)
+  frame.lineTo(-.51,.29)
+  frame.closePath()
+  const opening=new T.Path()
+  opening.absellipse(0,0,.213,.244,0,Math.PI*2,true)
+  frame.holes.push(opening)
+  const windows=new T.InstancedMesh(new T.ShapeGeometry(frame,6),
+    new T.MeshStandardMaterial({color:0xc3cdd9,roughness:.82}),20)
+  windows.name='客艙舷窗內襯'
+  for(let i=0;i<20;i++) {
+    const s=i<10?-1:1
+    windows.setMatrixAt(i,new T.Matrix4().makeRotationY(-s*Math.PI/2)
+      .setPosition(s*3.18,1.5,-14-(i%10)*1.6))
+  }
+  group.add(windows)
   const signs=boards(group,'登機門標示')
   const gateNo=(c,w,h)=>{fill(c,'#141517',0,0,w,h);text(c,'22',w/2,h*.54,h*.78,'#ffe500',{align:'center'})}
   slab(0x141517,4.99,2.75,-1.67,1.5,1.2,.17)

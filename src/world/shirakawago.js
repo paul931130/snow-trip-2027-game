@@ -218,6 +218,10 @@ function valley(batch,group) {
   for(let i=0;i<22;i++) cedars.push([-26+roll()*60,.2,-80-roll()*34,1.6+roll()*3,0xd5dce2])
   // 展望台右前方那棵枝頭積雪的樹
   bare.push([-13.6,-.1,-52.5,11,0xffffff],[-13.9,-.1,-45,9,0xf0f3f5])
+  // Bound the rotated card box by its half diagonal (X stretches up to 1.12).
+  for(const [row,halfWidth] of [[cedars,.38],[bare,.76]]) for(const tree of row) {
+    if(tree[0]<-13 && tree[2]>-80) tree[0]=Math.min(tree[0],-14.1-tree[3]*halfWidth)
+  }
   plant(group,cedarMap(),cedars,{name:'荻町杉木',shadow:false})
   plant(group,bareTreeMap(),bare,{name:'積雪枯木',aspect:1,shadow:false})
 }

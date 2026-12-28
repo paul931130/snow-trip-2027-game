@@ -228,7 +228,8 @@ export function yukitsuri() {
   for(let i=0;i<16;i++){
     const a=i*tau/16
     const r=2.88+.43*Math.cos(a*3)+.32*Math.sin(a*5)
-    const h=2.08+.51*Math.sin(a*3)+.25*Math.cos(a*7)
+    // Keep branch tips and rope anchors together above the path.
+    const h=3+.28*Math.sin(a*3)+.12*Math.cos(a*7)
     const fork=[.63*r*Math.cos(a),h-.32,.52*r*Math.sin(a)]
     rod(g,bark,trunk[1+i%2],fork,.107)
     if(i%4===0){

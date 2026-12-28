@@ -315,7 +315,7 @@ export function mountainVillage(group) {
   for(let i=0;i<120;i++) {
     const a=i*2.4, r=1+.035*(i%8)
     const h=5+roll()*7
-    trees.push([25*r*Math.cos(a),-.2+(i%8)*.35,-17+34*r*Math.sin(a),h,[0x3a4668,0x2a3452,0x4b5878][i%3]])
+    trees.push([32*r*Math.cos(a),-.2+(i%8)*.35,-17+43*r*Math.sin(a),h,[0x3a4668,0x2a3452,0x4b5878][i%3]])
   }
   plant(group,cedarMap(.6),trees,{name:'夜間杉林',shadow:false})
   // 合掌屋旁的枯枝被暖光照亮
@@ -338,8 +338,8 @@ export function mountainVillage(group) {
     }
     // Snow along the village boundary, leaving the original gate opening clear.
     for(let i=0;i<32;i++) {
-      const x=s*(3.45+i*.46),z=-28.88
-      add('round',snow,x,.04,z,1.31,.42+.25*Math.sin(i*4),1.18)
+      const x=s*(3.65+i*.45),z=-29
+      add('round',snow,x,.04,z,1.2,.42+.25*Math.sin(i*4),.38)
     }
   }
   finish()
