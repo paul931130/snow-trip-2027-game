@@ -1,6 +1,7 @@
+import { osakaStreet, displayRack } from '../osaka.js'
 import { Group } from 'three'
 import { box, rod, glow, surface } from '../materials.js'
-import { aquarium, notice, checkout, sign, arcadeCanopy, vendingMachine } from '../landmarks.js'
+import { aquarium, notice, checkout, sign, vendingMachine } from '../landmarks.js'
 import { rack, walkInStore } from '../shops.js'
 
 function coupons(){
@@ -30,16 +31,16 @@ export default function day6(ctx){
     side(vendingMachine(),s*6,-12,1.5,.9)
     walkInStore(area,s*13,-26,16,14,s<0?'薬  藥妝・化粧品':'冬物  COAT & STYLE',s<0?0xb73548:0x12477a,-s)
     for(const z of [-31,-26,-21]){
-      const r=side(rack(s<0?'consumables':'clothes'),s*15,z,3.2,1.3)
+      const r=side(displayRack(rack(s<0?'consumables':'clothes')),s*15,z,3.2,1.3)
       if(z===-26) mark(s<0?'d6_pick_consumables':'d6_pick_clothes',s<0?'挑選消耗品':'挑選衣服','shop',r,s*13.3,z)
     }
-    for(const z of [-21,-31]) side(rack(s<0?'consumables':'clothes'),s*10,z,3.2,1.3)
+    for(const z of [-21,-31]) side(displayRack(rack(s<0?'consumables':'clothes')),s*10,z,3.2,1.3)
     for(const z of [-16,-23,-30,-37]){
       rod(group,0x554945,[s*4,5,z],[s*4,7,z],.04)
       sign(group,s<0?'初売':'冬市',s*4,4.6,z,1.15,1.9,s<0?0xbe313c:0x15568a)
     }
   }
-  put(arcadeCanopy(12,36),0,-28)
+  osakaStreet(group)
   npc('tourist',-3,-26,5)
   npc('tourist',3,-32,4)
   npc('tourist',5,-5,2)
