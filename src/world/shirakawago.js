@@ -169,7 +169,7 @@ function valley(batch,group) {
   const {block,drift,peak,finish}=batch(group,'荻町遠景')
   block(0xc3ccd4,2,-.37,-34,170,.6,205)
   sheet(group,troddenSnowMap({dirt:.4}),2,-34.5,34,83,{y:.0015,name:'踩過的雪地'})
-  skyDome(group,[[0,'#8fa9c6'],[.5,'#b4c5d6'],[.84,'#d5dde4'],[1,'#e0e5e9']],{x:2,z:-34})
+  skyDome(group,'alps-snow',{x:2,z:-34})
   const view={x:2,z:-46}
   ridge(group,forestMap(.16,'#ccd5dd',.45),{...view,rx:44,rz:80,height:21,depth:26,seed:13,repeat:7,rough:.36,crest:1,name:'荻町側杉林'})
   ridge(group,forestMap(.5,'#d5dce3',.96),{...view,rx:62,rz:98,height:42,depth:18,seed:37,repeat:6,rough:.32,crest:.5,name:'庄川谷山腹'})

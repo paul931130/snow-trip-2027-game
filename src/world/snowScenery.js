@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { paint } from './materials.js'
+import { createSkyDome } from './atmosphere.js'
 
 // 高山、白川鄉、金澤共用的雪景：手繪貼圖的樹、山、天空和路面。
 // 遠景用貼圖而不是堆幾何體，一整圈山或一整片林各只要一次繪製。
@@ -207,18 +208,34 @@ export function overcast(group,sun=1.05,ambient=1.12) {
 
 /** 天空漸層。半徑要小於鏡頭遠平面 190。 */
 export function skyDome(parent,stops,{x=0,z=0,radius=138,stars=0}={}) {
-  const map=paint(stars?1024:16,512,c=>{
+  if(stars || typeof stops==='string') {
+    const dome=createSkyDome(stars?'alps-night':stops,radius)
+    dome.position.set(x,0,z)
+    if(stars) {
+      const r=dice(17), points=[], colors=[]
+      for(let i=0;i<stars;i++) {
+        const brightness=.25+r()*.6
+        points.push(new T.Vector3().setFromSphericalCoords(radius-1,r()*.4*Math.PI,r()*2*Math.PI))
+        colors.push(.73*brightness,.81*brightness,brightness)
+      }
+      const geometry=new T.BufferGeometry().setFromPoints(points)
+      geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+      const lights=new T.Points(geometry,new T.PointsMaterial({
+        vertexColors:true,size:1.5,sizeAttenuation:false,fog:false,depthWrite:false
+      }))
+      lights.renderOrder=-99
+      dome.add(lights)
+    }
+    parent.add(dome)
+    return dome
+  }
+  const map=paint(16,512,c=>{
     const g=c.createLinearGradient(0,0,0,512)
     // 球面貼圖上半是天空：0 是天頂，.5 是地平線
     stops.forEach(([at,colour])=>g.addColorStop(at*.5,colour))
     g.addColorStop(1,stops.at(-1)[1])
     c.fillStyle=g
     c.fillRect(0,0,1024,512)
-    const r=dice(17)
-    for(let i=0;i<stars;i++) {
-      c.fillStyle=`rgba(222,232,255,${.25+r()*.6})`
-      c.fillRect(r()*1024,r()*205,1.3,1.3)
-    }
   })
   const mesh=new T.Mesh(new T.SphereGeometry(radius,24,16),new T.MeshBasicMaterial({
     map,side:T.BackSide,fog:false,transparent:true,depthWrite:false

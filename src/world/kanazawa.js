@@ -206,7 +206,7 @@ export function winterGarden(group) {
   tufts=undefined
   const {block,crown,finish}=scenery(group)
   const snow=0xdfe5ea, roll=dice(1234)
-  skyDome(group,[[0,'#aab6c2'],[.55,'#c5ced6'],[1,'#dfe3e6']],{x:4,z:-28})
+  skyDome(group,'kanazawa',{x:4,z:-28})
   sheet(group,troddenSnowMap({dirt:.6,base:'#d3dae0'}),4,-28,54,78,{y:.0015,name:'兼六園・踩過的雪'})
   // 金澤的山低，園外先是一圈松林，後面才是卯辰山
   ridge(group,forestMap(.3,'#ccd4da',.3),{x:4,z:-28,rx:46,rz:56,height:11,depth:22,seed:17,repeat:6,rough:.36,crest:1.1,name:'卯辰山雪林'})

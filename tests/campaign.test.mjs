@@ -120,7 +120,7 @@ test('key timetable moments match the itinerary', () => {
   }
   assert.equal(practice(1).getState().clock, '12:00')
   assert.equal(at(1, 'd1_board_plane'), '17:55')
-  assert.equal(at(1, 'd1_haruka_board'), '19:41')
+  assert.equal(at(1, 'd1_haruka_board'), '19:33')
   assert.equal(at(2, 'd2_hida_arrival'), '12:14')
   assert.equal(at(2, 'd2_sanmachi_stroll'), '16:20')
   assert.equal(at(3, 'd3_bus_to_shirakawa'), '10:40')
@@ -230,34 +230,38 @@ test('Day 1: power bank in checked bag and missing QR code cost time', () => {
   assert.ok(hit(game, 'd1_vjw_unprepared'))
   assert.equal(game.getState().clock, '18:55')
   assert.match(game.interact('d1_haruka_board').title, /19:16/)
-  assert.equal(game.getState().clock, '20:11')
+  assert.equal(game.getState().clock, '20:03')
 })
 test('Day 1: UNIQLO stops selling at 21:00', () => {
   const GEAR = OPTIMAL[1].slice(-5, -1)
   const missed = game => game.getState().objectives.filter(o => o.missed).map(o => o.id)
   const best = practice(1)
   run(best, OPTIMAL[1].slice(0, -1))
-  assert.equal(best.getState().clock, '20:36')
-  // 晚一班車又先放行李，第四件來不及結帳
+  assert.equal(best.getState().clock, '20:28')
+  // 晚一班車又先放行李，仍能趕在關門前結帳
   const late = practice(1)
   run(late, [...TO_KIX, 'd1_wrong_train_trap', 'd1_haruka_board', 'd1_hotel_hearton', ...GEAR.slice(0, 2)])
   assert.deepEqual(missed(late), [])
   run(late, GEAR.slice(2, 3))
-  assert.equal(late.getState().clock, '20:56')
-  assert.deepEqual(missed(late), GEAR.slice(3))
-  const shut = late.getState()
-  late.interact(GEAR[3])
-  assert.deepEqual(late.getState(), shut)
+  assert.equal(late.getState().clock, '20:48')
+  run(late, [GEAR[3]])
+  assert.equal(late.getState().clock, '20:58')
+  assert.deepEqual(missed(late), [])
   run(late, ['d1_sleep_finish'])
-  assert.ok(hit(late, 'missing_winter_gear'))
+  assert.ok(!hit(late, 'missing_winter_gear'))
   assert.deepEqual(late.getDayReport(1).skipped, [])
-  // 兩個雷都踩，再晚一班車：只剩一件的時間
+  // 兩個雷都踩，再晚一班車，只剩兩件的時間
   const edge = practice(1)
   run(edge, [...TO_KIX.slice(0, 3), ['d1_kix_immigration', 'unready'], ...TO_KIX.slice(4), 'd1_wrong_train_trap', 'd1_haruka_board'])
-  assert.equal(edge.getState().clock, '20:41')
-  run(edge, [GEAR[0]])
-  assert.equal(edge.getState().clock, '20:51')
-  assert.deepEqual(missed(edge), GEAR.slice(1))
+  assert.equal(edge.getState().clock, '20:33')
+  run(edge, GEAR.slice(0, 2))
+  assert.equal(edge.getState().clock, '20:53')
+  assert.deepEqual(missed(edge), GEAR.slice(2))
+  const shut = edge.getState()
+  edge.interact(GEAR[2])
+  assert.deepEqual(edge.getState(), shut)
+  run(edge, ['d1_hotel_hearton', 'd1_sleep_finish'])
+  assert.ok(hit(edge, 'missing_winter_gear'))
 })
 test('Day 1: skipping the airport is free but earns no avoidance credit', () => {
   for (const before of [[], TO_KIX.slice(0, 1)]) {
@@ -348,11 +352,11 @@ test('Day 2: on-time ticket modal refuses late-only options', () => {
   game.interact('d2_ajikura_ticket')
   assert.equal(game.applyModalAction('d2_ajikura_ticket', 'wait').error, true)
 })
-test('Day 2: night bus trap only springs at night', () => {
+test('Day 2: shuttle requires the light-up stop and is gone after a late dinner', () => {
   const game = practice(2)
   game.interact('d2_night_bus_trap')
   assert.ok(!hit(game, 'd2_night_bus'))
-  run(game, upTo(2, 'd2_taxi_return'))
+  run(game, [...OPTIMAL[2].slice(0, 2), ['d2_sanmachi_stroll', 'linger'], ['d2_ajikura_ticket', 'wait'], 'd2_hidanosato_lightup'])
   const before = game.getState()
   game.interact('d2_night_bus_trap')
   assert.ok(hit(game, 'd2_night_bus'))
@@ -796,7 +800,7 @@ test('transit leads to the zone containing the next stop', () => {
       const out = run(game, [step])
       if (out.nextZone) zone = out.nextZone
       if ((out.nextZone && !['d7_security_boarding', 'd1_tpe_security', 'd1_kix_customs'].includes(id)) || ['d3_bus_to_kanazawa', 'd7_return_flight'].includes(id)) {
-        assert.ok(out.ride.label && ['snow', 'city', 'tunnel'].includes(out.ride.scene), id)
+        assert.ok(out.ride.label && ['flight', 'snow', 'city', 'tunnel'].includes(out.ride.scene), id)
       }
     }
     world.dispose()

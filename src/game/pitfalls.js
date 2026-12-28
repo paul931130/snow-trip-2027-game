@@ -33,8 +33,8 @@ export const PITFALLS = {
     tip: '點燈是 17:30–20:30。晚餐拖太久就先去看點燈，回來再補吃。'
   },
   d2_night_bus: {
-    day: 2, severity: 'major', title: '點燈後在雪地等夜間巴士',
-    tip: '回程直接搭計程車。離開前先請櫃台叫車，或存好當地計程車行的電話。'
+    day: 2, severity: 'major', title: '錯過 19:50 免費夜間接駁車',
+    tip: '免費夜間接駁車末班 19:50，錯過就搭計程車。離開前先請櫃台叫車，或存好當地計程車行的電話。'
   },
   d3_missed_0950: {
     day: 3, severity: 'critical', title: '朝市逛過頭，錯過 09:50 巴士',

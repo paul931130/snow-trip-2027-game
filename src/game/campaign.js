@@ -15,12 +15,13 @@ const AIRPORT = ['d1_tpe_checkin', 'd1_tpe_security', 'd1_board_plane', 'd1_kix_
 const GEAR_STOPS = ['d1_gear_thermal', 'd1_gear_beanie', 'd1_gear_scarf_gloves', 'd1_gear_socks']
 const GEAR_TIME = 10
 const UNIQLO_CLOSE = 21 * 60
+const LAST_SHUTTLE = '19:50'
 const HARUKA_MINUTES = [16, 46]
 
 export const REALITY_CHECKS = {
   1: ['起飛前 2–3 小時到桃園機場，行動電源放隨身行李；報到櫃檯和登機門以當日看板為準。出發前填好 Visit Japan Web 並截圖 QR code。',
-    'HARUKA 到大阪站 B2 梅北地下月台，站內往 1F 西口，經 KITTE 步行約 3 分鐘到哈頓。', '梅田 UNIQLO 預計 21:00 打烊，先放行李再集中採買，當天確認分店時間。'],
-  2: ['新大阪搭新幹線到名古屋，轉 09:39 ひだ 5 號，岐阜換向後往高山。', '味藏天國預留 16:30 到店看 EPARK 發券情況，飛驒之里冬季點燈 2027/1/9 開始，先安排回程車。'],
+    'HARUKA 每小時 :16、:46 發車，約 47 分鐘到大阪站 B2 梅北地下月台，站內往 1F 西口，經 KITTE 步行約 3 分鐘到哈頓。', '梅田 UNIQLO 預計 21:00 打烊，先放行李再集中採買，當天確認分店時間。'],
+  2: ['新大阪搭新幹線到名古屋，轉 09:39 ひだ 5 號，岐阜換向後往高山。', '味藏天國預留 16:30 到店看 EPARK 發券情況，飛驒之里冬季點燈 2027/1/9 開始，免費夜間接駁車末班 19:50 回高山站西口，提早排隊，客滿或錯過就搭計程車。'],
   3: ['09:50 往白川鄉、15:55 往金澤都先訂位，寄物櫃滿可問手荷物預かり所。', '冬季先確認步道開放狀態，優先搭和田家旁接駁小巴（成人單程 ¥300，現金），注意午休與停駛公告。'],
   4: ['2027/1/11 是成人の日，為和服著裝和攝影預留排隊時間。', '花戀兼六元町到兼六園桂坂口步行約 3 分鐘，先拍雪吊，再過淺野川大橋逛東茶屋街。'],
   5: ['在金澤刷綁定新幹線 eチケット 的 ICOCA，敦賀從 3F 下到 2F 乘換改札，再下 1F 搭雷鳥。', '本行程另付敦賀至大阪普通運賃，大阪出站每張卡預留 ¥2,310，不足先到精算機加值。'],
@@ -38,7 +39,7 @@ export const DAYS = [null,
   { date: '1/9（六）', city: '高山', title: '味藏天國整理券＆飛驒之里點燈', start: '08:00', temperature: -2, weather: '雪',
     objectives: [['d2_hida_arrival', '12:14 抵達高山'], ['d2_takayama_hotel', '高山住宿寄放行李'],
       ['d2_sanmachi_stroll', '逛三町古街'], ['d2_ajikura_ticket', '16:30 領味藏天國整理券'],
-      ['d2_hidanosato_lightup', '飛驒之里點燈（17:30–20:30）'], ['d2_taxi_return', '搭計程車回住宿']] },
+      ['d2_hidanosato_lightup', '飛驒之里點燈（17:30–20:30）'], ['d2_taxi_return', '19:50 免費夜間接駁車回高山，計程車備案']] },
   { date: '1/10（日）', city: '白川鄉 → 金澤', title: '朝市、展望台與 15:55 巴士', start: '08:30', temperature: -4, weather: '雪',
     objectives: [['d3_miyagawa_market', '宮川朝市快速逛'], ['d3_bus_to_shirakawa', '搭 09:50 巴士往白川鄉'],
       ['d3_coin_locker', '先寄放行李'], ['d3_observatory_view', '上城山展望台'], ['d3_gassho_village', '逛合掌村'],
@@ -202,6 +203,15 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
     const value = Math.max(0, 100 - total(pitfalls.map(p => SEVERITY_POINTS[p.severity])) - SKIP_POINTS * skipped)
     return { score: value, grade: grade(value, pitfalls.some(p => p.severity === 'critical')) }
   }
+  // 回程只算一項目標。指南針優先指向接駁站，逾時或選搭計程車就改指車站旁的招呼站。
+  function dayObjectives() {
+    const { objectives } = DAYS[s.day]
+    if (s.day !== 2 || did('d2_taxi_return')) return objectives
+    const shuttle = did('d2_night_bus_trap') || s.clock <= minutes(LAST_SHUTTLE)
+    return objectives.map(o => o.id !== 'd2_taxi_return' ? o : shuttle
+      ? { ...o, id: 'd2_night_bus_trap' }
+      : { ...o, label: '已過 19:50，搭計程車回住宿' })
+  }
   function closeDay() {
     const hits = s.pitfalls.filter(p => p.day === s.day).map(describe)
     // 可略過的活動必須實際做過，才有機會避開對應的風險。
@@ -218,7 +228,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       }
     })
     s.avoided.push(...avoided)
-    const skipped = DAYS[s.day].objectives.map(o => o.id).filter(id => !passed(id))
+    const skipped = dayObjectives().map(o => o.id).filter(id => !passed(id))
     s.reports[s.day] = {
       day: s.day, date: DAYS[s.day].date, title: DAYS[s.day].title, ...score(hits, skipped.length),
       realityChecks: REALITY_CHECKS[s.day], pitfalls: hits, avoided, skipped, clock: clockText(s.clock)
@@ -319,7 +329,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       until('17:55')
       complete(id)
       return toast('座位 14A，準備起飛', '14:40 起飛，17:55 抵達關西機場。', '下飛機先跟著「入国審査」走！', 'flight', marked(id),
-        { nextZone: 'd1_kix_entry', ride: { label: '14:40 桃園機場 TPE ✈ 17:55 關西機場 KIX', scene: 'city' } })
+        { nextZone: 'd1_kix_entry', ride: { label: '14:40 桃園機場 TPE ✈ 17:55 關西機場 KIX', scene: 'flight' } })
     },
     d1_kix_immigration(id) {
       return modal(choices(id, '入境審查：Visit Japan Web 準備好了嗎？', [
@@ -347,17 +357,17 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       until('18:35')
       complete(id)
       return toast('略過機場流程', '直接來到關西機場到達大廳，18:35，行李已經領好。', '找 JR 的 HARUKA！', 'flight', marked(id),
-        { nextZone: 'd1_kix_arrival', ride: { label: '桃園機場 TPE ✈ 關西機場 KIX（略過機場流程）', scene: 'city' } })
+        { nextZone: 'd1_kix_arrival', ride: { label: '桃園機場 TPE ✈ 關西機場 KIX（略過機場流程）', scene: 'flight' } })
     },
     d1_haruka_board(id) {
       const wait = Math.min(...HARUKA_MINUTES.map(m => (m - s.clock % 60 + 60) % 60))
       const departs = clockText(s.clock + wait)
-      step(wait + 55, -5)
+      step(wait + 47, -5)
       complete(id)
       const late = closeStore()
-      return toast(`搭上 ${departs} 的 HARUKA`, `${clockText(s.clock)} 走到大阪站 1F 西口。${late}`,
+      return toast(`搭上 ${departs} 的 HARUKA`, `${clockText(s.clock)} 抵達大阪站 B2 梅北地下月台，往 1F 西口。${late}`,
         late ? '店都要關了，先去飯店吧。' : s.clock >= minutes('20:00') ? 'UNIQLO 21:00 就打烊，動作要快！' : '先去飯店放行李，UNIQLO 21:00 打烊！', 'train', marked(id),
-        { nextZone: 'd1_osaka_umeda', ride: { label: 'JR 特急 HARUKA → 大阪駅 B2 梅北地下月台（走 1F 西口 3 分鐘到哈頓）', scene: 'city' } })
+        { nextZone: 'd1_osaka_umeda', ride: { label: `${departs} 關西空港 → ${clockText(s.clock)} 大阪駅 B2 梅北地下月台｜HARUKA 47 分鐘`, scene: 'city' } })
     },
     d1_wrong_train_trap(id) {
       step(40, -12)
@@ -420,14 +430,22 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       }
       step(20)
       until('17:50')
-      step(70, -8, -6)
+      step(75, -8, -6) // 看點燈 70 分鐘，步行 5 分鐘到站牌
       complete(id)
-      return toast('飛驒之里點燈', '暖黃燈光打在合掌屋的雪頂上，倒映在結冰的水池。', '太美了！等等直接搭計程車回去吧。', 'chime', marked(id))
+      return toast('飛驒之里點燈', '暖黃燈光打在合掌屋的雪頂上，倒映在結冰的水池。', '免費接駁車末班 19:50，趕不上就搭計程車！', 'chime', marked(id))
     },
     d2_night_bus_trap(id) {
-      step(40, -15, -25)
-      complete(id)
-      return fall('d2_night_bus', '晚上已經沒有巴士，在雪地白等了 40 分鐘。', '好冷……旁邊就有計程車，我們搭車回去！')
+      if (s.clock > minutes(LAST_SHUTTLE)) {
+        step(30, -15, -25)
+        s.missed.push(id)
+        return fall('d2_night_bus', '19:50 免費接駁末班車已開走，在雪地白等 30 分鐘，改搭計程車回住宿。', '好冷……旁邊就有計程車！')
+      }
+      until(LAST_SHUTTLE)
+      step(15, 0, 10)
+      s.luggageStored = true
+      const result = finish(id, `搭上 19:50 免費夜間接駁車（¥0），從高山站西口回到${hotel('takayamaHotel')}。`, '明天 09:50 要搭巴士，早點休息吧！')
+      result.ride = { label: '19:50 飛驒之里 → 高山站西口｜免費夜間接駁車 ¥0', scene: 'snow' }
+      return result
     },
     d2_taxi_return(id) {
       step(15, 0, 10)
@@ -675,7 +693,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       return outcome('tripComplete', `平安抵達桃園｜總評 ${report.grade}`,
         `19:55 從關西機場起飛，22:30 抵達桃園。${report.pitfalls.length ? `這趟踩到 ${report.pitfalls.length} 個雷，看看出發前要補強什麼。` : '全程零踩雷！'}`,
         '到家了！真正的旅行也要這麼順利。', 'flight', marked(id),
-        { report, ride: { label: '19:55 關西機場 KIX ✈ 22:30 台北桃園 TPE', scene: 'city' } })
+        { report, ride: { label: '19:55 關西機場 KIX ✈ 22:30 台北桃園 TPE', scene: 'flight' } })
     }
   }
 
@@ -911,7 +929,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
     getTripReport: tripReport,
     getState() {
       sync()
-      const { date, city, title, temperature, weather, objectives } = DAYS[s.day]
+      const { date, city, title, temperature, weather } = DAYS[s.day]
       const items = listItems(pending())
       const { thermal, beanie, scarfGloves, socks } = s.winterGear
       return structuredClone({
@@ -922,7 +940,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
         coupons: s.coupons, customsScanned: s.customsScanned, queue: s.queue, dayComplete: s.dayDone,
         companionAppearance: { hasThermal: thermal, hasBeanie: beanie, hasScarfGloves: scarfGloves, hasSocks: socks, wearingKimono: s.wearingKimono },
         completed: s.done, pitfallsTriggered: s.pitfalls.map(p => p.id), pitfallsAvoided: s.avoided,
-        objectives: objectives.map(o => ({ ...o, completed: did(o.id), missed: s.missed.includes(o.id) || skipped(o.id) })),
+        objectives: dayObjectives().map(o => ({ ...o, completed: did(o.id), missed: s.missed.includes(o.id) || skipped(o.id) })),
         pendingItems: items, pendingCount: items.filter(i => !i.resolved).length
       })
     }

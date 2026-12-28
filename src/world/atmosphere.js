@@ -2,6 +2,43 @@ import * as T from 'three'
 import { facades } from './facades.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
+// Horizon, middle sky and zenith. Bake the gradient once in linear RGB.
+const skies = {
+  'alps-night': [0x645d92, 0x203263, 0x090f30],
+  'alps-snow': [0xf5faff, 0x89c5ec, 0x3676bb],
+  'kanazawa': [0xf3f5fb, 0xb5cae0, 0x748fac],
+  'osaka-night': [0xa26a83, 0x34386b, 0x0b1231],
+  'osaka-sunset': [0xffbd89, 0xad8bb2, 0x414f92]
+}
+
+export function createSkyDome(preset, radius = 108) {
+  const palette = skies[preset] ?? [0xfff2dd, 0x95cfef, 0x468bcf]
+  const [low, mid, high] = palette.map(hex => new T.Color(hex))
+  const geometry = new T.SphereGeometry(radius, 40, 24, 0, 2 * Math.PI, 0, Math.PI * 0.62)
+  const p = geometry.attributes.position
+  const colors = new T.BufferAttribute(new Float32Array(p.count * 3), 3)
+  const color = new T.Color()
+  const aurora = new T.Color(0x54b5ae)
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / geometry.parameters.radius
+    color.lerpColors(low, mid, T.MathUtils.smoothstep(y, 0, 0.44))
+    color.lerp(high, T.MathUtils.smoothstep(y, 0.44, 1))
+    if (preset === 'alps-night') {
+      const angle = Math.atan2(p.getZ(i), p.getX(i))
+      const band = (y - 0.45 - 0.12 * Math.sin(angle * 3)) / 0.14
+      color.lerp(aurora, Math.exp(-band * band) * (0.26 + 0.21 * Math.cos(angle * 2)))
+    }
+    colors.setXYZ(i, color.r, color.g, color.b)
+  }
+  geometry.setAttribute('color', colors)
+  const dome = new T.Mesh(geometry, new T.MeshBasicMaterial({
+    side: T.BackSide, vertexColors: true, fog: false, depthWrite: false
+  }))
+  dome.name = 'sky-dome'
+  dome.renderOrder = -100
+  return dome
+}
+
 /**
  * Builds a 360° distant panoramic horizon ring (Japanese Alps snow peaks, Osaka night skyline,
  * Osaka Bay horizon, or cloud sea) around a Zone center so the player feels surrounded by a real world.
@@ -10,6 +47,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 export function createSkyBackdrop(preset = 'alps-snow', radius = 64) {
   const g = new T.Group()
   g.name = `backdrop-${preset}`
+  g.add(createSkyDome(preset))
 
   const isNight = /night/.test(preset)
   const isAlps = /alps|kanazawa/.test(preset)
@@ -121,14 +159,29 @@ export function applyPbrEnvironment(renderer, scene) {
  * Subtle cold-weather white breath mist puff in front of the player's mouth in sub-zero snow zones.
  */
 export function createBreathEmitter() {
-  const geo = new T.SphereGeometry(0.09, 8, 6)
-  const mat = new T.MeshBasicMaterial({
+  let map = null
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const ctx = c.getContext?.('2d')
+    if (ctx) {
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30)
+      g.addColorStop(0, 'rgba(244,249,255,0.65)')
+      g.addColorStop(0.5, 'rgba(232,243,255,0.22)')
+      g.addColorStop(1, 'rgba(232,243,255,0)')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, 64, 64)
+      map = new T.CanvasTexture(c)
+    }
+  }
+  const mat = new T.SpriteMaterial({
     color: 0xf4f9ff,
+    map,
     transparent: true,
     opacity: 0,
     depthWrite: false
   })
-  const mesh = new T.Mesh(geo, mat)
+  const mesh = new T.Sprite(mat)
   mesh.name = 'player-breath'
   mesh.visible = false
   let cycle = 0
@@ -141,21 +194,21 @@ export function createBreathEmitter() {
         cycle = 0
         return
       }
-      cycle = (cycle + dt) % 3.4
+      cycle = (cycle + dt) % 3.6
       if (cycle > 1.35) {
         mesh.visible = false
         return
       }
       const t = cycle / 1.35
       mesh.visible = true
-      const forward = new T.Vector3(0, -0.14 + t * 0.09, -0.34 - t * 0.24).applyQuaternion(camera.quaternion)
+      const forward = new T.Vector3(0, -0.17 + t * 0.09, -0.42 - t * 0.24).applyQuaternion(camera.quaternion)
       mesh.position.copy(camera.position).add(forward)
-      const s = 0.55 + t * 1.65
-      mesh.scale.set(s * 1.3, s * 0.85, s)
-      mat.opacity = Math.sin(t * Math.PI) * 0.16
+      const s = 0.14 + t * 0.28
+      mesh.scale.set(s * 1.45, s * 0.9, 1)
+      mat.opacity = Math.sin(t * Math.PI) * 0.22
     },
     dispose() {
-      geo.dispose()
+      map?.dispose()
       mat.dispose()
     }
   }

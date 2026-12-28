@@ -307,8 +307,9 @@ export function bonfire() {
 export function mountainVillage(group) {
   const {add,box,finish}=kit(group)
   const snow=0x65739a, trunk=0x1d1715
-  skyDome(group,[[0,'#0a1030'],[.6,'#17204a'],[1,'#232c55']],{z:-17,stars:260})
+  skyDome(group,'alps-night',{z:-17,stars:260})
   sheet(group,troddenSnowMap({dirt:1.4,base:'#c6cfdb'}),0,-17,44,58,{y:.0015,color:0x3d465e,name:'夜間踩過的雪'})
+  sign(group,'← 高山駅西口 無料シャトル 19:50 最終　｜　TAXI →',0,3.6,-28.5,6,.56,0x162941,0xffe3ab)
   // 池子後面整片是暗的山，只有靠近燈的樹被照到
   ridge(group,forestMap(.1,'#5f6b83'),{z:-17,rx:35,rz:44,height:20,depth:24,seed:5,repeat:5,rough:.4,crest:1,tint:0x1a2140,name:'松倉山夜影'})
   const roll=dice(41), trees=[]
