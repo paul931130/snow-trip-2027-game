@@ -244,6 +244,7 @@ export function buildKansaiEntry(zone) {
   hallShell(zone, { halfWidth: 13, from: 8, to: -42 })
   paving(0, -1, .45, 13)
   wingShuttle(group)
+  solid(0, 7.35, 22, 1.1, '接駁電車月台門')
   // Approximate in-scene distances from each suspended sign to the next stop.
   for (const [z, text] of [
     [-2, '① 入国審査 Immigration ↑ 8 m → ② 手荷物受取 Baggage'],
