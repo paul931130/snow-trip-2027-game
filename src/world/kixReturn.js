@@ -73,8 +73,17 @@ export function departureHall(group) {
   finish()
 }
 
-export function boardingLounge(group) {
+export function boardingLounge(group,flight) {
   const {slab,finish}=fittings(group,'回程候機室與夜航客艙')
+  // The stock accordion collar is a solid visual slab across the open aisle.
+  // Refit only this flight's copy as a lintel with two side jambs.
+  const collar=flight.children.find(o=>o.geometry?.type==='BoxGeometry' &&
+    o.position.z===-13 && o.scale.x===3.6 && o.scale.y===3.2)
+  if(collar) {
+    collar.position.y=2.75
+    collar.scale.y=.8
+    for(const s of sides) slab(0x232933,s*1.6,1.17,-13,.4,2.36,.55)
+  }
   for(let j=0;j<50;j++) slab(j%3?0x967452:0x876448,-7.35+j*.3,.026,2,.296,.01,8)
   for(let j=0;j<13;j++) slab(alloy,0,4.115,-1.9+j*.66,15,.05,.038)
   for(const s of sides) {
@@ -83,7 +92,7 @@ export function boardingLounge(group) {
     for(const z of [1.2,3.6]) {
       for(let j=0;j<4;j++) {
         const x=s*(3.41+.79*j)
-        slab([0x46676b,0xb46336,0x464161,0x426484][j],.0+x,.82,z+.148,.73,.61,.08)
+        slab([0x46676b,0xb46336,0x464161,0x426484][j],x,.82,z+.148,.73,.61,.08)
         slab(alloy,x,.22,z,.12,.44,.43)
         slab(alloy,x+.35,.65,z,.045,.075,.55)
       }
@@ -94,7 +103,7 @@ export function boardingLounge(group) {
       const z=-5-i*.58
       slab(i%4?0x71caff:0xffc464,s*(5+i%6),.19,z,.12,.12,.12,0,true)
     }
-    slab(0x243044,s*9,.088,-14,14,.11,24)
+    slab(0x243044,s*10.7,.088,-14,14,.11,24)
     // A curved lining inside the stock bin envelope, with individual hatches.
     for(let row=0;row<8;row++) {
       const z=-15.2-1.75*row
