@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bake, bystanders, boards, fill, floorFinish, infoScreen, joints, kit, railSign, speckle, text } from './fitout.js'
 import { sign } from './landmarks.js'
 
 const navy=0x122840, graphite=0x3c4956, alloy=0x9dabb8, ivory=0xebe5d9
@@ -34,78 +35,120 @@ function fixtures(group) {
   return {panel,beam,light,finish}
 }
 
-export function departureHall(group) {
-  const {panel,beam,light,finish}=fixtures(group)
-  // Exterior canopy, glass entrance transoms and edge lighting.
-  for(let x=-12;x<=12;x++) {
-    panel(alloy,x,5,4.48,.083,.12,6.82)
-    if(x%3===0) light(0xfff8df,x,4.95,4.7,.15,.045,4.3)
-  }
-  for(const s of sides) {
-    for(const h of [.25,1.06,3.2,4.95]) panel(graphite,s*8.05,h,1,11.9,.08,.28)
-    for(let i=0;i<24;i++) light(0xcbdde2,s*(2.42+.48*i),1.53,1.13,.27,.058,.013)
-    for(const x of [5.5,11]) {
-      panel(steel,s*x,.27,6.6,.41,.54,.41)
-      for(const d of sides) beam(alloy,s*x,3.4,s*x+d*1.43,5.07,6.6,.15,.21)
-    }
-  }
-  panel(steel,0,6.65,.98,28,3.32,.25)
-  for(let i=0;i<6;i++) panel(graphite,0,5.14+i*.21,1.14,28,.045,.1)
+// 依 2014、2022 年現場照片：斜面白色百葉天花（弧形遮光板與天窗光縫）、
+// 內傾的白色板牆與斜柱、懸挑白色量體、會映出倒影的深灰花崗岩地板。
+export function departureHall(zone) {
+  const { group } = zone
+  // 機艙用的雲海會穿過透明地板，這一區不需要
+  group.getObjectByName('backdrop-flight-day')?.removeFromParent()
+  const { slab, lamp, bar, tube, finish } = kit(group, '桃園出境大廳')
+  const signs = boards(group, '桃園導引牌')
+  const ceil = x => 6.4 + (x + 14) * .14
+  const white = 0xb6b8b6, shade = 0x9a9c9b
+  floorFinish(group, { z: -10, w: 38, d: 50, tile: [4.8, 4.8], color: 0x45474a, roughness: .2, shine: .24,
+    draw: c => { speckle(c, 14000, '#ffffff1c', '#00000030', 1.8); joints(c, 170.6, 128, '#313336', 1.5) } })
 
-  // A shallow catenary carried on inclined supports. No new floor obstacles.
-  const height=x=>5.74+2.65*(Math.cosh(x/12)-1)
-  for(let z=-1;z>=-29;z-=4) {
-    for(let x=-13;x<13;x++) beam(ivory,x,height(x),x+1,height(x+1),z,.22,.27)
-    for(const s of sides) {
-      beam(0xb6bdc5,s*13.77,2.76,s*11.73,height(11.73),z,.46,.46)
-      beam(alloy,s*13.55,3.42,s*13.33,height(13.33),z,.23,.38)
-    }
+  // 門外雨庇
+  for (let x = -14; x <= 14; x += 2) lamp(0xfff4dc, x, 5.03, 4.4, .16, .04, 5.4, { gain: 1 })
+  slab(0x7d8081, 0, 5.2, 7.95, 30, .5, .12)
+  slab(white, 0, 6.6, .95, 30, 3.3, .2)
+  for (let y = 5.3; y < 8; y += .45) slab(shade, 0, y, 1.06, 30, .02, .02)
+  for (const s of [-1, 1]) signs.add((c, w, h) => { fill(c, '#17478f', 0, 0, w, h); text(c, s < 0 ? '出境 Departures' : '航空公司 Airlines', w / 2, h * .54, h * .46, '#fff', { align: 'center', max: w * .9 }) }, s * 6.6, 3.9, 1.14, 4.2, .6)
+
+  // 天花：縱向白梁之間排弧形遮光板，板間漏出天光
+  const cells = [], STEP = 2.33
+  for (let i = 0; i <= 12; i++) {
+    const x = -14 + i * STEP
+    slab(0xc2c4c2, x, ceil(x) - .12, -15, .16, .5, 32.4)
   }
-  for(let i=-21;i<=21;i++) {
-    const x=i*.6
-    panel(i%2?0xaba69e:0xd1cdc6,x,height(x)+.21,-15,.47,.11,31,.022*x)
-    if(i%6===0) light(0xfff4d8,x,5.52,-14,.09,.052,29)
+  for (let i = 0; i < 12; i++) for (let k = 0; k < 20; k++) {
+    const x = -14 + (i + .5) * STEP, z = .4 - k * 1.6
+    cells.push([x, ceil(x), z])
+    lamp(0xf4f8fb, x, ceil(x) + .42, z - .65, STEP - .16, .03, .4, { gain: 1.1 })
   }
-  for(let i=-11;i<=11;i++) panel(0x7a8087,i*1.2,.002,-15,.016,.003,31)
-  for(let i=0;i<27;i++) panel(0x7a8087,0,.002,1-i*1.2,27.8,.003,.016)
-  for(const s of sides) {
-    // Check-in islands sit above the original baggage belts.
-    const x=s*7
-    panel(graphite,x,4.47,-13.1,6.14,.22,2.64)
-    panel(ivory,x,4.32,-13.1,6,.12,2.54)
-    for(const dx of [-2.25,2.25]) {
-      panel(steel,x+dx,3.8,-13.83,.1,1.32,.1)
-      panel(steel,x+dx,5.32,-13.83,.065,1.54,.065)
+  slab(0xd8dbda, 0, ceil(0) + .72, -15, 28.6, .08, 32.4, { rz: Math.atan(.14) })
+  baffles(group, cells, STEP)
+  // 左側：白色板牆、內傾斜柱與通往報到櫃台的開口；右側：斜框玻璃牆
+  slab(white, -14.1, 6.1, -15, .24, 3.4, 32)
+  for (let y = 4.5; y < 7.7; y += .36) slab(shade, -13.97, y, -15, .02, .02, 32)
+  slab(white, 14.1, 9.1, -15, .24, 2.6, 32)
+  for (let k = 0; k < 7; k++) {
+    const z = -1 - k * 5
+    bar(white, [-14.05, 0, z], [-13.1, 4.5, z], .34, 1.1)
+    for (let j = 1; j < 9; j++) slab(shade, -13.86 + j * .105, j * .5, z, .35, .015, 1.11)
+    slab(white, -14.15, 2.2, z - 1.4, .2, 4.4, 1.8)
+    if (k < 6) {
+      lamp(0xf0b868, -16.1, 2.7, z - 3.4, .03, .6, 3, { gain: .8 })
+      slab(0x51361f, -15.6, .55, z - 3.4, .8, 1.1, 2.6)
+      slab(white, -14.1, 3.95, z - 3.4, .22, .95, 3.4)
+      signs.add((c, w, h) => { fill(c, '#1f2fb8', 0, 0, w, h); text(c, String(k + 5), w / 2, h * .54, h * .74, '#fff', { align: 'center' }) }, -13.96, 3.9, z - 3.4, .8, .6, { yaw: Math.PI / 2 })
+      slab(white, -11, 5.7, z - 3.4, 6.2, 1.1, 1.3)
+      slab(shade, -11, 5.5, z - 2.745, 6.2, .02, .01)
+      for (const x of [-13, -11.5, -10, -8.6]) slab(shade, x, 5.7, z - 2.745, .015, 1.1, .01)
+      slab(0x2b2d2f, -11, 5.13, z - 3.4, 6, .05, .3)
     }
-    light(0xffefc2,x,4.23,-12.22,5.86,.055,.28)
-    for(let i=-1;i<=1;i++) {
-      const cx=x+i*1.8
-      panel(navy,cx,3.75,-12.3,1.73,.82,.11)
-      light(s===-1?0x165f98:0x354680,cx,3.75,-12.23,1.63,.74,.02)
-      for(let k=0;k<4;k++) light(k?0xc6dceb:brass,cx-.15,3.99-.15*k,-12.21,1.11-k*.09,.042,.009)
-      light(mint,cx+.63,3.5,-12.21,.19,.053,.01)
-    }
-    for(let i=0;i<8;i++) {
-      const z=-1.5-3.8*i
-      panel(graphite,s*13.79,1.67,z,.14,3.28,3.76)
-      panel(0x65879b,s*13.68,1.78,z,.065,2.85,3.56)
-      panel(steel,s*13.61,1.09,z,.11,.08,3.63)
-    }
-    // Security preparation trays and X-ray tunnel trim inside the belt bounds.
-    const u=s*2.42
-    for(let i=0;i<3;i++) {
-      panel(0x54849d,u,1.29+i*.056,-22.4,1.03,.048,.65)
-      panel(alloy,u,1.316+i*.056,-22.11,.94,.018,.05)
-    }
-    for(const d of sides) panel(alloy,u+d*.91,1.83,-22.936,.2,1.19,.13)
-    light(mint,u,2.35,-22.856,.48,.065,.012)
-    panel(steel,s*8.84,2.14,-22.8,10.16,4.28,.1)
-    for(let i=0;i<10;i++) panel(0x94a9b9,s*(4.26+i*1.017),2.13,-22.71,.98,4.12,.09)
-    panel(navy,s*8.84,3.46,-22.61,10.12,.29,.08)
-    light(brass,s*8.84,3.26,-22.56,10.1,.04,.03)
+    bar(0xa6a9aa, [14.15, 0, z], [13.2, 7.8, z], .2, .45)
   }
-  compactPanels(group)
-  finish()
+  slab(0x2a211a, -16.6, 2.3, -15, .1, 4.6, 33)
+  slab(0x3a3128, -15.4, 4.5, -15, 2.6, .1, 33)
+  lamp(0xc3d3df, 14.32, 4, -15, .04, 7.6, 32, { gain: .8 })
+  for (let y = .8; y < 8; y += 1.15) slab(0x7f8587, 14.16, y, -15, .12, .07, 32)
+  for (let z = 1; z > -31; z -= 1.66) slab(0x7f8587, 14.16, 4, z, .1, 7.8, .06)
+  slab(white, 0, 4.9, -31.05, 29, 9.8, .2)
+  slab(shade, 0, 3.3, -30.93, 29, .03, .02)
+
+  // 報到島：白色量體壓在行李櫃台上方
+  for (const s of [-1, 1]) {
+    const x = s * 7
+    slab(white, x, 4.35, -13.8, 6.4, 1.1, 1.8)
+    slab(0x2b2d2f, x, 3.78, -13.8, 6.3, .06, 1.6)
+    lamp(0xffefd0, x, 3.74, -13.3, 5.6, .03, .22, { gain: 1.5 })
+    signs.add(infoScreen(s < 0 ? '關西 KIX　14:40　報到中' : '其他航班　Check-in', [[[s < 0 ? '櫃台' : '東京 NRT', '#fff', .04], [s < 0 ? '以當日看板為準' : '15:05', '#ffd24a', .4]]], { band: '#1f2fb8' }), x, 4.35, -12.88, 3.6, .84)
+    // 安檢隔牆的白板與導引
+    slab(white, s * 8.84, 3.2, -22.78, 10.2, 6.4, .06)
+    for (let y = .8; y < 6.4; y += .8) slab(shade, s * 8.84, y, -22.74, 10.2, .015, .01)
+  }
+  // 航班看板：深色直立螢幕併排
+  slab(0x14171b, 0, 5, -8.6, 5.3, 1.6, .2)
+  for (const x of [-2.2, 2.2]) tube(0x8f9394, [x, 5.7, -8.6], [x, ceil(x) - .2, -8.6], .04)
+  signs.add(infoScreen('出境航班　DEPARTURES　第一航廈', [
+    [['14:40', '#fff', .02], ['大阪關西 KIX', '#ffd24a', .18], ['報到中', '#7fe3a1', .62], ['T1', '#fff', .88]],
+    [['15:05', '#fff', .02], ['東京成田 NRT', '#ffd24a', .18], ['On time', '#9fb4c8', .62], ['T1', '#fff', .88]],
+    [['15:20', '#fff', .02], ['曼谷 BKK', '#ffd24a', .18], ['On time', '#9fb4c8', .62], ['T1', '#fff', .88]],
+    [['櫃檯・登機門：以當日看板為準', '#c9d3dd', .02]]
+  ], { band: '#1f2fb8' }), 0, 5, -8.49, 5.1, 1.44, { scale: 1.2 })
+  slab(0x14171b, 0, 4.5, -22.6, 7.4, .86, .16)
+  signs.add(railSign([{ w: 2, bg: '#17478f', fg: '#fff', main: '出境安檢・證照查驗', sub: 'Security & Passport Control' }, { bg: '#ffd400', main: '登機門', sub: 'Gates', arrow: '↑' }]), 0, 4.5, -22.51, 7.2, .76)
+  signs.finish()
+  const back = Math.PI
+  bystanders(group, [
+    ['case', -3.2, 4.6, back], ['long', 3.4, 5.4, back + .3], ['pack', 8.2, 8.4, .4], ['case', 9.4, 9, -.5],
+    ['case', -7.5, -8.8, back], ['pack', -6.6, -9.9, back], ['case', -8.1, -10.3, back + .1], ['long', 6.4, -10.6, back], ['case', 7.6, -9.2, back], ['stand', 8.4, -10.2, back],
+    ['phone', 12.6, -4.4, -1.4], ['long', 12.4, -7, -1.7], ['case', 12.7, -12.6, -1.5], ['stand', -12, -5.8, 1.4], ['phone', -12.4, -17, 1.6],
+    ['pack', -1, -18.6, back], ['case', .9, -19.8, back], ['stand', 2.6, -17.2, back + .2], ['long', -2.7, -16.4, back],
+    ['stand', -15.4, -7.4, 1.5], ['long', -15.4, -12.6, 1.5], ['stand', -15.4, -17.6, 1.5]
+  ])
+  finish({ mirror: true })
+}
+
+// 弧形遮光板：每格一片四分之一圓弧，全部一次繪製
+function baffles(group, cells, width) {
+  const position = [], normal = [], index = [], n = 5
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI / 2, y = -.42 + .9 * Math.sin(a) ** 1.4, z = .74 - 1.18 * (1 - Math.cos(a))
+    for (const s of [-.5, .5]) { position.push(s * (width - .12), y, z); normal.push(0, -Math.cos(a) - .2, Math.sin(a)) }
+    if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
+  g.setIndex(index)
+  g.normalizeNormals()
+  const mesh = new T.InstancedMesh(g, new T.MeshStandardMaterial({ color: 0xc9cbc9, roughness: .9, side: T.DoubleSide }), cells.length)
+  mesh.name = '百葉天花'
+  const o = new T.Object3D()
+  cells.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix) })
+  group.add(mesh)
 }
 
 // Called once, after the Day 1 flight zone has been assembled.
@@ -123,7 +166,8 @@ export function gateLounge(day) {
       panel(steel,s*4.6,.31,z,3.2,.11,.12)
       for(let i=0;i<4;i++) {
         const x=s*(3.4+i*.8)
-        panel(i===1?0x29777f:0x2d5071,x,.77,z+.155,.75,.59,.082)
+        panel(i===1?0x2a4d56:0x22262b,x,.8,z+.24,.77,.61,.16)
+        panel(0x22262b,x,.5,z-.02,.77,.13,.66)
         panel(alloy,x,.18,z,.09,.36,.4)
         panel(alloy,x+s*.36,.64,z,.045,.07,.5)
       }
@@ -159,6 +203,9 @@ export function gateLounge(day) {
   panel(navy,-2.5,.6,-.68,1.21,.47,.064)
   sign(flight,'登機 BOARDING',-2.5,.6,-.64,1.17,.34,navy,ivory)
   compactPanels(flight)
+  const back=Math.PI
+  bystanders(flight,[['sit',3.4,1.12,back],['sit',5,1.12,back],['sit',-4.2,1.12,back],['sit',-5.8,3.52,back],['sit',5.8,3.52,back],['case',-.9,-.2,back],['pack',.9,.9,back],['long',1.3,2.7,back]])
+  bake(flight)
   finish()
 }
 
@@ -180,60 +227,75 @@ export function compactPanels(root) {
   root.add(batch)
 }
 
-export function borderHall(group) {
-  const {panel,light,finish}=fixtures(group)
-  for(let i=0;i<41;i++) {
-    const z=7.4-1.2*i
-    panel(0xa5a69f,0,.002,z,25.75,.003,.018)
-    panel(0x78838a,0,5.274,z,25.78,.05,.038)
-  }
-  for(let i=-10;i<=10;i++) {
-    panel(0xa5a69f,i*1.2,.002,-17,.018,.003,50)
-    panel(0xc2c2bf,i*1.2,5.27,-17,.045,.05,50)
-  }
-  for(const s of sides) {
-    panel(0xc3b292,s*12.74,1.78,-17,.11,3.56,49.7)
-    for(let i=0;i<31;i++) panel(0x988367,s*12.66,1.78,7.2-i*1.6,.044,3.56,.04)
-    panel(graphite,s*12.64,.22,-17,.08,.44,49.8)
-    panel(graphite,s*12.65,3.72,-17,.14,.32,49.8)
-    light(0xfff1cf,s*12.59,3.93,-17,.09,.075,49.8)
-    for(const z of [2.54,-12.91]) {
-      panel(graphite,s*3.44,4.98,z,.072,.72,.074)
+// 依 2025 年 3 月新入境審查場的照片：木格柵橫帶、黑底黃字「入国審査」、
+// 淺木色審查台、灰色石紋地毯與白色平天花；後段接行李轉盤與海關。
+export function borderHall(zone) {
+  const { group } = zone
+  const { slab, lamp, tube, finish } = kit(group, '關西入境大廳')
+  const signs = boards(group, '入境導引牌')
+  const wood = 0x8c6239, darkWood = 0x5a3c22, white = 0xb9bab7
+  floorFinish(group, { z: -17, w: 34, d: 58, tile: [6, 6], color: 0x5f6163, roughness: .55, shine: .08,
+    draw: c => {
+      speckle(c, 9000, '#ffffff10', '#00000018', 2.6)
+      for (let i = 0; i < 40; i++) fill(c, i % 2 ? '#ffffff07' : '#00000009', (i * 97) % 512, (i * 53) % 512, 170, 42)
+      joints(c, 256, 128, '#54565822', 1.5, 128)
+    } })
+  floorFinish(group, { z: -1.6, w: 26, d: 1.6, tile: [3, 1.6], color: 0x8b8578, roughness: .5, y: .006, draw: c => speckle(c, 4000) })
+  floorFinish(group, { z: -7.6, w: 26, d: 1.4, tile: [3, 1.4], color: 0x8b8578, roughness: .5, y: .006, draw: c => speckle(c, 4000) })
+
+  slab(0xc6c8c5, 0, 5.45, -17, 26.4, .12, 50.4)
+  for (let x = -12; x <= 12; x += 2.4) slab(0x4a4c4e, x, 5.38, -17, .05, .03, 50)
+  for (let z = 6.4; z > -41; z -= 3.2) for (const x of [-9.6, -4.8, 0, 4.8, 9.6]) for (const d of [-.16, .16]) lamp(0xfff6e2, x + d, 5.37, z, .15, .03, .15, { gain: 2.4 })
+  for (const s of [-1, 1]) {
+    // 前段（審查場）兩側：外側是看得到停機坪的玻璃與白色圓柱
+    slab(white, s * 13.1, 2.7, -28, .24, 5.4, 28)
+    slab(0x4c4f52, s * 12.96, .16, -28, .05, .32, 28)
+    slab(wood, s * 12.97, 4.5, -28, .04, .7, 28)
+    lamp(0xb4c4d2, s * 13.25, 2.2, -2.8, .04, 3, 21.6, { gain: .55 })
+    slab(0x2f3337, s * 13.2, .5, -2.8, .1, 1, 21.6)
+    slab(white, s * 13.1, 4.6, -2.8, .24, 1.7, 21.6)
+    for (let z = 7.6; z > -13.5; z -= 1.8) slab(0x74787b, s * 13.12, 2.2, z, .1, 3.4, .07)
+    // 審查台上方：白色樓板邊、成對投射燈、木格柵、號碼螢幕
+    for (const x of [3, 6.2, 9.4]) {
+      slab(0x17191c, s * x, 2.55, -9.7, 1.5, .5, .09)
+      for (const d of [-.6, .6]) tube(0x6d7072, [s * x + d, 2.8, -9.7], [s * x + d, 3.3, -9.7], .02)
+      signs.add((c, w, h) => { fill(c, '#0f1114', 0, 0, w, h); const n = [3, 6.2, 9.4].indexOf(x) + (s > 0 ? 4 : 1); text(c, String(n), w * .16, h * .54, h * .74, '#ffe14a', { align: 'center' }); text(c, '外国人 Foreign Passports', w * .32, h * .36, h * .27, '#fff', { max: w * .64 }); text(c, '共同キオスク利用者', w * .32, h * .7, h * .24, '#8fe3b0', { max: w * .64 }) }, s * x, 2.55, -9.645, 1.44, .44, { scale: 1.6 })
     }
-    // Immigration counter fascias and overhead lane indicators.
-    for(const x of [3,6.2,9.4]) {
-      panel(steel,s*x,3.11,-10.5,2.98,.17,2.48)
-      panel(0x24615e,s*x,2.86,-9.25,2.97,.43,.11)
-      light(mint,s*x,2.92,-9.18,.37,.055,.035)
-      for(const u of [-1,1]) {
-        panel(alloy,s*x+u*.71,2.05,-11.24,.064,1.97,.09)
-        panel(steel,s*x+u*1.23,4.18,-10.5,.063,2.18,.063)
-        panel(0xbfd5e2,s*x+u*.58,.58,-9.54,.16,.89,.044)
-      }
-      panel(0x233341,s*x,1.42,-10.56,.6,.43,.12)
-      panel(steel,s*x,1.24,-10.56,.07,.28,.07)
-      panel(navy,s*x,1.17,-9.55,.49,.045,.23)
-    }
-    // Customs lane casing within the fixed counter footprint.
-    for(let i=0;i<6;i++) {
-      panel(0x96a9b6,s*(3.84+i*1.65),2.61,-34.82,1.62,5.2,.09)
-    }
-    panel(0x126460,s*7.94,3.01,-34.73,9.86,.75,.09)
-    panel(navy,s*2.16,.53,-33.87,1.32,.71,.086)
-    panel(graphite,s*2.18,1.28,-34.46,.74,.42,.13)
-    light(0x52b5b0,s*2.18,1.28,-34.38,.64,.34,.04)
+    slab(wood, s * 12.55, 1.7, -9.7, .9, 3.4, .9)
+    // 行李區：牆上的轉盤編號與資訊螢幕、海關前木作
+    signs.add((c, w, h) => { fill(c, '#b9bab7', 0, 0, w, h); text(c, s < 0 ? '1' : '2', w / 2, h * .54, h * .95, '#5d7f3a', { align: 'center' }) }, s * 12.95, 2.5, -24, 2, 2, { yaw: -s * Math.PI / 2 })
+    slab(0x15171a, s * 12.92, 3.5, -20.6, .08, .9, 2.4)
+    signs.add(infoScreen('手荷物　Baggage', [[[s < 0 ? '14:40 台北桃園' : '15:10 ソウル', '#fff', .05]]], { band: '#1f55c8' }), s * 12.87, 3.5, -20.6, 2.3, .8, { yaw: -s * Math.PI / 2 })
+    slab(wood, s * 7.94, 4.7, -34.86, 9.9, 1.2, .06)
+    slab(0x4c4f52, s * 7.94, .16, -34.86, 9.9, .32, .05)
   }
-  for(const x of [-7.6,-5.4,-3.2,1.9,4.1,6.3,8.5]) {
-    panel(0x4c6575,x,1.071,-4.78,.82,.09,.25)
-    panel(0x101d2c,x,1.127,-4.77,.52,.034,.18)
-    light(mint,x,1.145,-4.73,.32,.01,.044)
-    panel(steel,x,1.77,-5.12,.21,.58,.06)
-    panel(graphite,x,2.04,-5.13,.39,.21,.11)
-    light(mint,x,1.9,-5.06,.27,.04,.028)
+  const louvre = (z, y, h, gap = 0) => {
+    slab(darkWood, 0, y, z - .06, 26, h, .06)
+    for (let x = -12.9; x <= 12.9; x += .2) if (Math.abs(x) > gap) slab(wood, x, y, z, .1, h, .08)
   }
-  sign(group,'共同キオスク　KIOSK',-5.4,3.39,-4.88,5.18,.62,0x154853,ivory)
-  sign(group,'旅券・QRコード　PASSPORT',5.18,3.39,-4.88,5.95,.62,0x154853,ivory)
-  for(const x of [-7.62,-3.18,2.65,7.71]) panel(steel,x,4.48,-4.91,.055,1.64,.07)
-  compactPanels(group)
-  finish()
+  slab(0xc6c8c5, 0, 3.42, -9.75, 26, .26, 4.2)
+  louvre(-7.6, 4.35, 1.6)
+  for (let x = -11; x <= 11; x += 3.6) for (const d of [-.2, .2]) lamp(0xfff0d0, x + d, 3.28, -7.9, .13, .04, .13, { gain: 2.6 })
+  louvre(-12.85, 4.35, 1.6)
+  slab(0xb9bab7, 0, 2.7, 8.1, 26.4, 5.4, .2)
+  slab(0xb9bab7, 0, 2.7, -42.1, 26.4, 5.4, .2)
+  louvre(-41.9, 4.7, .9)
+
+  const board = (parts, y, z, w, h) => { slab(0x0f1114, 0, y, z, w + .1, h + .1, .12); signs.add(railSign(parts), 0, y, z + .07, w, h) }
+  board([{ w: 3, icon: '印', iconBg: '#b59a00', main: '入国審査', sub: 'Immigration　入境審查', fg: '#ffe500' }, { w: .7, bg: '#bfe6e2', main: '北', sub: 'North' }], 4.35, -7.48, 7.2, 1.15)
+  board([{ icon: '⇩', iconBg: '#b59a00', main: '手荷物受取', sub: 'Baggage Claim　提領行李', fg: '#ffe500', arrow: '↑' }], 4.35, -12.74, 6.4, 1)
+  // 入口處的提示：先到自助機
+  slab(0x0f1114, 0, 4.4, 2.5, 8.6, .84, .14)
+  for (const x of [-3.6, 3.6]) tube(0x6d7072, [x, 4.8, 2.5], [x, 5.4, 2.5], .025)
+  signs.add(railSign([{ w: 1.5, main: '共同キオスク', sub: 'Visit Japan Web　QR → 旅券' }, { w: 1.3, main: '入国審査', sub: 'Immigration', fg: '#ffe500', arrow: '↑' }]), 0, 4.4, 2.58, 8.4, .74)
+  signs.add(railSign([{ w: 1.4, icon: '税', iconBg: '#00796b', main: '税関', sub: 'Customs　海關' }, { w: 1.6, main: '到着ロビー', sub: 'Arrivals Lobby', fg: '#ffe500', arrow: '↑' }]), 0, 3.05, -34.84, 5.7, .74)
+  signs.finish()
+  const back = Math.PI
+  bystanders(group, [
+    ['pack', -7.6, -4, back], ['long', -5.4, -4.05, back], ['stand', 6.3, -4, back], ['pack', 8.5, -4.1, back], ['case', -3.2, -4.1, back],
+    ['pack', -6.1, -8.7, back], ['long', -6.3, -7.7, back], ['stand', 6.2, -8.7, back], ['pack', 6, -7.6, back + .1], ['stand', 9.5, -8.6, back], ['long', -9.4, -8.6, back],
+    ['stand', -9.8, -17.3, back], ['long', -8.2, -17.5, back], ['case', -11.7, -20.4, 1.5], ['phone', 2.6, -23.4, 1.6], ['case', 2.4, -26.8, 1.5], ['pack', 11.6, -21.2, -1.5], ['stand', 11.5, -26.8, -1.5], ['long', -5.8, -25, 0],
+    ['case', 1.2, -30.4, back], ['case', -1.3, -29.2, back]
+  ])
+  finish({ mirror: true })
 }
