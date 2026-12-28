@@ -44,13 +44,13 @@ export default function day7(ctx){
   npc('tourist',5,-12,2)
   npc('staff',-4.6,-21)
 
-  banner('KIX　T1　4F　國際線出發　DEPARTURES',-6,10,5.97)
-  banner('⚠️ 荷物を預ける前に税関端末へ（BEFORE BAGGAGE DROP）',-2,11,3.6,0xa33124)
+  banner('KIX　T1　4F　國際線出發　DEPARTURES',-6,9.3,7.91)
+  banner('← 税関端末へ　託運前先辦退稅',-2,6.65,4.47,0x9e311f)
   const main=put(baggage(),0,-8,5,2)
   mark('d7_baggage_drop','航空公司報到與託運','kiosk',main,0,-6.24)
   sign(group,'出發　DEPARTURES　　　航班資訊\n19:55　桃園 TPE　　　報到中',0,4.43,-8.71,7.36,1.74,0x091825,0xffd75a)
   const customs=put(machine('customs'),-7,-6,1.86,1.86,.56)
-  sign(group,'税関　CUSTOMS　電子退稅',-7,3.03,-6.5,4.93,.75,0x00685a,0xffffff,.56)
+  sign(group,'税関　CUSTOMS　電子退稅',-7,2.83,-5.54,4.38,.58,0x00685a,0xffffff,.56)
   mark('d7_customs_kiosk','海關電子退稅機台','kiosk',customs,-6.04,-4.48,'掃描護照')
   for(const s of [-1,1]){
     const x=s*2.95

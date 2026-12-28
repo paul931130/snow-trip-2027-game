@@ -31,9 +31,19 @@ function fittings(group,name) {
 
 export function departureHall(group) {
   const {slab,finish}=fittings(group,'國際出發大廳')
-  for(let i=-16;i<=16;i++) slab(0x686f76,i,.003,-9,.016,.005,36)
-  for(let i=-27;i<=8;i++) slab(0x686f76,0,.003,i,32,.005,.016)
+  // Two-tone polished floor, baggage queue edge and an apron threshold.
+  for(let i=-8;i<=8;i++) slab(0x686f76,i*2,.003,-9,.016,.005,36)
+  for(let i=-27;i<=8;i+=2) slab(0x686f76,0,.003,i,32,.005,.016)
   for(const s of sides) {
+    slab(0x6e7984,s*3.3,.005,-5.18,.27,.006,7.61)
+    slab(0x354759,s*3.48,.005,-5.18,.069,.006,7.61)
+    slab(0x515e6a,s*2.43,.005,-8,.1,.005,2.1)
+    // Raised portals and inspection strips fit the two security conveyors.
+    const lane=s*2.3
+    slab(0x687b8a,lane,1.32,-20.61,1.13,.21,.68)
+    slab(0x91aabb,lane,1.45,-20.61,1.06,.04,.58)
+    slab(0x0b4e54,lane,2.59,-21,2.42,.29,.41)
+    slab(0x82e8cb,lane,2.58,-20.79,1.71,.044,.035,0,true)
     // Suspended counter islands: leave floor, belt barriers and kiosks intact.
     const x=s*10.6
     slab(0x384250,x,4.3,-10,8.3,.27,9)
@@ -50,6 +60,7 @@ export function departureHall(group) {
     sign(group,s<0?'出発　DEPARTURES':'搭乗手続き　CHECK-IN',x,5.24,-5.62,7.58,1.14,0x12243b)
     for(let j=-2;j<=2;j++) {
       const u=x+j*1.49
+      if(s<0 && j===2) continue
       slab(alloy,u,3.84,-6,.08,.59,.08)
       slab(0x101926,u,3.42,-6,1.29,.77,.11)
       slab(0x254775,u,3.43,-5.926,1.17,.65,.028)
@@ -60,7 +71,7 @@ export function departureHall(group) {
       slab(alloy,s*15.94,3.04,7-i*2,.12,6.08,.084)
       slab(0x364553,s*15.89,1.1,7-i*2,.14,.1,2)
     }
-    for(let j=0;j<6;j++) slab(silver,s*15.8,5.14+j*.13,-9,.31,.06,36)
+    for(let j=0;j<4;j++) slab(silver,s*15.8,5.14+j*.13,-9,.31,.06,36)
     for(const z of [-1.9,-6.1,-11.5,-16.5,-21.5]) {
       slab(alloy,s*4.78,6.95,z,.05,3.5,.05)
       slab(light,s*4.78,5.24,z,.22,.13,3.15,0,true)
@@ -69,6 +80,10 @@ export function departureHall(group) {
   }
   // The flight board and counter share a support frame above the original desk.
   for(const x of [-2.31,2.31]) slab(navy,x,2.25,-8.78,.14,4.5,.14)
+  // Desk plinth, metal baggage scale and the departure board's black fascia.
+  slab(0x556576,-.12,.088,-7.02,4.72,.17,.06)
+  slab(0x8c97a1,1.42,.19,-7.03,1.86,.078,.048)
+  slab(0x131d2b,0,4.48,-8.93,7.7,2.18,.3)
   slab(0xeab645,0,3.46,-8.68,7.28,.074,.12,0,true)
   finish()
 }
@@ -84,7 +99,24 @@ export function boardingLounge(group,flight) {
     collar.scale.y=.8
     for(const s of sides) slab(0x232933,s*1.6,1.17,-13,.4,2.36,.55)
   }
-  for(let j=0;j<50;j++) slab(j%3?0x967452:0x876448,-7.35+j*.3,.026,2,.296,.01,8)
+  for(let j=0;j<38;j++) slab(j%3?0x967452:0x876448,-7.4+j*.4,.026,2,.396,.01,8)
+  // Countertop, slatted timber front, document scanner and boarding status light.
+  slab(0xb0b6be,-2.5,1.15,-1.1,1.58,.072,.83)
+  for(let j=-5;j<=5;j++) slab(j%2?0x764e33:0x946643,-2.5+j*.128,.57,-.71,.111,1.06,.042)
+  slab(0x233447,-2.5,1.29,-.837,.66,.44,.064)
+  slab(0x185168,-2.5,1.29,-.769,.5,.32,.035)
+  slab(0x8dfacb,-2.5,1.29,-.745,.32,.068,.02,0,true)
+  slab(navy,-2.5,.74,-.656,1.25,.46,.066)
+  sign(group,'搭乗口  22',-2.5,.74,-.599,1.16,.38,0x14283c)
+  // Finite night-time apron beyond the glazing; no structures in the aisle.
+  for(const s of sides) {
+    slab(0x17283b,s*12,.06,-6,20,.08,8)
+    for(let i=0;i<7;i++) {
+      const x=s*(3.5+i*2.44)
+      slab(0x222e43,x,1.23,-31,2.39,2.65,.49)
+      slab(i%2?0xc9dfff:0xeecc8c,x,2.04,-30.71,1.84,.17,.09,0,true)
+    }
+  }
   for(let j=0;j<13;j++) slab(alloy,0,4.115,-1.9+j*.66,15,.05,.038)
   for(const s of sides) {
     for(let j=0;j<=4;j++) slab(alloy,s*(1.76+j*1.43),2.09,-1.82,.093,4.18,.115)
@@ -99,11 +131,14 @@ export function boardingLounge(group,flight) {
     }
     slab(navy,s*1.57,1.42,-1.89,.16,2.84,.16)
     for(let i=0;i<5;i++) slab(silver,s*1.6,1.48,-3.5-2*i,.11,2.57,.09)
-    for(let i=0;i<44;i++) {
-      const z=-5-i*.58
+    for(let i=0;i<32;i++) {
+      const z=-5-i*.81
       slab(i%4?0x71caff:0xffc464,s*(5+i%6),.19,z,.12,.12,.12,0,true)
     }
-    slab(0x243044,s*10.7,.088,-14,14,.11,24)
+    slab(0x243044,s*10.7,.088,-18,14,.11,24)
+    // Continuous lower cabin sill and a warm reading-light strip.
+    slab(0x798697,s*3.158,1.204,-21.25,.057,.088,16.18)
+    slab(0xffe4bb,s*1.49,2.171,-21.25,.064,.04,15.55,0,true)
     // A curved lining inside the stock bin envelope, with individual hatches.
     for(let row=0;row<8;row++) {
       const z=-15.2-1.75*row
@@ -124,6 +159,25 @@ export function boardingLounge(group,flight) {
       }
     }
   }
+  // Replace the square opening silhouette with shared rounded window liners.
+  const frame=new T.Shape()
+  frame.moveTo(-.51,-.29)
+  frame.lineTo(.51,-.29)
+  frame.lineTo(.51,.29)
+  frame.lineTo(-.51,.29)
+  frame.closePath()
+  const opening=new T.Path()
+  opening.absellipse(0,0,.213,.244,0,Math.PI*2,true)
+  frame.holes.push(opening)
+  const windows=new T.InstancedMesh(new T.ShapeGeometry(frame,6),
+    new T.MeshStandardMaterial({color:0xc3cdd9,roughness:.82}),20)
+  windows.name='客艙舷窗內襯'
+  for(let i=0;i<20;i++) {
+    const s=i<10?-1:1
+    windows.setMatrixAt(i,new T.Matrix4().makeRotationY(-s*Math.PI/2)
+      .setPosition(s*3.187,1.5,-14-(i%10)*1.6))
+  }
+  group.add(windows)
   slab(navy,4.99,2.48,-1.67,1.9,1.92,.17)
   sign(group,'22',4.99,2.48,-1.56,1.8,1.8,0x122647)
   sign(group,'登機　BOARDING\n19:55　TPE',-4.91,2.24,-1.61,2.51,1.21,0x13263f)
