@@ -201,6 +201,7 @@ function boot() {
   async function present(outcome, id = null) {
     playSound(outcome.sound)
     applyVisuals(outcome.visualUpdates)
+    if (outcome.type === 'dayComplete' || outcome.type === 'tripComplete') ending = outcome
     const ritual = ritualFor(id, outcome)
     const animate = !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches
     const moveNow = () => {
@@ -263,6 +264,7 @@ function boot() {
     toast({ ...outcome, tone: outcome.pitfall ? 'danger' : outcome.error || outcome.sound === 'warning' ? 'warn' : outcome.sound === 'click' ? 'info' : 'good' })
   }
   function showEnding() {
+    if (!ending) return
     const common = { message: ending.message, say: ending.companionSay, mateName: mateName(), photo, album, onReplay: replayDay }
     if (ending.type === 'tripComplete') {
       renderTripReport(modal, { ...common, report: campaign.getTripReport(), onRestart: startCampaign, onPending: openPendingDrawer })

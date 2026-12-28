@@ -131,18 +131,7 @@ export function renderDayReport(root, { report, message, say, mateName, labels, 
       h('p', {}, `${report.date}　${report.title}`), h('p', { class: 'score' }, `${report.score} 分，${report.clock} 結束`)), stamp(report.grade)),
     h('div', { class: 'modal-message' }, lines(message)),
     says(mateName, say),
-    cards.length ? h('section', { class: 'album' },
-      h('h3', {}, `📸 7 日旅行紀念相簿（${cards.length} 張）`),
-      h('div', { class: 'album-grid' }, cards.map((c, idx) =>
-        h('figure', { class: 'print print--album' },
-          h('img', { src: c.img, alt: c.spot }),
-          h('figcaption', {}, `Day ${c.day} · ${c.spot}`),
-          h('button', { type: 'button', class: 'secondary', onclick: () => {
-            const a = document.createElement('a')
-            a.href = c.img
-            a.download = `snow-trip-day${c.day}-${idx + 1}.jpg`
-            a.click()
-          } }, '下載'))))) : null,
+    photo && h('figure', { class: 'print print--small' }, h('img', { src: photo, alt: '兼六園雙人照' })),
     realityChecks(report),
     pitfallList('踩到的雷', report.pitfalls, 'hit'),
     report.skipped.length ? h('section', { class: 'pitfalls pitfalls--skipped' }, h('h3', {}, `沒完成的行程（${report.skipped.length}）`),
