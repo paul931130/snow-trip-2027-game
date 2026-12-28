@@ -1,3 +1,4 @@
+import { winterGarden, winterPond, sidePine, teaHouse, chayaLane } from '../kanazawa.js'
 import * as T from 'three'
 import { box, ball, rod, glow } from '../materials.js'
 import { machiya, yukitsuri, kotojitoro, pond, bridge, archHeight, sign } from '../landmarks.js'
@@ -74,20 +75,22 @@ export default function day4({zone,redraw,npc}) {
   }
   sign(group,'東茶屋街 → 浅野川大橋',2,1.7,-24,3.5,.56,0x62362b)
   const names = ['金箔冰淇淋','加賀麩','茶房','九谷焼','金箔工房','焙じ茶','金沢箔','お茶屋']
+  chayaLane(group)
   names.forEach((name,i)=>{
     // Leave an open junction at the east abutment.
     const east=i%2, z=[-15,-8.5,-29,-35.5][Math.floor(i/2)]
-    const shop=put(machiya(name,true),east?25:15.8,z,5,6,east?-Math.PI/2:Math.PI/2)
+    const shop=put(teaHouse(machiya(name,true),i),east?25:15.8,z,5,6,east?-Math.PI/2:Math.PI/2)
     if(!i) mark('d4_higashi_chaya','東茶屋街金箔甜點','shop',shop,19.7,z)
   })
   side(stall('snack'),24,-22,4,2)
   banner('ひがし茶屋街　東茶屋街',-25,4,4,0x7a392a,20.4,5.6)
   waterPavilion(garden,0,-41.1)
-  put(pond(3.9,6),0,-46)
+  winterGarden(group)
+  put(winterPond(pond(3.9,6)),0,-46)
   put(bridge(),0,-46)
   for(const s of [-1,1]) {
     solid(0,-46+s*3.7,8,5.22,'霞之池')
-    put(yukitsuri(),s*9,-55,2,2)
+    put(sidePine(yukitsuri(),s),s*9,-55,2,2)
   }
   put(kotojitoro(),-4.65,-49,1.6,1.6)
   const pine = put(yukitsuri(),0,-56,2.4,2.4)
