@@ -1,3 +1,4 @@
+import { departureHall, borderHall, gateLounge, compactPanels } from './taoyuan.js'
 import * as T from 'three'
 import { box, rod, ball, glow, surface } from './materials.js'
 import { baggage, sign } from './landmarks.js'
@@ -41,6 +42,7 @@ export function entryKiosk() {
   rod(g, ink, [0, 1.7, -.1], [0, 2.02, -.1], .03)
   ball(g, ink, 0, 2.05, -.04, .1)
   ball(g, glow(0x7be0ff), 0, 2.05, .05, .04)
+  compactPanels(g)
   g.setVisualState = ({ completed }) => { if (completed) status.setText('確認完了\nCOMPLETED') }
   return g
 }
@@ -95,6 +97,7 @@ export function carousel(title) {
       suitcase(bag, 0xe86f32, -.29)
       suitcase(bag, 0x287978, .29)
     } else suitcase(bag, [0x34445a, 0x7a2f3b, 0x5d6b3a, 0x494066][i % 4])
+    compactPanels(bag)
     bag.traverse(o => { o.userData.moving = true })
     g.add(bag)
     bags.push(bag)
@@ -183,7 +186,7 @@ export function buildTaoyuanHall(zone) {
   sign(group, '桃園國際機場　第一航廈', 0, 4.35, 1.2, 9.4, 1, 0x0b2342, 0xffffff)
   sign(group, '出境 DEPARTURES', 0, 3.5, 1.2, 3.8, .46, 0x0b2342, amber)
 
-  hallShell(zone, { halfWidth: 14, from: 1, to: -31, height: 6.4, wall: 0xe4eaee })
+  hallShell(zone, { halfWidth: 14, from: 1, to: -31, height: 8.3, wall: 0xe4eaee })
   sign(group, '出境航班 DEPARTURES\n14:40　大阪關西 KIX　　報到中\n櫃檯・登機門：以當日看板為準', 0, 4.5, -5, 8.4, 2, 0x091825, amber)
   for (const s of sides) rod(group, 0x6a7988, [s * 3.6, 5.5, -5.06], [s * 3.6, 6.4, -5.06], .05)
 
@@ -210,6 +213,7 @@ export function buildTaoyuanHall(zone) {
   sign(group, '↑ 出境安檢・證照查驗　往登機門', 0, 4.5, -22.8, 7, .8, 0x154580)
   npc('staff', 3.6, -20.6)
   backDoor(group, -30.8, '登機門　GATES', 0x0b2342)
+  departureHall(group)
 }
 
 export function buildKansaiEntry(zone) {
@@ -241,4 +245,6 @@ export function buildKansaiEntry(zone) {
   mark('d1_kix_customs', '過海關，前往到達大廳', 'gate', exit, 0, -32.6, '拿好行李')
   npc('staff', -4, -32)
   backDoor(group, -41.8, '到着ロビー　ARRIVALS', 0x123454)
+  borderHall(group)
+  gateLounge(group.parent)
 }
