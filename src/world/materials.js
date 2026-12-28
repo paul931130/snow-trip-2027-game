@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // Every scene owns its textures. No global GPU resources survive a day change.
-function paint(w,h,draw){
+export function paint(w,h,draw){
  if(typeof document==='undefined'){
  const t=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
  t.needsUpdate=true
@@ -34,7 +34,11 @@ export function rod(p,m,a,b,r){
  mesh.scale.set(r,dir.length(),r)
  mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return mesh
 }
-const palette={cedar:0x4c3028,lattice:0x8c3924,thatch:0xa17a49,tenji:0xfcc233,stone:0x909599,cobbles:0xdde7ef,ice:0x6fa7bf,terrazzo:0xd4d3cb,snow:0xf0f7ff,metal:0xbccad5,neon:0x29dfff}
+const palette={cedar:0x4c3028,lattice:0x8c3924,thatch:0xa17a49,tenji:0xfcc233,stone:0x909599,cobbles:0xdde7ef,ice:0x6fa7bf,terrazzo:0xd4d3cb,snow:0xf0f7ff,metal:0xbccad5,neon:0x29dfff,
+ // 關西機場 T1 與關西空港站（依現場照片調色）
+ arrivaltile:0x85827a,stationtile:0x7f766a,terracotta:0x92594b,greypanel:0x85827d,ribbed:0x5c5d5f}
+// 磚縫／板縫的格子：[寬, 高, 縫寬, 縫色, 每格明暗差]
+const grids={arrivaltile:[128,128,2,'#5b5954',.05],stationtile:[256,128,2,'#544d44',.07],terracotta:[512,128,3,'#6e3a2d',.03],greypanel:[256,256,3,'#5e5c59',.04]}
 // Reuse painted maps only within a synchronous build. Disposing one day
 // must never invalidate a texture owned by another active day.
 let library
@@ -58,6 +62,15 @@ export function surface(type,rx=1,ry=1){
  if(type==='cedar')for(let x=0;x<512;x+=64){rect('#230f0d',x,0,3,512);rect('#b18156',x+3,0,1,512);dot(x+10,19,3,'#261912')}
  if(type==='lattice')for(let i=0;i<512;i+=24+8){rect('#351a19',i,0,17,512);rect('#ef9355',i+17,0,2,512);if(i%128===0)rect('#712b1b',0,i,512,10)}
  if(type==='thatch')for(let i=0;i<550;i++)dot(rand()*512,rand()**4*80,rand()*15,'#eff6ffcc')
+ }else if(grids[type]){
+ const [w,h,line,joint,vary]=grids[type]
+ for(let y=0;y<512;y+=h)for(let x=0;x<512;x+=w){
+ const shade=(rand()-.5)*2*vary
+ rect(shade<0?`rgba(0,0,0,${-shade})`:`rgba(255,255,255,${shade})`,x,y,w,h)
+ rect(joint,x,y,w,line);rect(joint,x,y,line,h)
+ }
+ }else if(type==='ribbed'){
+ for(let y=0;y<512;y+=16){rect('#2c2e32',0,y,512,6);rect('#6a6c70',0,y+6,512,2)}
  }else if(type==='tenji'){
  for(let x=32;x<512;x+=64)for(let y=32;y<512;y+=64){dot(x,y+4,20,'#b47c0c');dot(x,y,19,'#fff087');dot(x,y+3,17,'#ffd43c')}
  rect('#ac811b',0,0,512,5)
@@ -71,10 +84,12 @@ export function surface(type,rx=1,ry=1){
  }else if(type==='neon'){
  c.shadowColor='white';c.shadowBlur=32;c.lineWidth=14;c.strokeStyle='white';c.strokeRect(16,16,480,480)
  }
- for(let i=0;i<9000;i++)dot(rand()*512,rand()*512,rand()*(type==='terrazzo'?4:1.6),rand()<.5?'#ffffff38':type==='stone'?'#11213466':'#15213d14')
+ // 室內建材只要很淡的雜點，否則大面牆會像飄雪
+ const fine=grids[type]||type==='ribbed'
+ for(let i=0;i<9000;i++)dot(rand()*512,rand()*512,rand()*(type==='terrazzo'?4:1.6),fine?(rand()<.5?'#ffffff0c':'#00000010'):rand()<.5?'#ffffff38':type==='stone'?'#11213466':'#15213d14')
  })
  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(rx,ry)
- const m=new T.MeshStandardMaterial({map,color:typeof document==='undefined'?color:0xffffff,roughness:({ice:.12,metal:.3,terrazzo:.38})[type]??.84,metalness:type==='metal'?.54:type==='ice'?.22:0})
+ const m=new T.MeshStandardMaterial({map,color:typeof document==='undefined'?color:0xffffff,roughness:({ice:.12,metal:.3,terrazzo:.38,arrivaltile:.3,stationtile:.44,greypanel:.5})[type]??.84,metalness:type==='metal'?.54:type==='ice'?.22:0})
  if(type==='neon'){m.emissive.set(color);m.emissiveMap=map}
  if(['stone','cedar','thatch','tenji','cobbles'].includes(type)){m.bumpMap=map;m.bumpScale=.025}
  m.name=type

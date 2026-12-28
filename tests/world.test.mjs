@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { buildDayWorld, createCompanion, createRideVignette } from '../src/world/index.js'
-import { findStandPoint, nearestInteractable, PLAYER_RADIUS } from '../src/game/controller.js'
+import { findStandPoint, nearestInteractable, nearestView, resolveMove, PLAYER_RADIUS } from '../src/game/controller.js'
 import { DynamicSign, surface } from '../src/world/materials.js'
 
 const ids = [
-  'board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
+  'tpe_checkin tpe_security skip_airport kix_immigration kix_baggage kix_customs board_plane haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
   'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
@@ -180,6 +180,105 @@ test('ambient patrols clear stand points and stop after disposal',()=>{
     w.update(.1,2)
     assert.deepEqual(pose(),after)
   }
+})
+test('Day 1 opens at the Taoyuan entrance and walks through both airports',()=>{
+  const w=buildDayWorld(1)
+  assert.deepEqual(w.zones.map(z=>z.id),['d1_tpe_hall','d1_tpe_flight','d1_kix_entry','d1_kix_arrival','d1_osaka_umeda'])
+  assert.equal(w.activeZone,'d1_tpe_hall')
+  assert.match(labels(w),/第一航廈/)
+  assert.doesNotMatch(labels(w),/Gate B6/)
+  // 每一區都要能從自己的入口走到該區所有互動點
+  for(const zn of w.zones) {
+    const paths=reachable(w,zn.spawn.position)
+    for(const item of w.interactables.filter(i=>i.zoneId===zn.id)) {
+      const [x,,z]=item.position
+      assert.ok(paths.some(([a,b])=>Math.hypot(a-x,b-z)<item.radius*.6),item.id)
+    }
+  }
+  const claim=w.interactables.find(i=>i.id==='d1_kix_baggage')
+  const ours=claim.mesh.getObjectByName('our-luggage')
+  assert.ok(ours.visible)
+  claim.setVisualState({completed:true})
+  assert.equal(ours.visible,false)
+  w.dispose()
+})
+test('Kansai T1 arrivals: 1F lobby, escalator up to 2F, red Nankai gates before blue JR gates on the same side',()=>{
+  const w=buildDayWorld(1), zn=w.getZone('d1_kix_arrival'), [ox,oz]=zn.offset
+  const item=id=>w.interactables.find(i=>i.id===id)
+  const nankai=item('d1_wrong_train_trap'), jr=item('d1_haruka_board')
+  assert.equal(w.getGroundHeight(zn.spawn.position[0],zn.spawn.position[2]),0)
+  for(const gate of [nankai,jr]) assert.equal(w.getGroundHeight(gate.position[0],gate.position[2]),5)
+  // JR 與南海官方構內圖：兩家改札同側相鄰，從航廈過來先到南海
+  assert.equal(nankai.position[0],jr.position[0])
+  assert.ok(zn.spawn.position[2]>nankai.position[2] && nankai.position[2]>jr.position[2])
+  // 用真正的移動規則走一遍：到達口 → 手扶梯 → 連絡通路 → JR 改札
+  w.setZone(zn.id)
+  let at={x:zn.spawn.position[0],z:zn.spawn.position[2]}, climbed=0
+  for(const [x,z] of [[7,0],[16.3,-4],[16.3,-10.15],[3,-10.15],[0,-14],[0,-30],[1,-39.4],[4,-58.3]]) {
+    for(let i=0;i<400 && Math.hypot(ox+x-at.x,oz+z-at.z)>.05;i++) {
+      const dx=ox+x-at.x, dz=oz+z-at.z, k=Math.min(1,.12/Math.hypot(dx,dz)), before=w.getGroundHeight(at.x,at.z)
+      at=resolveMove(w,at,dx*k,dz*k)
+      const rise=w.getGroundHeight(at.x,at.z)-before
+      assert.ok(rise>-.001 && rise<.12); climbed+=rise
+    }
+    assert.ok(Math.hypot(ox+x-at.x,oz+z-at.z)<.1,`${x},${z}`)
+  }
+  assert.ok(Math.abs(climbed-5)<.01)
+  // 不能從 1F 直接跨上 2F，也不能從平台掉下去
+  const ledge=resolveMove(w,{x:ox+2,z:oz-6},0,-6)
+  assert.equal(w.getGroundHeight(ledge.x,ledge.z),0)
+  const drop=resolveMove(w,{x:ox+2,z:oz-10.5},0,6)
+  assert.equal(w.getGroundHeight(drop.x,drop.z),5)
+  w.dispose()
+})
+test('real-place links appear only near the confusing spots and never load by themselves',()=>{
+  const w=buildDayWorld(1), zn=w.getZone('d1_kix_arrival'), paths=reachable(w,zn.spawn.position)
+  assert.deepEqual(w.views.map(v=>v.id),['kix_lobby','kix_station','kix_jr_gate'])
+  for(const view of w.views) {
+    const [x,z]=view.position
+    assert.ok(paths.some(([a,b])=>Math.hypot(a-x,b-z)<1),view.id)
+    assert.equal(nearestView(w,{x,z}),null)
+    w.setZone(zn.id)
+    assert.equal(nearestView(w,{x,z}).id,view.id)
+    w.setZone('d1_tpe_hall')
+    assert.ok(view.cues.length>=3 && view.links.length>=3)
+    for(const {url,label,note} of view.links) {
+      assert.ok(label && note)
+      assert.ok(['commons.wikimedia.org','eki.jr-odekake.net','www.google.com'].includes(new URL(url).hostname))
+      assert.equal(new URL(url).protocol,'https:')
+    }
+  }
+  w.dispose()
+  for(let day=2;day<=7;day++) { const o=buildDayWorld(day); assert.equal(o.views.length,0); o.dispose() }
+})
+test('human proportions and indoor light stay inside the Kansai arrivals zone',()=>{
+  for(let day=1;day<=7;day++) {
+    const w=buildDayWorld(day)
+    assert.deepEqual(w.zones.filter(z=>z.realistic||z.light).map(z=>z.id),day===1?['d1_kix_arrival']:[])
+    if(day===1) {
+      const hemi=w.group.children.find(o=>o.isHemisphereLight), sun=w.group.children.find(o=>o.isDirectionalLight)
+      const read=()=>[hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity]
+      const before=read()
+      w.setZone('d1_kix_arrival')
+      assert.notDeepEqual(read(),before)
+      w.setZone('d1_osaka_umeda')
+      assert.deepEqual(read(),before)
+    }
+    w.dispose()
+  }
+  const mate=createCompanion()
+  const doll=mate.group.getObjectByName('stride')
+  mate.setRealistic(false)
+  assert.equal(mate.group.children.length,1)
+  mate.setRealistic(true)
+  mate.update(1/60,1,{x:0,y:0,z:0},0,()=>0)
+  const real=mate.group.getObjectByName('旅伴（真實比例）')
+  assert.ok(real.visible && !doll.visible)
+  const size=new T.Box3().setFromObject(real).getSize(new T.Vector3())
+  assert.ok(size.y>1.5 && size.y<1.8,'身高 '+size.y)
+  mate.setRealistic(false)
+  assert.ok(!real.visible && doll.visible)
+  mate.dispose()
 })
 test('customs lamps switch exclusively and accept a screen label',()=>{
   const w=buildDayWorld(7)

@@ -1,7 +1,7 @@
 import { h, $, yen } from './dom.js'
 import { DAYS } from '../game/campaign.js'
 
-const CHALLENGES = [null, '買齊防寒四件再休息', '16:30 領整理券，夜間搭計程車', '先寄行李，再上展望台', '穿和服拍雪吊、逛東茶屋街',
+const CHALLENGES = [null, '從桃園機場出發，21:00 前買齊防寒四件', '16:30 領整理券，夜間搭計程車', '先寄行李，再上展望台', '穿和服拍雪吊、逛東茶屋街',
   'ICOCA 每人先儲到 ¥2,310', '分開結帳，別去海遊館', '先刷海關機台，再託運']
 
 /** 站名牌樣式的 7 天選關卡，標題畫面與選關視窗共用。 */
@@ -37,7 +37,8 @@ export function renderHud(state, { targetId, muted, showPending = false }) {
   text('#hud-weather', `${state.weather} ${state.temperature}°C`)
   text('#hud-icoca', yen(state.icocaBalance))
   text('#hud-yen', yen(state.yen))
-  text('#hud-luggage', state.luggageStored ? '✅ 行李已寄放' : '🧳 拖行大行李')
+  text('#hud-luggage', !state.luggageStored ? '🧳 拖行大行李' :
+    state.currentDay === 7 || (state.currentDay === 1 && !state.completed.includes('d1_hotel_hearton')) ? '✅ 行李已託運' : '✅ 行李已寄放')
   $('#hud-luggage').classList.toggle('is-stored', state.luggageStored)
   meter('#meter-warmth', state.warmth, state.warmthMax)
   meter('#meter-stamina', state.stamina)
@@ -57,10 +58,10 @@ export function renderHud(state, { targetId, muted, showPending = false }) {
 
 /** 每幀只動 transform，不重排版面。 */
 export function createFrameHud() {
-  const prompt = $('#prompt'), bubble = $('#bubble'), waypoint = $('#waypoint'), compass = $('#compass'), touch = $('#touch-interact')
+  const prompt = $('#prompt'), bubble = $('#bubble'), waypoint = $('#waypoint'), compass = $('#compass'), touch = $('#touch-interact'), real = $('#btn-view')
   const topbar = $('.topbar')
   new ResizeObserver(() => {
-    $('#hud').style.setProperty('--bar-height', `${topbar.offsetHeight}px`)
+    document.documentElement.style.setProperty('--bar-height', `${topbar.offsetHeight}px`)
   }).observe(topbar)
   let promptId = '', until = 0
   const place = (el, x, y) => { el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)` }
@@ -75,6 +76,8 @@ export function createFrameHud() {
     resetPrompt() { promptId = '' },
     update(frame, completed) {
       if (frame.zoneTitle) text('#hud-title', frame.zoneTitle)
+      real.hidden = !frame.view
+      if (frame.view) text('#btn-view-title', frame.view.short)
       const w = innerWidth, height = innerHeight
       const item = frame.nearby
       prompt.hidden = !item

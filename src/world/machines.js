@@ -184,7 +184,7 @@ export function gate(defaultLabel='新幹線eチケット',errorLabel='改札エ
   return g
 }
 
-function register(g,x,accent,title) {
+function register(g,x,accent,title,readout='¥　0') {
   const steel = surface('metal')
   shell(g,milk,x,.507,0,2.26,1.014,1.5,.102)
   box(g,accent,x,.529,.748,2.182,.57,.02)
@@ -193,7 +193,7 @@ function register(g,x,accent,title) {
   box(g,glow(0xffe3ad),x,.93,.753,2.087,.027,.013)
   rod(g,ink,[x+.55,1.067,0],[x+.55,1.47,0],.05)
   shell(g,ink,x+.55,1.447,0,.76,.449,.094).rotation.x=-.121
-  panel(g,'¥　0',x+.55,1.448,.065,.625,.28,ink,0x78ffdb).rotation.x=-.121
+  panel(g,readout,x+.55,1.448,.065,.625,.28,ink,0x78ffdb).rotation.x=-.121
   box(g,ink,x+.561,1.101,.491,.334,.062,.376)
   for(let i=0;i<9;i++) box(g,steel,x+.47+i%3*.088,1.139,.411+Math.floor(i/3)*.082,.065,.014,.067)
 }
@@ -217,7 +217,7 @@ export function checkout() {
 
 export function baggage() {
   const g=group('Baggage Drop')
-  register(g,-1.26,blue,'行李託運　BAGGAGE DROP')
+  register(g,-1.26,blue,'行李託運　BAGGAGE DROP','CHECK-IN')
   box(g,ink,1.053,.175,0,2.141,.35,1.98)
   for(const s of sides) box(g,surface('metal'),1.053+s*1.034,.278,0,.112,.381,2)
   for(let i=0;i<16;i++) rod(g,0x506274,[.082,.336,-.934+.124*i],[2.03,.336,-.934+.124*i],.059)

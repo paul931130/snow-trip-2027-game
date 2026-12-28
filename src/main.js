@@ -6,7 +6,7 @@ import { playSound as playAudio, setMuted, isMuted } from './game/audio.js'
 import { createController } from './game/controller.js'
 import { $, h, download } from './ui/dom.js'
 import { renderDayPicker, markCurrentDay, renderHud, createFrameHud, toast, clearToasts, playCurtain } from './ui/hud.js'
-import { renderModal, showModalError, renderCustoms, renderPhoto, renderDayReport, renderTripReport } from './ui/modals.js'
+import { renderModal, showModalError, renderCustoms, renderRealView, renderPhoto, renderDayReport, renderTripReport } from './ui/modals.js'
 import { createPendingDrawer } from './ui/pendingDrawer.js'
 import { shootPhotos } from './ui/photoShoot.js'
 
@@ -66,7 +66,10 @@ function boot() {
     if (state.currentDay === 5 && completed.has('d5_shinkansen_gate')) {
       return completed.has('d5_tsuruga_thunderbird') ? 'd5_osaka_exit_gate' : 'd5_tsuruga_thunderbird'
     }
-    const next = state.objectives.find(o => !o.completed && !o.missed)?.id ?? null
+    // 已經拖著行李上過展望台，就不再往回指寄物櫃
+    const climbed = state.completed.includes('d3_observatory_view')
+    const next = state.objectives.find(o => !o.completed && !o.missed &&
+      !(o.id === 'd3_coin_locker' && climbed))?.id ?? null
     // 上車前要先領回行李，這一步不在目標清單裡
     return next === 'd3_bus_to_kanazawa' && state.luggageStored ? 'd3_coin_locker' : next
   }
@@ -156,6 +159,14 @@ function boot() {
   }
   const drawer = createPendingDrawer(pendingDialog, store, { onClose: () => pendingDialog.close() })
   function openDays() { open(days) }
+
+  function openRealView() {
+    const view = controller.getView()
+    if (!view || onTitle || riding || dialogs.some(d => d.open)) return false
+    renderRealView(modal, { view, onClose: closeModal })
+    open(modal)
+    return true
+  }
 
   // ---------- 引擎回傳 → 畫面 ----------
   function present(outcome, id = null) {
@@ -301,6 +312,7 @@ function boot() {
     if (event.code === 'KeyH') {
       event.preventDefault()
       $('#objectives').open = !$('#objectives').open
+    } else if (event.code === 'KeyV') { event.preventDefault(); openRealView()
     } else if (event.code === 'KeyE') { event.preventDefault(); interact() }
     else if (event.code === 'Space' && !event.target.closest?.('button, summary')) { event.preventDefault(); interact() }
   })
@@ -314,6 +326,7 @@ function boot() {
   const on = (selector, fn) => $(selector).addEventListener('click', () => fn())
   on('#prompt', interact)
   on('#touch-interact', interact)
+  on('#btn-view', openRealView)
   on('#btn-report', showEnding)
   on('#btn-start', startCampaign)
   on('#btn-restart', startCampaign)

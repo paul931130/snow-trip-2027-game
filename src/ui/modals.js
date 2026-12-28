@@ -84,6 +84,18 @@ export function renderCustoms(root, { outcome, late, mateName, onClose }) {
     h('button', { type: 'button', class: 'primary', onclick: onClose }, late ? '收好護照，去安檢' : '收好護照，去託運行李')))
 }
 
+/** 看實景：只放連結，按了才在新分頁打開；遊戲本身不連外。 */
+export function renderRealView(root, { view, onClose }) {
+  root.className = 'modal--plain'
+  root.replaceChildren(h('div', {},
+    heading(`看實景｜${view.title}`),
+    h('ul', { class: 'real-cues' }, view.cues.map(cue => h('li', {}, cue))),
+    h('div', { class: 'real-links' }, view.links.map(link => h('a', { href: link.url, target: '_blank', rel: 'noopener noreferrer' },
+      h('strong', {}, link.label, ' ↗'), h('small', {}, link.note)))),
+    h('p', { class: 'dialog-note' }, '會在新分頁打開外部網站。照片是拍攝當時的樣子，出發前請再看一次官方資訊。'),
+    h('button', { type: 'button', class: 'primary', onclick: onClose }, '回到遊戲')))
+}
+
 export function renderPhoto(root, { photo, outcome, mateName, onSave, onClose }) {
   root.className = 'modal--photo'
   root.replaceChildren(h('div', {},
