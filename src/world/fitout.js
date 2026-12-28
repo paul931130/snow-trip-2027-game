@@ -58,7 +58,7 @@ function reflect(group, mesh, count) {
   const flip = new T.Group()
   flip.name = '地面倒影'
   flip.scale.y = -1
-  const ghost = new T.InstancedMesh(mesh.geometry, new T.MeshBasicMaterial({ toneMapped: false, transparent: true }), count)
+  const ghost = new T.InstancedMesh(mesh.geometry, new T.MeshBasicMaterial({ color: new T.Color().setScalar(.5), toneMapped: false, transparent: true }), count)
   ghost.name = '地面倒影燈光'
   ghost.instanceMatrix = mesh.instanceMatrix
   ghost.instanceColor = mesh.instanceColor
@@ -130,7 +130,7 @@ export function floorFinish(group, { x = 0, z, w, d, tile = [4, 4], color, draw,
     const under = new T.Mesh(new T.PlaneGeometry(w * 7, d * 7), new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(.8), fog: false }))
     under.name = '倒影底色'
     under.rotation.x = -Math.PI / 2
-    under.position.set(x, -9.5, z)
+    under.position.set(x, -16, z)
     group.add(under)
   }
   group.add(mesh)
@@ -257,9 +257,9 @@ const paintGeo = (g, color) => {
 }
 const shape = (g, color, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => paintGeo(g, color).applyMatrix4(new T.Matrix4().compose(
   new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, 0, rz)), new T.Vector3(sx, sy, sz)))
-const oval = (c, x, y, z, a, b, d) => shape(new T.SphereGeometry(1, 9, 7), c, x, y, z, a, b, d)
+const oval = (c, x, y, z, a, b, d) => shape(new T.SphereGeometry(1, 8, 6), c, x, y, z, a, b, d)
 const limb = (c, x, y, z, top, bottom, h, { rx = 0, rz = 0, flat = 1, n = 7 } = {}) =>
-  shape(new T.CylinderGeometry(top, bottom, h, n), c, x, y, z, 1, 1, flat, rx, rz)
+  shape(new T.CylinderGeometry(top, bottom, h, n, 1, true), c, x, y, z, 1, 1, flat, rx, rz)
 const cube = (c, x, y, z, w, h, d, rx = 0) => shape(new T.BoxGeometry(1, 1, 1), c, x, y, z, w, h, d, rx)
 const SKIN = 0xc99a78, PANTS = 0x24272e, HAIR = 0x1c1613, SHOE = 0x17181b
 
