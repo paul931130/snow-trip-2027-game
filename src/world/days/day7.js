@@ -72,8 +72,8 @@ export default function day7(ctx){
   })
   buildWalkableFlightBoarding(z1,{
     night:true,gateText:'關西機場 T1｜Gate 22　19:55 往台北桃園 TPE',
-    flightSub:'走進空橋登機 → 22:30 返抵桃園',seatId:'d7_return_flight',
-    seatLabel:'入座靠窗座位 14A（起飛返台）'
+    flightSub:'走進空橋登機 → 22:30 返抵桃園',gateId:'d7_kix_gate_scan',gateLabel:'Gate 22 掃描登機證',
+    seatId:'d7_return_flight',seatLabel:'入座靠窗座位 14A（起飛返台）'
   })
   boardingLounge(z1.group)
   z1.npc('staff',-4.2,-.5)

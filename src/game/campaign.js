@@ -11,7 +11,7 @@ const SKIP_POINTS = 3
 const START_YEN = 100000
 const GEAR_KEYS = ['thermal', 'beanie', 'scarfGloves', 'socks']
 
-const AIRPORT = ['d1_tpe_checkin', 'd1_tpe_security', 'd1_board_plane', 'd1_kix_immigration', 'd1_kix_baggage', 'd1_kix_customs']
+const AIRPORT = ['d1_tpe_checkin', 'd1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane', 'd1_kix_immigration', 'd1_kix_baggage', 'd1_kix_customs']
 const GEAR_STOPS = ['d1_gear_thermal', 'd1_gear_beanie', 'd1_gear_scarf_gloves', 'd1_gear_socks']
 const GEAR_TIME = 10
 const UNIQLO_CLOSE = 21 * 60
@@ -32,7 +32,7 @@ export const REALITY_CHECKS = {
 export const DAYS = [null,
   { date: '1/8（五）', city: '桃園 → 大阪', title: '桃園出發、抵達關西＆梅田防寒採買', start: '12:00', temperature: 6, weather: '晴',
     objectives: [['d1_tpe_checkin', '桃園機場報到、託運行李'], ['d1_tpe_security', '通過安檢與證照查驗'],
-      ['d1_board_plane', '走空橋登機，找到座位 14A'], ['d1_kix_immigration', '關西機場入境審查'],
+      ['d1_tpe_gate_scan', '登機門掃描登機證'], ['d1_board_plane', '走空橋進 L2 艙門，入座 14A'], ['d1_kix_immigration', '關西機場入境審查'],
       ['d1_kix_baggage', '領取託運行李'], ['d1_kix_customs', '通過海關，前往到達大廳'],
       ['d1_haruka_gate', '過 JR 改札下 4 番線月台'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
       ['d1_gear_thermal', '買發熱衣'], ['d1_gear_beanie', '買毛帽'], ['d1_gear_scarf_gloves', '買手套圍巾'],
@@ -57,13 +57,14 @@ export const DAYS = [null,
       ['d6_taxfree_register', '分開結帳並套用優惠券']] },
   { date: '1/14（四）', city: '關西機場 → 桃園', title: '託運前先刷海關退稅機台', start: '16:30', temperature: 8, weather: '晴',
     objectives: [['d7_customs_kiosk', '海關機台刷兩人護照'], ['d7_baggage_drop', '託運行李、領登機證'],
-      ['d7_security_boarding', '通過安檢與出境審查'], ['d7_return_flight', '登機搭 19:55 班機']] }
+      ['d7_security_boarding', '通過安檢與出境審查'], ['d7_kix_gate_scan', 'Gate 22 掃描登機證'], ['d7_return_flight', '登機入座 14A，搭 19:55 班機']] }
 ].map((d, i) => d && { day: i, ...d, objectives: d.objectives.map(([id, label]) => ({ id, label })) })
 
 // 前置條件：全部完成（或已錯過）才會觸發互動點。
 const NEEDS = {
   d1_tpe_security: [['d1_tpe_checkin'], '還沒報到、託運行李，先去報到櫃檯。'],
-  d1_board_plane: [['d1_tpe_security'], '先通過安檢與證照查驗，才能前往登機門。'],
+  d1_tpe_gate_scan: [['d1_tpe_security'], '先通過安檢與證照查驗，才能前往登機門。'],
+  d1_board_plane: [['d1_tpe_gate_scan'], '進空橋前先在登機門櫃檯掃描登機證。'],
   d1_kix_immigration: [['d1_board_plane'], '先搭機抵達關西機場。'],
   d1_kix_baggage: [['d1_kix_immigration'], '先完成入境審查，才能去領行李。'],
   d1_kix_customs: [['d1_kix_baggage'], '行李還在轉盤上，領完再過海關。'],
@@ -74,7 +75,8 @@ const NEEDS = {
   d5_shinkansen_train: [['d5_shinkansen_gate'], '先通過金澤站新幹線改札。'],
   d5_thunderbird_train: [['d5_tsuruga_thunderbird'], '先通過敦賀站轉乘改札。'],
   d5_osaka_exit_gate: [['d5_thunderbird_train'], '先在敦賀轉乘雷鳥。'],
-  d7_return_flight: [['d7_security_boarding'], '請先通過安檢。'],
+  d7_kix_gate_scan: [['d7_security_boarding'], '請先通過安檢與出境審查。'],
+  d7_return_flight: [['d7_kix_gate_scan'], '進空橋前先在 Gate 22 掃描登機證。'],
   d1_hotel_hearton: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去飯店。'],
   d1_gear_thermal: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
   d1_gear_beanie: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
@@ -328,6 +330,11 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       complete(id)
       return toast('安檢與證照查驗完成', '隨身液體、筆電和行動電源都檢查完，護照也查驗了。登機門以當日看板為準。',
         '進管制區了，去登機門吧！', 'scan', marked(id), { nextZone: 'd1_tpe_flight' })
+    },
+    d1_tpe_gate_scan(id) {
+      complete(id)
+      return toast('登機證掃描完成', '登機門驗票通過！走進玻璃空橋，從客機 L2 側面艙門登機。',
+        '走空橋囉！進機艙往右找 14A。', 'scan', marked(id))
     },
     d1_board_plane(id) {
       step(0)
@@ -702,6 +709,11 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       if (!s.customsScanned) skip('d7_customs_kiosk')
       return toast('出境完成', '通過保安檢查與出境審查，前往 Gate 22 走空橋登機！', '找座位吧！', 'success', marked(id),
         { nextZone: 'd7_return_cabin' })
+    },
+    d7_kix_gate_scan(id) {
+      complete(id)
+      return toast('Gate 22 驗票完成', '登機證掃描通過！走進空橋從 L2 側面艙門登機。',
+        '回程班機要起飛了，找 14A 座位！', 'scan', marked(id))
     },
     d7_return_flight(id) {
       until('22:30')

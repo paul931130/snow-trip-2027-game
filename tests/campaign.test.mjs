@@ -13,7 +13,7 @@ const CONFIRMED = {
 const KIMONO_OK = { slot: '09:00', innerwear: 'low_collar' }
 
 // 一步是互動點 id，或 [id, 選項]（先互動開啟 modal，再送出選項）。
-const TO_KIX = [['d1_tpe_checkin', 'carry'], 'd1_tpe_security', 'd1_board_plane',
+const TO_KIX = [['d1_tpe_checkin', 'carry'], 'd1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane',
   ['d1_kix_immigration', 'ready'], 'd1_kix_baggage', 'd1_kix_customs']
 const OPTIMAL = {
   1: [...TO_KIX, 'd1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton', 'd1_gear_thermal', 'd1_gear_beanie',
@@ -27,7 +27,7 @@ const OPTIMAL = {
   5: ['d5_omicho_brunch', ['d5_icoca_charger', 2000], 'd5_shinkansen_gate', 'd5_shinkansen_train', 'd5_tsuruga_thunderbird', 'd5_thunderbird_train', 'd5_osaka_exit_gate'],
   6: ['d6_kaiyukan_notice', 'd6_coupon_counter', 'd6_pick_consumables', 'd6_pick_clothes',
     ['d6_taxfree_register', { checkout: 'separate', coupons: true }]],
-  7: ['d7_customs_kiosk', 'd7_baggage_drop', 'd7_security_boarding', 'd7_return_flight']
+  7: ['d7_customs_kiosk', 'd7_baggage_drop', 'd7_security_boarding', 'd7_kix_gate_scan', 'd7_return_flight']
 }
 const TYPES = ['toast', 'modal', 'dayComplete', 'tripComplete']
 
@@ -213,7 +213,7 @@ test('Day 1: airport steps run in order and move the luggage', () => {
       checkOutcome(game.interact([later].flat()[0]))
       assert.deepEqual(game.getState(), before, [later].flat()[0])
     }
-    assert.equal(stored(), i >= 1 && i <= 4, 'before ' + [step].flat()[0])
+    assert.equal(stored(), i >= 1 && i <= 5, 'before ' + [step].flat()[0])
     run(game, [step])
   }
   assert.equal(stored(), false)
@@ -234,9 +234,9 @@ test('Day 1: power bank in checked bag and missing QR code cost time', () => {
   run(game, [['d1_tpe_checkin', 'checked']])
   assert.equal(game.getState().clock, '13:05')
   assert.ok(hit(game, 'd1_powerbank_checked'))
-  run(game, ['d1_tpe_security', 'd1_board_plane'])
+  run(game, ['d1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane'])
   assert.equal(game.getState().clock, '17:55')
-  run(game, [['d1_kix_immigration', 'unready'], ...TO_KIX.slice(4)])
+  run(game, [['d1_kix_immigration', 'unready'], ...TO_KIX.slice(5)])
   assert.ok(hit(game, 'd1_vjw_unprepared'))
   assert.equal(game.getState().clock, '18:55')
   game.interact('d1_haruka_gate')
@@ -263,7 +263,7 @@ test('Day 1: UNIQLO stops selling at 21:00', () => {
   assert.deepEqual(late.getDayReport(1).skipped, [])
   // 兩個雷都踩，再晚一班車，只剩兩件的時間
   const edge = practice(1)
-  run(edge, [...TO_KIX.slice(0, 3), ['d1_kix_immigration', 'unready'], ...TO_KIX.slice(4), 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board'])
+  run(edge, [...TO_KIX.slice(0, 4), ['d1_kix_immigration', 'unready'], ...TO_KIX.slice(5), 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board'])
   assert.equal(edge.getState().clock, '20:33')
   run(edge, GEAR.slice(0, 2))
   assert.equal(edge.getState().clock, '20:53')
@@ -597,7 +597,7 @@ test('Day 7: baggage before customs is critical and cannot be undone', () => {
   const out = game.interact('d7_baggage_drop')
   assert.equal(out.severity, 'critical')
   assert.ok(hit(game, 'd7_baggage_before_customs'))
-  const end = run(game, ['d7_customs_kiosk', 'd7_security_boarding', 'd7_return_flight'])
+  const end = run(game, ['d7_customs_kiosk', 'd7_security_boarding', 'd7_kix_gate_scan', 'd7_return_flight'])
   assert.equal(end.type, 'tripComplete')
   assert.equal(end.report.grade, 'B')
   assert.ok(end.report.pitfalls.some(p => p.id === 'd7_baggage_before_customs' && p.tip))
@@ -634,7 +634,7 @@ test('campaign carries money, stamina and pitfalls; loadDay starts fresh', () =>
 test('worst campaign triggers every pitfall and still finishes with C', () => {
   const game = createCampaign({ pendingConfig: { kimonoTime: '14:30' } })
   const bad = {
-    1: [['d1_tpe_checkin', 'checked'], 'd1_tpe_security', 'd1_board_plane', ['d1_kix_immigration', 'unready'],
+    1: [['d1_tpe_checkin', 'checked'], 'd1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane', ['d1_kix_immigration', 'unready'],
       'd1_kix_baggage', 'd1_kix_customs', 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board', 'd1_gear_socks', 'd1_hotel_hearton', 'd1_sleep_finish'],
     2: ['d2_hida_arrival', ['d2_sanmachi_stroll', 'linger'], ['d2_ajikura_ticket', 'wait'],
       'd2_hidanosato_lightup', 'd2_night_bus_trap', 'd2_taxi_return'],
@@ -643,7 +643,7 @@ test('worst campaign triggers every pitfall and still finishes with C', () => {
     4: ['d4_thin_shoes_trap', ['d4_karen_kimono', { slot: '14:30', innerwear: 'high_collar' }], ...OPTIMAL[4].slice(1)],
     5: ['d5_shinkansen_gate', 'd5_shinkansen_train', 'd5_tsuruga_wrong_exit', 'd5_tsuruga_thunderbird', 'd5_thunderbird_train', ['d5_osaka_exit_gate', 3000], 'd5_osaka_exit_gate'],
     6: ['d6_kaiyukan_trap', 'd6_pick_consumables', 'd6_pick_clothes', ['d6_taxfree_register', { checkout: 'mixed', coupons: false }]],
-    7: ['d7_baggage_drop', 'd7_security_boarding', 'd7_return_flight']
+    7: ['d7_baggage_drop', 'd7_security_boarding', 'd7_kix_gate_scan', 'd7_return_flight']
   }
   let out
   for (let day = 1; day <= 7; day++) { out = run(game, bad[day]); game.nextDay() }

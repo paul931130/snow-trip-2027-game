@@ -102,6 +102,8 @@ export function buildWalkableFlightBoarding(zCtx, {
   night = false,
   gateText = '桃園國際機場 T1 登機門　14:40 往大阪關西 KIX',
   flightSub = '登機門 → 空橋 → 客艙座位 14A',
+  gateId = 'd1_tpe_gate_scan',
+  gateLabel = '登機門掃描登機證',
   seatId = 'd1_board_plane',
   seatLabel = '入座靠窗座位 14A（起飛）'
 } = {}) {
@@ -141,9 +143,12 @@ export function buildWalkableFlightBoarding(zCtx, {
 
   // Gate podium & departure LED board framing jetbridge entrance (z = -1.8)
   sign(root, gateText, 0, 3.35, -1.75, 8.2, 0.92, 0x0b2342, 0xffd76a)
-  box(root, 0x1e3a5f, -2.5, 0.58, -1.1, 1.5, 1.16, 0.75)
-  box(root, glow(0x7be0ff), -2.5, 1.28, -0.8, 0.52, 0.34, 0.05)
+  const podium = place(root, new T.Group(), -2.5, 0, -1.1)
+  box(podium, 0x1e3a5f, 0, 0.58, 0, 1.5, 1.16, 0.75)
+  box(podium, glow(0x7be0ff), 0, 1.28, 0.3, 0.52, 0.34, 0.05)
+  box(podium, glow(0x62ffc0), 0.42, 1.18, 0.05, 0.32, 0.04, 0.32)
   zCtx.solid(-2.5, -1.1, 1.6, 0.85, '登機櫃台')
+  zCtx.mark(gateId, gateLabel, 'gate', podium, -1.2, 0.3, '掃描登機證後進入空橋')
   // Front wall flanking jetbridge doorway (door gap x in [-1.65, 1.65])
   for (const s of [-1, 1]) {
     box(root, glass, s * 4.65, 2.15, -1.95, 5.9, 4.3, 0.16)

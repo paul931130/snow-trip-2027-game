@@ -7,7 +7,7 @@ import { findStandPoint, isFree, nearestInteractable, resolveMove } from '../src
 // 七天連續走一遍：每一步都用遊戲的移動規則真的走過去，再互動、換區，不用傳送。
 // 一步是互動點 id，或 [id, 選項]。
 const ROUTE = {
-  1: [['d1_tpe_checkin', 'carry'], 'd1_tpe_security', 'd1_board_plane', ['d1_kix_immigration', 'ready'],
+  1: [['d1_tpe_checkin', 'carry'], 'd1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane', ['d1_kix_immigration', 'ready'],
     'd1_kix_baggage', 'd1_kix_customs', 'd1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton', 'd1_gear_thermal', 'd1_gear_beanie',
     'd1_gear_scarf_gloves', 'd1_gear_socks', 'd1_sleep_finish'],
   2: ['d2_hida_arrival', 'd2_takayama_hotel', ['d2_sanmachi_stroll', 'quick'], ['d2_ajikura_ticket', 'take'],
@@ -19,7 +19,7 @@ const ROUTE = {
   5: ['d5_omicho_brunch', ['d5_icoca_charger', 2000], 'd5_shinkansen_gate', 'd5_shinkansen_train', 'd5_tsuruga_thunderbird', 'd5_thunderbird_train', 'd5_osaka_exit_gate'],
   6: ['d6_kaiyukan_notice', 'd6_coupon_counter', 'd6_pick_consumables', 'd6_pick_clothes',
     ['d6_taxfree_register', { checkout: 'separate', coupons: true }]],
-  7: ['d7_customs_kiosk', 'd7_baggage_drop', 'd7_security_boarding', 'd7_return_flight']
+  7: ['d7_customs_kiosk', 'd7_baggage_drop', 'd7_security_boarding', 'd7_kix_gate_scan', 'd7_return_flight']
 }
 const CELL = .25
 

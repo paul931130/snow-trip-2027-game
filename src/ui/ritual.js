@@ -1,16 +1,19 @@
 const rituals = new Map([
   ['d1_tpe_security', ['security', '桃園機場', '出境安檢']],
   ['d7_security_boarding', ['security', '關西機場', '回程安檢']],
-  ['d1_kix_immigration', ['scan_pass', '關西機場', '入境審查']],
-  ['d1_board_plane', ['scan_pass', '桃園機場', '登機證查驗']],
-  ['d7_return_flight', ['scan_pass', '關西機場', '回程登機']],
-  ['d1_kix_baggage', ['baggage', '關西機場', '行李提領']],
-  ['d1_haruka_gate', ['icoca_gate', '關西機場站', 'HARUKA 進站']],
+  ['d1_tpe_gate_scan', ['scan_pass', '桃園機場 登機門', '登機證掃描驗票']],
+  ['d7_kix_gate_scan', ['scan_pass', '關西機場 Gate 22', '登機證掃描驗票']],
+  ['d1_board_plane', ['seatbelt', '客艙座位 14A', '繫上安全帶準備起飛']],
+  ['d7_return_flight', ['seatbelt', '客艙座位 14A', '繫上安全帶準備起飛']],
+  ['d1_kix_immigration', ['scan_pass', '關西機場', '入境審查 QR 掃描']],
+  ['d1_kix_baggage', ['baggage', '關西機場', '行李轉盤提領']],
+  ['d1_kix_customs', ['scan_pass', '關西機場', '海關電子申報通關']],
+  ['d1_haruka_gate', ['icoca_gate', '關西空港站', 'HARUKA 進站刷票']],
   ['d5_shinkansen_gate', ['icoca_gate', '金澤站', '北陸新幹線進站']],
   ['d5_tsuruga_thunderbird', ['icoca_gate', '敦賀站', '轉乘特急雷鳥']],
-  ['d5_osaka_exit_gate', ['icoca_gate', '大阪站', '出站驗票']],
-  ['d3_bus_to_shirakawa', ['icoca_gate', '前往白川鄉', '巴士驗票']],
-  ['d3_bus_to_kanazawa', ['icoca_gate', '前往金澤', '巴士驗票']]
+  ['d5_osaka_exit_gate', ['icoca_gate', '大阪站', '出站扣款驗票']],
+  ['d3_bus_to_shirakawa', ['scan_pass', '高山濃飛巴士', '出示預約票券上車']],
+  ['d3_bus_to_kanazawa', ['scan_pass', '白川鄉巴士站', '出示預約票券上車']]
 ])
 
 export function ritualFor(id, outcome) {
@@ -85,7 +88,7 @@ export function createRitualOverlay(containerEl) {
   return { play, skip, dispose: skip }
 }
 
-const scenes = { security, scan_pass: scanPass, baggage, icoca_gate: gate }
+const scenes = { security, scan_pass: scanPass, baggage, icoca_gate: gate, seatbelt }
 const mint = '#62ffc0', cyan = '#60eaff', ink = '#091829', steel = '#6f879e'
 
 function step(t, start, end) {
@@ -271,5 +274,40 @@ function gate(c, t) {
     c.arc(629, 218, 55 + 99 * p, 0, Math.PI * 2)
     c.stroke()
     c.restore()
+  }
+}
+
+function seatbelt(c, t) {
+  const slide = step(t, .1, .52)
+  const locked = t >= .54
+  const led = locked ? mint : '#ffc46b'
+  // Cabin overhead indicator bar
+  box(c, 220, 48, 360, 62, ink, 14)
+  glow(c, led, () => label(c, locked ? '✓  SEAT 14A  安全帶已扣上' : 'FASTEN SEATBELT  14A', 400, 79, 22, led))
+  // Left & right webbing straps
+  box(c, 40, 210, 230 + 68 * slide, 64, '#243a56', 8)
+  box(c, 530 - 68 * slide, 210, 230 + 68 * slide, 64, '#243a56', 8)
+  // Metallic tongue sliding into buckle
+  const tongueX = 250 + 82 * slide
+  box(c, tongueX, 218, 96, 48, '#cbd7e4', 8)
+  box(c, tongueX + 46, 232, 26, 20, ink, 4)
+  // Buckle housing
+  const buckleX = 468 - 54 * slide
+  box(c, buckleX, 202, 118, 80, '#8ba0b8', 12)
+  box(c, buckleX + 14, 214, 90, 56, '#dce6f2', 8)
+  label(c, 'LIFT', buckleX + 59, 242, 18, ink)
+  if (locked) {
+    const p = step(t, .54, .92)
+    c.save()
+    c.globalAlpha = 1 - p
+    c.strokeStyle = mint
+    c.lineWidth = 6
+    c.beginPath()
+    c.arc(410, 242, 48 + 90 * p, 0, Math.PI * 2)
+    c.stroke()
+    c.restore()
+    glow(c, mint, () => label(c, 'カチッ！準備起飛', 400, 344, 26, mint))
+  } else {
+    label(c, '入座靠窗座位 14A，扣緊安全帶…', 400, 344, 21, '#cee5f1')
   }
 }
