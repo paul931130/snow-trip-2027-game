@@ -1,4 +1,4 @@
-import { sanmachi, winterStreet, mountainVillage, frozenPond, winterHouse } from '../takayama.js'
+import { sanmachi, winterStreet, mountainVillage, frozenPond, winterHouse, takayamaHills, snowyStreets, bonfire, weathered } from '../takayama.js'
 import * as T from 'three'
 import { ball, box, glow, rod } from '../materials.js'
 import { vehicle, sign, machine, machiya, gassho } from '../landmarks.js'
@@ -31,10 +31,10 @@ function grill(g,x,y,z) {
   }
 }
 
-export default function day2({group,ticks,zone,npc}) {
+export default function day2({world,group,ticks,zone,npc}) {
   const rail=zone({
     id:'d2_nagoya_hida',title:'名古屋轉乘月台 → 特急飛驒 5 號觀景車廂',
-    index:0,snowy:false,backdrop:'alps-snow',floorType:'terrazzo',minZ:-23
+    index:0,snowy:false,backdrop:'city-day',floorType:'terrazzo',minZ:-23
   })
   const platform=rail.group
   box(platform,0x59616d,1,5,-8,9,.25,30)
@@ -55,10 +55,12 @@ export default function day2({group,ticks,zone,npc}) {
 
   const town=zone({
     id:'d2_takayama_town',title:'高山站前 → 鍛冶橋（宮川） → 三町古街 → 味藏天國',
-    index:1,minX:-18,maxX:22,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:true,backdrop:'alps-snow',
-    sky:{background:0xb9ccdf,fogColor:0xcbd6e3}
+    index:1,minX:-18,maxX:22,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:true,backdrop:null,
+    sky:{background:0xc6d0da,fogColor:0xd3dae1,fogNear:22,fogFar:110}
   })
   const g=town.group
+  const scenery=takayamaHills(g)
+  snowyStreets(g)
   // Keep snow and patrols in world space with the day-level animation actors.
   const flakes=g.children.find(o=>o.isPoints)
   flakes.position.x+=town.ox
@@ -74,11 +76,9 @@ export default function day2({group,ticks,zone,npc}) {
   sign(g,'JR 高山駅　東口',-8,3.9,1,5,.9,0x38251b,0xffffff,Math.PI)
   const hotel=town.lodging('takayamaHotel','高山住宿（1/9 待補齊）',-12,-6)
   town.mark('d2_takayama_hotel','高山住宿・寄放行李','hotel',hotel,-8,-6)
-  town.paving(-6,-6,4,20,'stone')
-  town.paving(-5,-14,6,3.9,'stone')
-  town.side(machiya('飛驒物産館'),-12,-17,6,5)
-  town.side(machiya('中華そば'),-12,-24,6,5)
-  const bridge=buildRiverBridge(town,{x:2,z:-14,spanAxis:'x',width:4.4,span:7.4,riverLength:70,label:'鍛冶橋・宮川'})
+  town.side(weathered(machiya('飛驒物産館')),-12,-17,6,5)
+  town.side(weathered(machiya('中華そば')),-12,-24,6,5)
+  const bridge=buildRiverBridge(town,{x:2,z:-14,spanAxis:'x',width:4.4,span:7.4,riverLength:70,woodColor:0x85827b,waterColor:0x2f4a50,label:'鍛冶橋・宮川'})
   town.setGroundHeight(bridge.heightAt)
   exposeRiver(bridge)
   town.banner('三町古街　｜　上三之町',-16,5,3.71,0x4f2f24,13.5,5.8)
@@ -92,7 +92,10 @@ export default function day2({group,ticks,zone,npc}) {
   const sushi=town.side(stall('snack'),18,-12,4,2)
   sign(sushi,'飛驒牛にぎり',0,2.6,1,3,.48,0x722722)
   grill(sushi,0,1.1,1.12)
-  town.put(machiya('味藏天國',true),14,-41,6.1,5)
+  // 街尾換成跟三町一致的深色木格子，碰撞和標示名稱照舊
+  const diner=machiya('味藏天國')
+  diner.name='東茶屋・木虫籠'
+  town.put(weathered(diner),14,-41,6.1,5)
   for(const x of [11,17]){
     town.put(snowLamp(),x,-37,.45,.45)
     box(g,glow(0xff7834),x,.32,-37,.5,.12,.5)
@@ -101,25 +104,41 @@ export default function day2({group,ticks,zone,npc}) {
   const ticket=town.put(machine('ticket'),15.7,-37,1.3,1.09)
   sign(ticket,'EPARK 16:30 夕食発券機',0,2.54,.53,2.9,.48,0x912c23)
 
+  const twilight=new T.Color(0x6f86bd)
   const sun=group.children.find(o=>o.isDirectionalLight)
   const sky=group.children.find(o=>o.isHemisphereLight)
   ticks.push((dt,t,state)=>{
+    // 夜間合掌村只留一點月光，其餘交給篝火和投射燈
+    if(world.activeZone==='d2_hidanosato') {
+      sun.intensity=.16
+      sky.intensity=.3
+      sun.color.set(0xa9bcf0)
+      sky.color.set(0x7f93d0)
+    }
     if(state.clock!=null || state.queue!=null)
       ticket.setVisualState({clock:state.clock,queue:state.queue})
     const match=/^(\d{1,2}):(\d{2})/.exec(state.clock)
-    if(!match) return
+    if(!match || world.activeZone==='d2_hidanosato') return
     const hour=Number(match[1])+Number(match[2])/60
     const dusk=T.MathUtils.smoothstep(hour,15.5,17.5)
-    sun.intensity=2.25-1.34*dusk
-    sky.intensity=2.12-1.02*dusk
-    sun.color.setHSL(.105-.054*dusk,.76,.91-.19*dusk)
+    // 白天是陰天的散射光，沒有很硬的影子；一月 17 點左右天色轉藍
+    sun.intensity=1.05-.85*dusk
+    sky.intensity=1.62-1.16*dusk
+    sun.color.setHSL(.105-.054*dusk,.5,.91-.19*dusk)
+    sky.color.setHex(0xe6edf6).lerp(twilight,dusk)
+    for(const part of scenery) {
+      const tone=part.isInstancedMesh ? .24 : .27
+      part.material.color.setRGB(1-(1-tone*.8)*dusk,1-(1-tone*.95)*dusk,1-(1-tone*1.5)*dusk)
+    }
+    const fog=group.parent?.fog
+    if(fog && world.activeZone==='d2_takayama_town') fog.color.set(world.sky.fogColor).multiplyScalar(1-.72*dusk)
   })
   town.mark('d2_ajikura_ticket','味藏天國・領整理券','kiosk',ticket,14,-36,'16:30 飛驒牛晚餐')
 
   const night=zone({
     id:'d2_hidanosato',title:'飛驒之里・冬季合掌村夜間點燈',
     index:2,minX:-18,maxX:18,minZ:-42,maxZ:8,spawn:[0,4,0],snowy:true,
-    floorType:'snow',backdrop:'alps-night',
+    floorType:'snow',backdrop:null,
     sky:{background:0x131b36,fogColor:0x222c4f,fogNear:16,fogFar:74}
   })
   night.banner('飛驒之里　點燈　17:30 – 20:30',0,6.83,3.53,0x242647,0,9)
@@ -128,19 +147,23 @@ export default function day2({group,ticks,zone,npc}) {
   night.mark('d2_hidanosato_lightup','飛驒之里・夜間點燈','sight',ice,0,-4)
   for(const s of [-1,1]){
     for(const [x,z] of [[12,-8],[9,-23]]){
-      const house=night.put(winterHouse(gassho(true),s,x),s*x,z,8,8,-s*(x===9 ? .31 : .79))
-      const light=new T.SpotLight(0xffbe74,48,14,.72,.65)
-      light.position.set(0,.4,5)
-      light.target.position.set(0,3,0)
+      const house=night.put(winterHouse(gassho(true),s,x),s*x,z,8,8,-s*(x===9 ? 1.02 : .79))
+      // 投射燈從側前方打在茅草屋頂上，屋簷下保持暗
+      const light=new T.SpotLight(0xffc27a,400,17,.62,.8)
+      light.position.set(s*(x===9?6.4:-5.4),.4,x===9?1.6:4.6)
+      light.target.position.set(0,4.2,0)
       house.add(light,light.target)
     }
     for(let i=0;i<8;i++) night.solid(s*6,-5-i*1.9,.46,.46,'')
-    box(night.group,0x4a3840,s*11,1,-29,16,2,.4)
+    const fire=bonfire()
+    fire.position.set(s*4.75,.1,-6.7)
+    night.group.add(fire)
+    box(night.group,0x1d171c,s*11,1,-29,16,2,.4)
     night.solid(s*11,-29,16,.4,'村塀')
   }
   timberGate(night,0,-29)
-  box(night.group,0x30354a,0,.009,-36,35,.016,12)
-  for(let i=-15;i<=15;i+=3) box(night.group,0x868ba1,i,.02,-39,.09,.01,6)
+  box(night.group,0x14171f,0,.009,-36,35,.016,12)
+  for(let i=-15;i<=15;i+=3) box(night.group,0x4d5264,i,.02,-39,.09,.01,6)
   const bus=night.put(stop('高山駅 行　運行終了'),-5,-36,1,1)
   night.mark('d2_night_bus_trap','回程巴士站','trap',bus,-5,-34)
   const taxi=night.put(vehicle('taxi'),5,-36,2.25,5.19)
