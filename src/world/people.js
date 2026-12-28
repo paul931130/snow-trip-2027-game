@@ -10,21 +10,88 @@ const tint = (geo, color) => {
   geo.setAttribute('color', new T.BufferAttribute(data, 3))
   return geo
 }
+const ballShape = new T.SphereGeometry(1,10,7)
+const blockShape = new T.BoxGeometry()
 const at = (geo, color, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => tint(geo, color)
   .applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, 0, rz)), new T.Vector3(sx, sy, sz)))
-const oval = (color, x, y, z, a, b, c, rz = 0) => at(new T.SphereGeometry(1, 14, 10), color, x, y, z, a, b, c, 0, rz)
-const slab = (color, x, y, z, w, h, d, rx = 0) => at(new T.BoxGeometry(1, 1, 1), color, x, y, z, w, h, d, rx)
+const oval = (color, x, y, z, a, b, c, rz = 0) => at(ballShape.clone(), color, x, y, z, a, b, c, 0, rz)
+const slab = (color, x, y, z, w, h, d, rx = 0) => at(blockShape.clone(), color, x, y, z, w, h, d, rx)
 // 由上往下的一段肢體：top、bottom 是半徑
 const taper = (color, x, y, z, top, bottom, h, depth = 1) => at(new T.CylinderGeometry(top, bottom, h, 14), color, x, y, z, 1, 1, depth)
+
+// Closed rings keep the cheekbones, jaw and hairline continuous at close range.
+const cut = (color, depth, profile, z = 0) => at(new T.LatheGeometry(
+  profile.map(([y,r]) => new T.Vector2(r,y)), 16),color,0,0,z,1,1,depth)
+const shade = (color,scale) => new T.Color(color).multiplyScalar(scale)
+const sides = [-1,1]
+
+export function portrait(skin,hair,longHair,cap) {
+  const parts = [
+    cut(skin,1.12,[[.009,0],[.014,.029],[.04,.052],[.088,.073],[.127,.077],
+      [.184,.075],[.213,.056],[.23,0]],.014),
+    taper(skin,0,-.005,-.008,.046,.049,.126),
+    oval(skin,0,.107,.098,.009,.023,.008),
+    oval(shade(skin,.95),0,.09,.102,.011,.008,.01),
+    oval(0xa4574e,0,.062,.086,.019,.004,.003),
+    oval(0xc97c70,0,.058,.086,.014,.003,.003),
+    oval(hair,0,.183,-.012,.087,.071,.103),
+    oval(hair,0,.127,-.05,.082,.104,.061),
+    oval(hair,-.032,.192,.074,.057,.026,.024,.42),
+    oval(shade(hair,1.35),.044,.194,.068,.036,.028,.023,-.66)
+  ]
+  for(const s of sides){
+    parts.push(
+      oval(skin,s*.076,.106,.003,.014,.025,.016),
+      oval(shade(skin,.72),s*.082,.109,.014,.006,.014,.005),
+      oval(0xf1d9c1,s*.03,.125,.093,.014,.0056,.003),
+      oval(0x30211b,s*.03,.125,.096,.005,.0055,.0027),
+      oval(0xfff9e8,s*.028,.127,.098,.0016,.0016,.001),
+      oval(hair,s*.03,.13,.094,.014,.0018,.003,-s*.03),
+      oval(hair,s*.031,.148,.093,.018,.0026,.004,-s*.095),
+      oval(hair,s*.071,.152,.034,.014,.049,.029,s*.08))
+    if(longHair) parts.push(
+      oval(hair,s*.073,.073,-.014,.022,.113,.054,-s*.052),
+      oval(shade(hair,1.38),s*.069,.115,.052,.01,.067,.012,s*.065))
+  }
+  if(longHair) parts.push(oval(hair,0,.029,-.071,.083,.15,.049))
+  if(cap) parts.push(oval(cap,0,.221,-.008,.099,.044,.11),
+    taper(cap,0,.19,-.003,.095,.089,.036,1.11),
+    oval(0x171e26,0,.174,.098,.081,.011,.072),slab(0xd6b374,0,.198,.106,.025,.021,.004))
+  return parts
+}
+
+export function stridePose(legs, stride, phase) {
+  // Local +Z is forward. Flex each knee as the foot passes under the hip.
+  for(const {s,thigh,shin} of legs){
+    const swing = Math.sin(phase)*s
+    const passing = Math.max(0,s*Math.cos(phase))
+    thigh.rotation.x = -.035 - stride*(.35*swing+.19*passing)
+    shin.rotation.x = .069 + stride*(.56*passing+.08*Math.max(0,-swing))
+  }
+}
+
+function umbrellaParts(color) {
+  const pole = 0x35363a
+  const dome = cut(color,1,[[1.01,.655],[1.102,.556],[1.21,.35],[1.274,.075],[1.278,0]])
+  dome.translate(.21,0,.23)
+  const canopy = dome.clone()
+  canopy.scale(.996,.993,.996)
+  // Inward normals on the underside.
+  const index=canopy.index.array
+  for(let i=0;i<index.length;i+=3) [index[i],index[i+2]]=[index[i+2],index[i]]
+  canopy.computeVertexNormals()
+  return [dome,canopy,slab(pole,.21,.762,.23,.013,1.03,.013),
+    oval(pole,.21,1.26,.23,.018,.046,.018),oval(pole,.21,.223,.23,.022,.086,.022)]
+}
 
 /**
  * spec: { coat, pants, hair, skin, shoes, longHair, cap, backpack, suitcase, uniform, height }
  * 回傳 { root, pose(stride, phase, time), dispose() }；root 的 +Z 是正面。
  */
 export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d1714, skin = 0xd9a582, shoes = 0x1b1b1d,
-  longHair = false, cap = null, backpack = null, suitcase = null, uniform = null, height = 1.7 } = {}) {
+  longHair = false, cap = null, backpack = null, suitcase = null, uniform = null, height = 1.7, umbrella = null, apron = null, scarf = null } = {}) {
   const root = new T.Group()
-  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: .82 })
+  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: .97 })
   const joint = (parent, x, y, z, ...parts) => {
     const g = new T.Group()
     g.position.set(x, y, z)
@@ -41,61 +108,78 @@ export function createFigure({ coat = 0x2e3c4f, pants = 0x23262e, hair = 0x1d171
   const body = new T.Group()
   body.position.y = HIP
   root.add(body)
-  const face = [
-    oval(skin, 0, .125, .012, .074, .108, .09), oval(skin, 0, .055, .035, .052, .05, .052),
-    taper(skin, 0, .005, -.008, .045, .052, .12),
-    oval(skin, 0, .112, .104, .012, .022, .014),
-    oval(skin, -.076, .115, 0, .014, .026, .018), oval(skin, .076, .115, 0, .014, .026, .018),
-    oval(0x8d4f45, 0, .062, .085, .02, .005, .006),
-    ...[-1, 1].flatMap(s => [oval(0x17120f, s * .03, .138, .093, .009, .006, .005), oval(hair, s * .031, .158, .092, .019, .004, .006)]),
-    oval(hair, 0, .172, -.014, .084, .076, .096), oval(hair, 0, .12, -.05, .08, .1, .062)
-  ]
-  if (longHair) face.push(oval(hair, 0, .03, -.062, .078, .16, .04), oval(hair, -.068, .08, -.02, .022, .1, .045), oval(hair, .068, .08, -.02, .022, .1, .045))
-  if (cap) face.push(oval(cap, 0, .205, -.012, .088, .05, .1), slab(cap, 0, .19, .11, .13, .012, .09, .12))
+  const face = portrait(skin,hair,longHair,cap)
   // children[0] 固定是頭
   const head = joint(body, 0, .59, 0, ...face)
 
+  const seam = shade(coat,.57)
   const trunk = [
-    taper(coat, 0, .31, 0, .166, .146, .32, .62), oval(coat, 0, .468, 0, .172, .052, .098),
-    taper(coat, 0, .08, 0, .152, .172, .2, .66), oval(pants, 0, -.01, 0, .15, .07, .1),
-    taper(coat, 0, .545, -.004, .058, .085, .06, .85)
+    cut(coat,.666,[[-.067,0],[-.066,.186],[-.044,.19],[.045,.178],[.21,.151],
+      [.33,.165],[.416,.176],[.46,.179],[.485,.161],[.51,.092],[.512,0]]),
+    oval(pants,0,-.01,0,.15,.07,.1),
+    cut(seam,.83,[[.48,.107],[.534,.091],[.549,.082],[.545,.054]]),
+    taper(0xe4d6be,0,.538,0,.058,.067,.03,.9)
   ]
-  if (uniform) trunk.push(slab(0xe9edf0, 0, .43, .098, .1, .16, .02), slab(uniform, 0, .41, .112, .028, .17, .01), slab(0xf0c65a, .1, .4, .108, .045, .02, .008))
-  else trunk.push(slab(0x15171b, 0, .27, .108, .008, .42, .01))
-  if (backpack) trunk.push(oval(backpack, 0, .31, -.175, .135, .2, .085), ...[-1, 1].map(s => slab(backpack, s * .1, .4, .1, .03, .26, .02)))
-  joint(body, 0, 0, 0, ...trunk)
+  if (uniform) trunk.push(slab(0xe9edf0,0,.437,.111,.097,.141,.014),
+    slab(uniform,0,.428,.121,.027,.149,.009),slab(0xd6b272,.107,.403,.096,.048,.016,.006))
+  else {
+    for(const y of [.05,.15,.25,.35,.45]) trunk.push(
+      oval(0x977955,0,y,y<.1 ? .118 : .111,.009,.009,.005))
+    for(const s of sides) trunk.push(oval(seam,s*.1,.117,.089,.008,.056,.01,-s*.43))
+  }
+  if(backpack) trunk.push(oval(backpack,0,.31,-.175,.135,.2,.085),
+    ...sides.map(s=>slab(backpack,s*.1,.4,.1,.03,.26,.02)))
+  if(apron) trunk.push(taper(apron,0,.064,0,.169,.209,.32,.69),
+    slab(apron,0,.298,.117,.194,.22,.016),slab(0x574337,0,.142,.13,.22,.033,.017))
+  if(scarf) trunk.push(oval(scarf,0,.519,.004,.128,.051,.129,.1),
+    slab(scarf,-.067,.374,.122,.058,.246,.027),slab(0xe6d1ac,-.067,.267,.137,.059,.013,.005))
+  if(umbrella) trunk.push(...umbrellaParts(umbrella))
+  joint(body,0,0,0,...trunk)
 
   const legs = [], arms = []
   for (const s of [-1, 1]) {
     const thigh = joint(body, s * .085, -.03, 0, taper(pants, 0, -.2, 0, .082, .058, .42))
-    const shin = joint(thigh, 0, -.41, 0, taper(pants, 0, -.2, 0, .058, .046, .4), oval(shoes, 0, -.425, .045, .046, .04, .115), slab(shoes, 0, -.452, .045, .086, .02, .23))
+    const shin = joint(thigh, 0, -.41, 0, oval(pants,0,0,0,.06,.067,.062), taper(pants, 0, -.2, 0, .059, .046, .4), oval(shoes, 0, -.425, .045, .046, .04, .115), slab(shoes, 0, -.452, .045, .086, .02, .23))
     legs.push({ s, thigh, shin })
-    const upper = joint(body, s * .178, SHOULDER, 0, oval(coat, 0, -.02, 0, .046, .05, .052), taper(coat, 0, -.15, 0, .047, .041, .28))
+    // Fixed hand grips and the sleeve share the shoulder pivot. Bake the
+    // relaxed elbow into the sleeve instead of drawing another joint.
+    const elbow = s>0 && umbrella ? -1.34 : s>0 && suitcase ? -.122 : -.27
+    const forearm = [
+      oval(coat,0,0,0,.05,.046,.05),
+      taper(coat,0,-.115,0,.05,.039,.23),
+      taper(seam,0,-.226,0,.04,.039,.03),
+      oval(skin,0,-.275,.008,.03,.052,.034)
+    ].map(g=>g.rotateX(elbow).translate(0,-.285,0))
+    const upper = joint(body,s*.178,SHOULDER,0,
+      oval(coat,0,-.02,0,.065,.063,.071),taper(coat,0,-.15,0,.062,.05,.28),...forearm)
     upper.rotation.z = s * .09
-    const lower = joint(upper, 0, -.285, 0, taper(coat, 0, -.115, 0, .041, .034, .23), oval(skin, 0, -.275, .008, .03, .052, .034))
-    arms.push({ s, upper, lower })
+    arms.push({s,upper})
   }
   if (suitcase) {
     const dark = 0x1a1c20
-    joint(root, .34, 0, -.34, slab(suitcase, 0, .37, 0, .4, .58, .24), ...[-.12, 0, .12].map(x => slab(0xffffff, x, .37, .1215, .012, .5, .002)),
-      ...[-.08, .08].map(x => slab(dark, x, .82, -.06, .016, .34, .016)), slab(dark, 0, .99, -.06, .2, .026, .03),
+    joint(root, .266, 0, -.269, slab(suitcase, 0, .37, 0, .324, .58, .24), ...[-.12, 0, .12].map(x => slab(0xffffff, x, .37, .1215, .012, .5, .002)),
+      ...[-.08, .08].map(x => slab(dark, x, .784, .02, .016, .34, .016)), slab(dark, 0, .945, .02, .2, .026, .03),
       ...[-1, 1].flatMap(a => [-1, 1].map(b => oval(dark, a * .15, .04, b * .08, .028, .04, .034))))
   }
   root.scale.setScalar(height / 1.73)
 
   function pose(stride, phase, time = 0) {
-    const swing = Math.sin(phase) * stride
-    body.position.y = HIP - .018 * stride * Math.abs(Math.sin(phase))
-    head.rotation.x = .03 + .05 * Math.sin(time * .7)
-    head.rotation.y = .16 * Math.sin(time * .43) * (1 - stride * .7)
-    for (const { s, thigh, shin } of legs) {
-      thigh.rotation.x = -s * swing * .5
-      shin.rotation.x = Math.max(0, s * Math.cos(phase)) * stride * .8
-    }
-    for (const { s, upper, lower } of arms) {
-      const pulling = suitcase && s > 0
-      upper.rotation.x = pulling ? .5 : s * swing * .42
-      lower.rotation.x = pulling ? -.12 : -.14 - .22 * stride
+    stride = T.MathUtils.clamp(stride,0,1)
+    const swing = Math.sin(phase)*stride
+    body.position.y = HIP - .033*stride*Math.sin(phase)**2
+    body.position.x = .012*stride*Math.cos(phase)
+    body.rotation.y = -.05*swing
+    head.rotation.x = .018+.034*Math.sin(time*.83)+.009*stride*Math.sin(2*phase)
+    head.rotation.y = .13*Math.sin(time*.51)*(1-stride*.7)
+    stridePose(legs,stride,phase)
+    for(const {s,upper} of arms){
+      if(s>0 && umbrella) {
+        upper.rotation.x=.08
+      } else if(s>0 && suitcase) {
+        upper.rotation.x=.53
+      } else {
+        upper.rotation.x=.107+s*swing*.31+.025*Math.sin(time*1.62)
+      }
     }
   }
   pose(0, 0)
@@ -113,7 +197,7 @@ export function traveller(spec, x, z, range = 0, yaw = 0) {
     const speed = Math.cos(phase)
     root.position.z = z + range * Math.sin(phase)
     root.rotation.y = range ? Math.PI * (1 - (1 + Math.tanh(9 * speed)) / 2) : yaw
-    pose(range ? Math.min(1, Math.abs(speed) * 1.6) : 0, t * 6.2 + x, t + x)
+    pose(range ? Math.min(1, Math.abs(speed) * 1.12) : 0, t * 5.9 + x, t + x)
   }
   root.tick(0, 0)
   return root
