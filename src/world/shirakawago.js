@@ -12,9 +12,9 @@ function workshop() {
   shape.closePath()
   const geometries = {
     block: new T.BoxGeometry(),
-    drift: new T.SphereGeometry(1,8,5),
+    drift: new T.SphereGeometry(1,7,4),
     peak: new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false}).translate(0,0,-.5),
-    tip: new T.ConeGeometry(1,1,7)
+    tip: new T.ConeGeometry(1,1,5)
   }
   const material = new T.MeshStandardMaterial({roughness:.92})
   return function batch(parent,name) {
@@ -170,7 +170,7 @@ function valley(batch,group) {
         const w=2.9+random(), h=1.5+random()*.54, rise=w*(.45+random()*.35)
         const angle=Math.atan2(2*rise,w)
         block(timber,x,y+h*.47,z,4.3,h,w)
-        peak(0x50362b,x,y+h+rise*.5,z,w,rise,4.3,0,0,Math.PI/2)
+        peak(0x50362b,x,y+h,z,w,rise,4.3,0,0,Math.PI/2)
         for(const d of sides) {
           block(trim,x,y+h+rise*.45,z+d*w*.27,4.85,.31,Math.hypot(w/2,rise)*1.17,0,d*angle)
           block(frost,x,y+h+rise*.45+.23,z+d*w*.27,4.9,.24,Math.hypot(w/2,rise)*1.18,0,d*angle)
@@ -179,8 +179,8 @@ function valley(batch,group) {
         }
       }
     }
-    for(let i=0;i<55;i++) {
-      cedar(2+s*(16.9+random()*1.6),-.1,-81+i*1.68,1+random()*(s<0?9:2.4))
+    for(let i=0;i<43;i++) {
+      cedar(2+s*(16.9+random()*1.6),-.1,-81+i*2.15,1+random()*(s<0?9:2.4))
       cedar(-45+random()*93,0,s>0?10+random()*5:-80-random()*5,4+random()*11)
     }
   }
@@ -225,7 +225,7 @@ export function snowTrail(path,height) {
       const lean=Math.atan2(height(z-.25)-height(z+.25),.5)
       drift(i%4===0?0xc6d7ea:frost,x,y+.05,z,.51,.26+.12*Math.cos(i*.71),.68,0,lean)
       block(0xb5c7d6,-7.5+s*.77+.18*Math.sin(i*.23),y+.012,z,.39,.014,.5/Math.cos(lean),0,lean)
-      if(i%2===0) drift(0x95adbf,-7.5+s*.16+.16*Math.sin(i*.32),y+.01,z+s*.21,.089,.02,.19,0,lean)
+      if(i%2===(s>0?1:0)) drift(0x95adbf,-7.5+s*.16+.16*Math.sin(i*.32),y+.01,z,.089,.02,.19,0,lean)
     }
     for(let i=0;i<27;i++) {
       const z=-24-i*1.63
