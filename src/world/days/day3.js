@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { box, rod, ball, surface } from '../materials.js'
 import { vehicle, lockers, sign } from '../landmarks.js'
-import { shirakawago, snowTrail } from '../shirakawago.js'
+import { marketScenery, shirakawago, snowTrail } from '../shirakawago.js'
 import { stall, stop } from '../shops.js'
+import { overcast } from '../snowScenery.js'
 
 function trail({setGroundHeight,group,solid,mark,put}) {
   const path = put(new T.Group(),0,0)
@@ -43,7 +44,9 @@ function trail({setGroundHeight,group,solid,mark,put}) {
 
   for(let i=0;i<24;i++) box(path,cedar,-7.5,5.87,-42.125-i*.25,5,.26,.243)
   for(const y of [5.65,6.4,6.85]) box(path,cedar,-7.5,y,-48,5,.13,.15)
-  sign(path,'城山展望台　荻町集落 ↓',-7.5,6.62,-47.86,3,.45,0x523727)
+  // 欄杆上一整條圓厚的雪
+  for(let i=0;i<9;i++) ball(path,snow,-9.8+i*.575,6.945,-48,.36,.07+.02*Math.sin(i*3),.11)
+  sign(path,'城山展望台　荻町集落 ↓',-7.5,6.12,-47.86,3,.45,0x523727)
   sign(path,'↖ 城山展望台',-7.5,2.83,-21,4,.68,0x365849)
   sign(path,'冬期積雪・凍結注意（シャトルバス推奨）',-7.5,2.19,-21,4.56,.55,0x982e20)
   for(const x of [-9.78,-5.22]) rod(path,0x63412b,[x,0,-21],[x,3.18,-21],.083)
@@ -52,7 +55,7 @@ function trail({setGroundHeight,group,solid,mark,put}) {
 
 function channel(ctx,x,z,width,length) {
   const {group,solid}=ctx
-  box(group,0x487d89,x,.018,z,width,.03,length)
+  box(group,0x2f4448,x,.018,z,width,.03,length)
   solid(x,z,width+.28,length,'石積み護岸')
   for(let i=0;i<length;i++) {
     const row=z-length/2+i+.5
@@ -61,7 +64,7 @@ function channel(ctx,x,z,width,length) {
       box(group,surface('stone'),bank,.16,row,.32,.32,.985)
       ball(group,surface('snow'),bank,.31,row,.21,.08,.56)
     }
-    box(group,0x94bcc3,x+.36*width*Math.sin(i*7),.04,row,.04,.01,.3+i%4*.14)
+    box(group,0x6d8a8f,x+.36*width*Math.sin(i*7),.04,row,.04,.01,.3+i%4*.14)
   }
 }
 
@@ -69,9 +72,11 @@ function morning(ctx) {
   const market=ctx.zone({
     id:'d3_takayama_morning', title:'高山宮川朝市河畔 → 高山濃飛巴士中心',
     index:0, offset:[-260,0], minX:-16,maxX:16,minZ:-32,maxZ:8,
-    spawn:[-4,4,0], snowy:true, backdrop:'alps-snow'
+    spawn:[-4,4,0], snowy:true, backdrop:null,
+    sky:{background:0xc6d0da,fogColor:0xd3dae1,fogNear:22,fogFar:110}
   })
   const {group,side,mark,put,solid,paving}=market
+  marketScenery(group)
   channel(market,-12,-12,6,40)
   market.banner('宮川朝市　→ 濃飛バスセンター',-3)
   for(const z of [-1,-6,-11,-16]) {
@@ -82,7 +87,6 @@ function morning(ctx) {
     if(z===-1) mark('d3_miyagawa_market','宮川朝市','shop',shop,-4,z)
     else ctx.npc('vendor',market.ox-4.7,z)
   }
-  box(group,0x505961,1,.004,-12,5,.006,40)
   for(let i=0;i<8;i++) box(group,0xf8f5ea,1,.01,-16+i*.45,5,.01,.24)
   box(group,0x294059,6,3.55,-16,5,.24,15)
   box(group,surface('snow'),6,3.72,-16,5.1,.14,15.1)
@@ -100,12 +104,13 @@ function morning(ctx) {
 }
 
 export default function day3(ctx) {
+  overcast(ctx.group)
   morning(ctx)
   const village=ctx.zone({
     id:'d3_shirakawago',title:'白川鄉合掌聚落・相逢橋與城山展望台',
     index:1,offset:[0,0],minX:-14,maxX:18,minZ:-75,maxZ:6,
     spawn:[1.5,-10,0],snowy:true,floorType:'snow',backdrop:null,
-    sky:{background:0x91bbd8,fogNear:21,fogFar:108,fogColor:0xc2d6e7}
+    sky:{background:0xc4d0dc,fogNear:26,fogFar:150,fogColor:0xd3dbe2}
   })
   const {group,put,side,banner,mark,lodging,solid}=village
   const farmhouse=shirakawago(group)
@@ -148,6 +153,8 @@ export default function day3(ctx) {
   for(const [x,z,yaw] of [[7.8,-28,-1.42],[7.4,-36.5,-1.78],[8,-47,-1.33],
     [-7,-55,1.31],[6,-56,-1.66],[-7,-65,1.52],[13,-5,-.64],[-6,2,2.91]]) {
     const house=put(farmhouse(houseIndex++),x,z,7,7,yaw)
+    // 展望台正前方兩棟壓低，站在台上才看得到後面的聚落
+    if(z===-55 || z===-56) house.scale.y=.74
     if(z===-28) sign(house,'和田家',0,2.22,3.15,1.4,.44,0x523727)
     if(z===-55) mark('d3_gassho_village','合掌村散步道','sight',house,-2.2,-52)
   }

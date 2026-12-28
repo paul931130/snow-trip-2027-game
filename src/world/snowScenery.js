@@ -110,7 +110,7 @@ export function bareTreeMap(seed=5) {
 }
 
 // 一格可左右接續的雪山林；haze 越大越像被雪霧遮住的遠山。
-export function forestMap(haze=0,mist='#c9d3dc') {
+export function forestMap(haze=0,mist='#c9d3dc',veil=0) {
   return paint(1024,512,c=>{
     const r=dice(31)
     const slope=c.createLinearGradient(0,0,0,512)
@@ -151,6 +151,15 @@ export function forestMap(haze=0,mist='#c9d3dc') {
     foot.addColorStop(0,mist+'00'); foot.addColorStop(1,mist+'d0')
     c.fillStyle=foot
     c.fillRect(0,300,1024,212)
+    // 雪雲蓋住山頂
+    if(veil) {
+      const cloud=c.createLinearGradient(0,0,0,380)
+      cloud.addColorStop(0,mist); cloud.addColorStop(.25,mist); cloud.addColorStop(1,mist+'00')
+      c.globalAlpha=veil
+      c.fillStyle=cloud
+      c.fillRect(0,0,1024,380)
+      c.globalAlpha=1
+    }
   })
 }
 
@@ -182,6 +191,18 @@ export function ridge(parent,map,{x=0,z=0,rx=70,rz=70,height=20,depth=26,base=-2
   mesh.name=name
   parent.add(distant(mesh))
   return mesh
+}
+
+/** 一月雪天的散射光：太陽弱、天光偏藍，雪地才有層次而不是一片死白。 */
+export function overcast(group,sun=1.05,ambient=1.12) {
+  for(const light of group.children) {
+    if(light.isDirectionalLight) light.intensity=sun
+    if(light.isHemisphereLight) {
+      light.intensity=ambient
+      light.color.setHex(0xdfe9f6)
+      light.groundColor.setHex(0x9aa1ab)
+    }
+  }
 }
 
 /** 天空漸層。半徑要小於鏡頭遠平面 190。 */
