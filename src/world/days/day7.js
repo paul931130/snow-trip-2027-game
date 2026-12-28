@@ -1,19 +1,22 @@
-import { departureHall, boardingLounge } from '../kixReturn.js'
+import { bake } from '../fitout.js'
+import { departureHall, departureRoof, boardingLounge } from '../kixReturn.js'
 import { MeshPhysicalMaterial, BoxGeometry, InstancedMesh, Object3D } from 'three'
 import { box, rod, ball, glow } from '../materials.js'
-import { terminal, baggage, machine, sign } from '../landmarks.js'
+import { baggage, machine } from '../landmarks.js'
 
 import { parkedAirliner, buildWalkableFlightBoarding } from '../cabins.js'
 import { securityLane } from '../airport.js'
 
 export default function day7(ctx){
-  const {group,put,mark,banner,solid,npc}=ctx.zone({
+  const hall=ctx.zone({
     id:'d7_kix_hall', title:'關西機場 T1 國際線出發・税関 → 托運 → 安檢',
     offset:[0,0], minX:-16,maxX:16,minZ:-28,maxZ:8,spawn:[0,4,0],
-    snowy:false,backdrop:'airport-bay'
+    snowy:false,backdrop:'airport-bay',
+    // 1/14 16:30 抵達機場，日落前後的天色
+    sky:{background:0xe3b79a,fogColor:0xd9c3b4,fogNear:40,fogFar:130}
   })
-  departureHall(group)
-  put(terminal(),0,-7).scale.x=16/13
+  const {group,put,mark,solid,npc}=hall
+  departureHall(hall)
   for(const x of [-16,16]) solid(x,-7,.34,40,'帷幕牆')
   const glass=new MeshPhysicalMaterial({color:0xaad9fc,transparent:true,opacity:.16,depthWrite:false})
   solid(0,-27,32,.16,'停機坪玻璃')
@@ -22,8 +25,8 @@ export default function day7(ctx){
   group.add(panes)
   // Follow the terminal's asymmetric roof section.
   for(let i=0;i<=20;i++){
-    const x=-16+1.6*i, u=i/20
-    const h=7.66+4.48*Math.sin(Math.PI*Math.pow(u,.76))-1.45*u
+    const x=-16+1.6*i
+    const h=Math.min(departureRoof(x),departureRoof(x+1.6))-.05
     box(group,0x435565,x,h/2,-27,.09,h,.12)
     if(i<20) {
       pane.position.set(x+.8,h/2,-27)
@@ -44,13 +47,9 @@ export default function day7(ctx){
   npc('tourist',5,-12,2)
   npc('staff',-4.6,-21)
 
-  banner('KIX　T1　4F　國際線出發　DEPARTURES',-6,10,5.97)
-  banner('⚠️ 荷物を預ける前に税関端末へ（BEFORE BAGGAGE DROP）',-2,11,3.6,0xa33124)
   const main=put(baggage(),0,-8,5,2)
   mark('d7_baggage_drop','航空公司報到與託運','kiosk',main,0,-6.24)
-  sign(group,'出發　DEPARTURES　　　航班資訊\n19:55　桃園 TPE　　　報到中',0,4.43,-8.71,7.36,1.74,0x091825,0xffd75a)
   const customs=put(machine('customs'),-7,-6,1.86,1.86,.56)
-  sign(group,'税関　CUSTOMS　電子退稅',-7,3.03,-6.5,4.93,.75,0x00685a,0xffffff,.56)
   mark('d7_customs_kiosk','海關電子退稅機台','kiosk',customs,-6.04,-4.48,'掃描護照')
   for(const s of [-1,1]){
     const x=s*2.95
@@ -65,7 +64,6 @@ export default function day7(ctx){
   const security=put(securityLane(),0,-21)
   for(const s of [-1,1]) solid(s*2.3,-21,2.6,1.85,'安檢輸送帶')
   mark('d7_security_boarding','通過安檢並登機','gate',security,0,-19.42)
-  banner('↑　Gate 22　BOARDING　19:55 桃園',-24,7,3.55,0x154580)
   const z1=ctx.zone({
     id:'d7_return_cabin',title:'登機門 Gate 22 → 空橋 → 19:55 返台夜航客艙 → 22:30 桃園',
     index:1,offset:[260,0],minX:-9,maxX:9,minZ:-31,maxZ:7,spawn:[0,4.2,0],
@@ -79,4 +77,6 @@ export default function day7(ctx){
   })
   boardingLounge(z1.group,flight)
   z1.npc('staff',-4.2,-.5)
+  bake(group)
+  bake(z1.group)
 }
