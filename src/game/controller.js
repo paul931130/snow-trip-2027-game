@@ -287,7 +287,7 @@ export function createController(options) {
   let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, lastStepCycle = 0, motion = 0
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
   let shadowAge = Infinity, shadowFrames = 0
-  let autoPath = null, autoIdx = 0
+  let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoGoal = null
 
   function computePath(toX, toZ) {
     if (!world) return null
@@ -346,14 +346,16 @@ export function createController(options) {
     return pts.length ? pts : null
   }
 
-  function stopAutoWalk() { autoPath = null; autoIdx = 0 }
+  function stopAutoWalk() { autoPath = null; autoIdx = 0; autoStuckTime = 0; autoGoal = null }
   function toggleAutoWalk() {
     if (autoPath) { stopAutoWalk(); return false }
     const item = targetId && world?.interactables.find(i => i.id === targetId && (!i.zoneId || i.zoneId === world.activeZone))
     if (!item) return false
     const dest = findStandPoint(world, item)
+    autoGoal = dest
     autoPath = computePath(dest.x, dest.z)
     autoIdx = 0
+    autoStuckTime = 0
     return !!autoPath
   }
 
@@ -499,30 +501,46 @@ export function createController(options) {
     const manualInput = Math.hypot(forward, side) > 0.08 || Math.abs(turnInput) > 0.08
     if (manualInput && autoPath) stopAutoWalk()
 
+    const mult = options.getSpeedMultiplier?.({ onSlope }) ?? 1
+    let autoDirX = 0, autoDirZ = 0, isAuto = false
     if (enabled && autoPath && autoIdx < autoPath.length) {
-      const wp = autoPath[autoIdx]
-      const vx = wp.x - player.x, vz = wp.z - player.z
-      const dist = Math.hypot(vx, vz)
-      if (dist < 0.65) {
-        autoIdx++
-        if (autoIdx >= autoPath.length) stopAutoWalk()
+      while (autoIdx < autoPath.length) {
+        const wp = autoPath[autoIdx]
+        const dist = Math.hypot(wp.x - player.x, wp.z - player.z)
+        if (dist < 0.32) autoIdx++
+        else break
+      }
+      if (autoIdx >= autoPath.length) {
+        if (autoGoal) yaw = wrap(autoGoal.yaw ?? yaw)
+        stopAutoWalk()
       } else {
-        const wantYaw = Math.atan2(-vx, -vz)
-        yaw = wrap(yaw + wrap(wantYaw - yaw) * (1 - Math.exp(-8 * dt)))
-        forward = 1
-        side = 0
+        const wp = autoPath[autoIdx]
+        const vx = wp.x - player.x, vz = wp.z - player.z
+        const dist = Math.hypot(vx, vz)
+        autoDirX = vx / dist
+        autoDirZ = vz / dist
+        isAuto = true
+        // 鏡頭平滑看向 2 格後的路徑點，移動則嚴格鎖定真實路徑向量不漂移
+        const lookWp = autoPath[Math.min(autoPath.length - 1, autoIdx + 2)]
+        const wantYaw = Math.atan2(-(lookWp.x - player.x), -(lookWp.z - player.z))
+        yaw = wrap(yaw + wrap(wantYaw - yaw) * (1 - Math.exp(-9 * dt)))
       }
     }
 
-    const length = Math.max(1, Math.hypot(forward, side))
-    const stickMag = Math.hypot(stick.x, stick.y)
-    const baseSpeed = down('ShiftLeft', 'ShiftRight') ? RUN : (stickMag > 0.72 || autoPath) ? TOUCH_JOG : WALK
-    const speed = baseSpeed *
-      (options.getSpeedMultiplier?.({ onSlope }) ?? 1) / length
-    const s = Math.sin(yaw), c = Math.cos(yaw)
     const ease = 1 - Math.exp(-10 * dt)
-    velocity.x += ((-s * forward + c * side) * speed - velocity.x) * ease
-    velocity.z += ((-c * forward - s * side) * speed - velocity.z) * ease
+    if (isAuto) {
+      const autoSpeed = TOUCH_JOG * mult
+      velocity.x = autoDirX * autoSpeed
+      velocity.z = autoDirZ * autoSpeed
+    } else {
+      const length = Math.max(1, Math.hypot(forward, side))
+      const stickMag = Math.hypot(stick.x, stick.y)
+      const baseSpeed = down('ShiftLeft', 'ShiftRight') ? RUN : stickMag > 0.72 ? TOUCH_JOG : WALK
+      const speed = baseSpeed * mult / length
+      const s = Math.sin(yaw), c = Math.cos(yaw)
+      velocity.x += ((-s * forward + c * side) * speed - velocity.x) * ease
+      velocity.z += ((-c * forward - s * side) * speed - velocity.z) * ease
+    }
     if (!enabled) velocity.x = velocity.z = 0
 
     const next = resolveMove(world, player, velocity.x * dt, velocity.z * dt, PLAYER_RADIUS)
@@ -534,6 +552,18 @@ export function createController(options) {
     player.y = world.getGroundHeight(player.x, player.z)
 
     const travel = Math.hypot(dx, dz)
+    if (isAuto) {
+      if (travel < 0.02 * dt * 60) {
+        autoStuckTime += dt
+        if (autoStuckTime > 0.25 && autoGoal) {
+          autoPath = computePath(autoGoal.x, autoGoal.z)
+          autoIdx = 0
+          autoStuckTime = 0
+        }
+      } else {
+        autoStuckTime = 0
+      }
+    }
     motion += (Math.min(1, travel / (dt * WALK)) - motion) * ease
     phase += Math.min(travel, RUN * dt) * 3.6
     ground += (player.y - ground) * (1 - Math.exp(-12 * dt))
