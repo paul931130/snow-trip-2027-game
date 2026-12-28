@@ -88,13 +88,27 @@ def station_floor():
 
 
 def panel():
-    """車站牆板：2.4 m × 1.45 m 一片。"""
+    """車站牆板：灰色金屬板，2.4 m × 1.45 m 一片，細縫、淡淡的橫向髮絲紋（2026 年 6 月照片）。"""
     n = 512
-    f = noise(n, 4, 12) * .015 + np.random.default_rng(13).normal(0, .008, (n, n))
-    a = tone('#c2bcb0', f)
-    a[0:4] *= .5
-    a[4:7] *= 1.07
-    a[:, 0:3] *= .5
+    hair = np.repeat(np.random.default_rng(13).normal(0, .012, (n, 1)), n, 1)
+    sheen = .035 * np.cos(np.linspace(0, 2 * math.pi, n))[:, None]
+    f = noise(n, 3, 12) * .02 + hair + sheen + np.random.default_rng(14).normal(0, .006, (n, n))
+    a = tone('#a9adb0', f)
+    a[0:3] *= .42
+    a[3:6] *= 1.12
+    a[:, 0:3] *= .42
+    a[:, 3:5] *= 1.1
+    return finish(a)
+
+
+def flat():
+    """車站天花：2.4 m 見方的平板；細條紋淡到遠看是一整片深灰（2018、2026 年照片）。"""
+    n = 512
+    y = np.arange(n) % 8
+    row = np.where(y < 2, .9, 1.02)
+    a = tone('#7f8182', noise(n, 4, 15) * .02) * row[:, None, None]
+    a[0:3] *= .7
+    a[:, 0:3] *= .8
     return finish(a)
 
 
@@ -123,7 +137,8 @@ def tactile():
 
 
 TILES = {'clay': (clay, 4, 2.4), 'floorL': (lobby_floor, 2.4, 2.4), 'floorS': (station_floor, 2.4, 2.4),
-         'panel': (panel, 2.4, 1.45), 'ribs': (ribs, .8, .8), 'tactile': (tactile, .6, .6)}
+         'panel': (panel, 2.4, 1.45), 'ribs': (ribs, .8, .8), 'tactile': (tactile, .6, .6),
+         'flat': (flat, 2.4, 2.4)}
 
 
 # ---------- 看板圖集 ----------
@@ -310,6 +325,68 @@ def route_map(w, h, ppm, line):
         for x, y in p:
             r = H * .028
             c.d.ellipse((x - r, y - r, x + r, y + r), fill='#ffffff', outline=color, width=max(2, round(r * .4)))
+    return c.done()
+
+
+def notice(w, h, ppm, seed, head='お知らせ', tone_='#2c5a9a', photo=True):
+    """告示海報：標題、示意列車和看不出內容的字行。原創示意，不抄現場告示。"""
+    c = Card(w, h, '#f5f4ef', ppm)
+    W, H = c.im.size
+    rng = random.Random(seed)
+    c.rect(tone_, 0, 0, 1, .17)
+    c.text(head, .5, .09, .085, '#ffffff', 'c', .88)
+    y = .22
+    if photo:
+        gradient(c.im, (.07 * W, y * H, .93 * W, (y + .3) * H), '#cfe4ee', '#eef0e4')
+        c.d.rounded_rectangle((.16 * W, (y + .09) * H, 1.02 * W, (y + .25) * H), H * .05, fill=tone_)
+        c.d.rectangle((.93 * W, y * H, W, (y + .3) * H), fill='#f5f4ef')
+        for i in range(5):
+            c.d.rectangle(((.3 + i * .12) * W, (y + .13) * H, (.38 + i * .12) * W, (y + .18) * H), fill='#eaf4f8')
+        y += .35
+    while y < .93:
+        c.rect(tone_ if rng.random() < .2 else '#7d838a', .08, y, rng.uniform(.4, .84), .022)
+        y += .048
+    return c.done()
+
+
+def digital_ticket(w, h, ppm):
+    """黃底立牌：示意列車和手機。原創示意，不寫票價。"""
+    c = Card(w, h, '#f7f5ee', ppm)
+    W, H = c.im.size
+    c.rect('#f3c62e', .05, .36, .9, .42, .02)
+    c.text('Digital Ticket', .5, .09, .07, '#1d1d1f', 'c', .86)
+    c.text('特急 デジタルきっぷ', .5, .19, .085, '#1d2f5c', 'c', .88)
+    c.text('南海線', .5, .29, .05, '#5b6068', 'c')
+    c.d.ellipse((.1 * W, .43 * H, .8 * W, .98 * H), fill='#1f3f86')
+    c.d.rectangle((0, .78 * H, W, H), fill='#f7f5ee')
+    c.d.ellipse((.28 * W, .47 * H, .58 * W, .64 * H), fill='#0d1a38')
+    for x in (.2, .66):
+        c.d.ellipse(((x - .035) * W, .67 * H, (x + .035) * W, .67 * H + .07 * W), fill='#fff1c4')
+    c.rect('#22262c', .74, .42, .16, .26, .02)
+    c.rect('#e8f1f4', .76, .445, .12, .2, .01)
+    c.text('スマホで購入', .5, .85, .06, '#b3231d', 'c')
+    c.rect('#8a8f95', .2, .92, .6, .02)
+    return c.done()
+
+
+def service(w, h, ppm):
+    """運行情報螢幕：關西線示意，沒有即時資料。"""
+    c = Card(w, h, '#eef3f7', ppm)
+    W, H = c.im.size
+    c.rect('#1450a3', 0, 0, .34, .24)
+    c.text('関西線', .17, .12, .15, align='c', maxw=.3)
+    c.text('運行情報', .38, .12, .11, '#1d3350')
+    c.rect('#2f9d57', .74, .05, .22, .14, .02)
+    c.text('平常運転', .85, .12, .075, align='c', maxw=.2)
+    c.d.polygon([(.5 * W, .28 * H), (W, .28 * H), (W, .8 * H), (.62 * W, .8 * H)], fill='#cfe3ec')
+    for color, pts in (('#1d6fb8', ((.1, .72), (.3, .6), (.52, .6), (.72, .42), (.92, .36))), ('#e08a2c', ((.52, .6), (.6, .74), (.86, .7))), ('#8b8f94', ((.3, .6), (.34, .36), (.6, .32)))):
+        p = [(x * W, y * H) for x, y in pts]
+        c.d.line(p, fill=color, width=round(H * .022), joint='curve')
+        for x, y in p:
+            r = H * .022
+            c.d.ellipse((x - r, y - r, x + r, y + r), fill='#ffffff', outline=color, width=max(2, round(r * .4)))
+    c.rect('#14202f', 0, .84, 1, .16)
+    c.rect('#cfd6e6', .04, .9, .7, .04)
     return c.done()
 
 

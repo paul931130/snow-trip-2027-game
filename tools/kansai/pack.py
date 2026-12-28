@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-TILES = ['clay', 'floorL', 'floorS', 'panel', 'ribs', 'tactile']
+TILES = ['clay', 'floorL', 'floorS', 'panel', 'ribs', 'tactile', 'flat']
 GAIN = 6.     # 頂點色的上限（線性），遊戲端用材質顏色乘回來
 LIGHT = 1024
-EXPOSE = {'lobby': .66, 'station': .95}   # 烘好的光乘上這個倍率再進遊戲
+EXPOSE = {'lobby': .66, 'station': .84}   # 烘好的光乘上這個倍率再進遊戲
 
 
 def srgb(v):
@@ -97,6 +97,15 @@ def floor_dark(baked, T, n):
     return tint * want[:, None]
 
 
+def weld(baked, V, N):
+    """位置和朝向相同的頂點取平均，拼起來的平面才不會一塊一塊的。"""
+    _, group = np.unique(np.c_[np.round(V, 2), np.round(N, 1)] + 0., axis=0, return_inverse=True)
+    group = group.ravel()
+    total = np.zeros((group.max() + 1, 3))
+    np.add.at(total, group, baked)
+    return (total / np.bincount(group)[:, None])[group]
+
+
 def main(work, out):
     out.mkdir(parents=True, exist_ok=True)
     data = np.load(work / 'scene.npz')
@@ -129,7 +138,7 @@ def main(work, out):
         get = lambda kind: [data[f'{region}.{kind}.{x}'] for x in 'VNCUTE']
         def lit(kind):
             V, N, C, UV, T, E = get(kind)
-            b = floor_dark(light[f'{region}.{kind}'], T, len(V)) * EXPOSE[region]
+            b = weld(floor_dark(light[f'{region}.{kind}'], T, len(V)), V, N) * EXPOSE[region]
             return V, N, np.where(E[:, None] > 0, C * E[:, None], C * b), UV, T
         V, N, C, UV, T = lit('paint')
         v2, _, c2, _, t2, e2 = get('lit')

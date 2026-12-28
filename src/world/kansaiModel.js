@@ -15,6 +15,7 @@ const FILES = {
   floorS: new URL('../assets/kansai/floorS.webp', import.meta.url).href,
   panel: new URL('../assets/kansai/panel.webp', import.meta.url).href,
   ribs: new URL('../assets/kansai/ribs.webp', import.meta.url).href,
+  flat: new URL('../assets/kansai/flat.webp', import.meta.url).href,
   tactile: new URL('../assets/kansai/tactile.webp', import.meta.url).href,
   'lobby-light': new URL('../assets/kansai/lobby-light.webp', import.meta.url).href,
   'station-light': new URL('../assets/kansai/station-light.webp', import.meta.url).href,
@@ -22,7 +23,7 @@ const FILES = {
   'station-env': new URL('../assets/kansai/station-env.webp', import.meta.url).href
 }
 const LEVEL = { lobby: 0, station: 5 }          // 各區拋光地板的高度
-const MIRRORED = ['clay', 'panel', 'ribs', 'paint', 'metal', 'atlas']
+const MIRRORED = ['clay', 'panel', 'ribs', 'flat', 'paint', 'metal', 'atlas']
 const FLOOR_OPACITY = .9
 
 /** 依 mesh 名稱「區_種類」配材質。light 是兩張光影貼圖的亮度上限，gain 是頂點色的上限。 */
