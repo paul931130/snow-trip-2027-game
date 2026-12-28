@@ -1,4 +1,4 @@
-import { winterGarden, winterPond, sidePine, teaHouse, chayaLane } from '../kanazawa.js'
+import { winterGarden, winterPond, winterPine, teaHouse, chayaLane } from '../kanazawa.js'
 import * as T from 'three'
 import { box, ball, rod, glow } from '../materials.js'
 import { machiya, yukitsuri, kotojitoro, pond, bridge, archHeight, sign } from '../landmarks.js'
@@ -90,7 +90,7 @@ export default function day4({zone,redraw,npc}) {
   put(bridge(),0,-46)
   for(const s of [-1,1]) {
     solid(0,-46+s*3.7,8,5.22,'霞之池')
-    put(sidePine(yukitsuri(),s),s*9,-55,2,2)
+    put(winterPine(yukitsuri(),s),s*9,-55,2,2)
   }
   put(kotojitoro(),-4.65,-49,1.6,1.6)
   const pine = put(yukitsuri(),0,-56,2.4,2.4)
@@ -104,6 +104,7 @@ export default function day4({zone,redraw,npc}) {
     ball(pine,0x16483e,x,y,z,.89,.32,.73)
     ball(pine,0xf2f8ff,x,y+.19,z,.83,.2,.69)
   }
+  winterPine(pine)
   mark('d4_kenrokuen_yukitsuri','兼六園唐崎松雪吊','sight',pine,4.8,-51.6)
   const camera = put(new T.Group(),-5.4,-40,1.4,1.4)
   for(let i=0;i<3;i++) rod(camera,0x303342,[.65*Math.cos(i*2.094),0,.65*Math.sin(i*2.094)],[0,1.42,0],.034)
