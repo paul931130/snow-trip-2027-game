@@ -291,32 +291,59 @@ export function createController(options) {
 
   function computePath(toX, toZ) {
     if (!world) return null
-    const CELL = 0.8
+    const CELL = 0.5
+    const CLEAR = PLAYER_RADIUS + 0.08
     const sx = player.x, sz = player.z
-    const q = [{ x: sx, z: sz, prev: null }]
-    const seen = new Set(['0,0'])
-    let best = q[0], bestD = Math.hypot(toX - sx, toZ - sz)
-    for (let i = 0; i < q.length && i < 650; i++) {
-      const cur = q[i]
-      const d = Math.hypot(toX - cur.x, toZ - cur.z)
+    const keyOf = (cx, cz) => `${cx},${cz}`
+    const posOf = (cx, cz) => [sx + cx * CELL, sz + cz * CELL]
+    const h = (x, z) => Math.hypot(toX - x, toZ - z)
+
+    const startNode = { cx: 0, cz: 0, x: sx, z: sz, y: world.getGroundHeight(sx, sz), g: 0, f: h(sx, sz), prev: null }
+    const open = [startNode]
+    const gScore = new Map([[keyOf(0, 0), 0]])
+    const closed = new Set()
+    let best = startNode, bestD = startNode.f
+    let expanded = 0
+
+    while (open.length && expanded < 5000) {
+      let minIdx = 0
+      for (let i = 1; i < open.length; i++) if (open[i].f < open[minIdx].f) minIdx = i
+      const cur = open.splice(minIdx, 1)[0]
+      const ck = keyOf(cur.cx, cur.cz)
+      if (closed.has(ck)) continue
+      closed.add(ck)
+      expanded++
+
+      const d = h(cur.x, cur.z)
       if (d < bestD) { bestD = d; best = cur }
-      if (d < 1.1) { best = cur; break }
-      const y = world.getGroundHeight(cur.x, cur.z)
-      const cx = Math.round((cur.x - sx) / CELL), cz = Math.round((cur.z - sz) / CELL)
+      if (d < 0.85) { best = cur; break }
+
+      const canStep = (nx, nz, fromY) =>
+        isFree(world, nx, nz, CLEAR) && Math.abs(world.getGroundHeight(nx, nz) - fromY) <= MAX_STEP_UP
+
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-        const key = `${cx + dx},${cz + dz}`
-        if (seen.has(key)) continue
-        seen.add(key)
-        const nx = sx + (cx + dx) * CELL, nz = sz + (cz + dz) * CELL
-        if (isFree(world, nx, nz) && Math.abs(world.getGroundHeight(nx, nz) - y) <= MAX_STEP_UP) {
-          q.push({ x: nx, z: nz, prev: cur })
+        const ncx = cur.cx + dx, ncz = cur.cz + dz
+        const nk = keyOf(ncx, ncz)
+        if (closed.has(nk)) continue
+        const [nx, nz] = posOf(ncx, ncz)
+        if (!canStep(nx, nz, cur.y)) continue
+        // 斜向移動時確認兩側正交格也都暢通，避免擦撞牆角
+        if (dx && dz) {
+          const [ax, az] = posOf(cur.cx + dx, cur.cz)
+          const [bx, bz] = posOf(cur.cx, cur.cz + dz)
+          if (!canStep(ax, az, cur.y) || !canStep(bx, bz, cur.y)) continue
         }
+        const ng = cur.g + (dx && dz ? CELL * 1.414 : CELL)
+        if (ng >= (gScore.get(nk) ?? Infinity)) continue
+        gScore.set(nk, ng)
+        const ny = world.getGroundHeight(nx, nz)
+        open.push({ cx: ncx, cz: ncz, x: nx, z: nz, y: ny, g: ng, f: ng + h(nx, nz) * 1.15, prev: cur })
       }
     }
     const pts = []
     for (let p = best; p && p.prev; p = p.prev) pts.unshift({ x: p.x, z: p.z })
-    pts.push({ x: toX, z: toZ })
-    return pts
+    if (bestD < 1.2) pts.push({ x: toX, z: toZ })
+    return pts.length ? pts : null
   }
 
   function stopAutoWalk() { autoPath = null; autoIdx = 0 }
@@ -576,16 +603,24 @@ export function createController(options) {
     placeCamera()
     const coldBreath = !reducedMotion && enabled && (activeZone ? (activeZone.snowy && !activeZone.indoor) : (world.day >= 2 && world.day <= 4))
     breath.update(dt, camera, coldBreath)
-    // 地面導引光點：平滑沿路引導至下一個目標
+    // 地面導引光點：有尋路路徑時沿真實通道排列，避免穿牆誤導
     const targetItem = enabled && targetId ? world.interactables.find(i => i.id === targetId && (!i.zoneId || i.zoneId === world.activeZone)) : null
     const targetDist = targetItem ? Math.hypot(targetItem.position[0] - player.x, targetItem.position[2] - player.z) : 0
     if (targetItem && targetDist > 3.2) {
-      const [tx, , tz] = targetItem.position
+      const remaining = autoPath && autoIdx < autoPath.length ? autoPath.slice(autoIdx) : null
       for (let i = 0; i < guideOrbs.length; i++) {
         const f = ((i + (elapsed * 0.55) % 1) / guideOrbs.length)
-        const d = Math.min(targetDist - 1.2, 1.8 + f * Math.min(targetDist - 2.6, 16))
-        const gx = player.x + ((tx - player.x) / targetDist) * d
-        const gz = player.z + ((tz - player.z) / targetDist) * d
+        let gx, gz
+        if (remaining && remaining.length >= 2) {
+          const idx = Math.min(remaining.length - 1, Math.floor(f * Math.min(remaining.length - 1, 24)))
+          gx = remaining[idx].x
+          gz = remaining[idx].z
+        } else {
+          const [tx, , tz] = targetItem.position
+          const d = Math.min(targetDist - 1.2, 1.8 + f * Math.min(targetDist - 2.6, 16))
+          gx = player.x + ((tx - player.x) / targetDist) * d
+          gz = player.z + ((tz - player.z) / targetDist) * d
+        }
         const gy = world.getGroundHeight(gx, gz) + 0.22 + Math.sin(elapsed * 3.5 + i) * 0.05
         guideOrbs[i].position.set(gx, gy, gz)
         guideOrbs[i].scale.setScalar(0.8 + (1 - f) * 0.45)
