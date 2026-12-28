@@ -35,9 +35,9 @@ export function osakaStreet(group) {
     }
     for(let i=0;i<9;i++) {
       const x=s*(9+i*1.48)
-      panel(0x2a353c,x,2.26,-10.7,1.39,2.24,.17)
-      panel(0x526572,x,2.23,-10.58,1.27,1.92,.1)
-      panel(0xf8d196,x,3.26,-10.48,1.26,.065,.05,0,true)
+      panel(0x2a353c,x,3.00,-10.7,1.39,.92,.17)
+      panel(0x526572,x,2.99,-10.58,1.27,.75,.1)
+      panel(0xf8d196,x,2.65,-10.48,1.26,.065,.05,0,true)
     }
     panel(steel,s*15,3.92,-10.68,13.2,1.05,.33)
     panel(0xc6283c,s*15,3.49,-10.49,13,.065,.05)
@@ -46,7 +46,7 @@ export function osakaStreet(group) {
       panel(steel,s*5,3.9,z,5.03,.76,.17)
       for(const dx of [-2,2]) panel(steel,s*5+dx,4.48,z,.048,.6,.048)
     }
-    sign(group,s<0?'御堂筋線　M16　梅田':'出口　↑　JR 大阪駅',s*5,3.9,-.891,4.92,.69,s<0?0x272532:0xeabb39,s<0?0xffffff:0x242128)
+    sign(group,s<0?'御堂筋線　M16　梅田':'出口　JR 大阪駅',s*5,3.9,-.891,4.92,.69,s<0?0x272532:0xeabb39,s<0?0xffffff:0x242128)
     sign(group,s<0?'地下鉄　Subway':'商店街　Shopping',s*5,3.9,-6.89,4.92,.69,0x273138)
   }
 
@@ -103,4 +103,32 @@ export function osakaStreet(group) {
     })
     group.add(mesh)
   }
+}
+
+// Each interactive shelf retains its own transform and label. Combine solid
+// colour variants of the same primitive without touching textured merchandise.
+export function displayRack(rack) {
+  const byShape=new Map()
+  for(const child of rack.children) {
+    const mat=child.material
+    if(!child.isMesh || child.name || !mat.isMeshStandardMaterial || mat.map ||
+       mat.transparent || mat.emissive.getHex() || mat.metalness) continue
+    const geo=child.geometry
+    const key=geo.type+JSON.stringify(geo.parameters)
+    if(!byShape.has(key)) byShape.set(key,[])
+    byShape.get(key).push(child)
+  }
+  for(const parts of byShape.values()) {
+    if(parts.length<3) continue
+    const mesh=new T.InstancedMesh(parts[0].geometry,new T.MeshStandardMaterial(),parts.length)
+    mesh.name='陳列商品'
+    parts.forEach((p,i)=>{
+      p.updateMatrix()
+      mesh.setMatrixAt(i,p.matrix)
+      mesh.setColorAt(i,p.material.color)
+      p.removeFromParent()
+    })
+    rack.add(mesh)
+  }
+  return rack
 }
