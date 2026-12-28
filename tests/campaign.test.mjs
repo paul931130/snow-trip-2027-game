@@ -16,8 +16,8 @@ const KIMONO_OK = { slot: '09:00', innerwear: 'low_collar' }
 const TO_KIX = [['d1_tpe_checkin', 'carry'], 'd1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane',
   ['d1_kix_immigration', 'ready'], 'd1_kix_baggage', 'd1_kix_customs']
 const OPTIMAL = {
-  1: [...TO_KIX, 'd1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton', 'd1_gear_thermal', 'd1_gear_beanie',
-    'd1_gear_scarf_gloves', 'd1_gear_socks', 'd1_sleep_finish'],
+  1: [...TO_KIX, 'd1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', 'd1_leave_room', 'd1_gear_thermal', 'd1_gear_beanie',
+    'd1_gear_scarf_gloves', 'd1_gear_socks', 'd1_return_hotel', 'd1_sleep_finish'],
   2: ['d2_hida_arrival', 'd2_takayama_hotel', ['d2_sanmachi_stroll', 'quick'],
     ['d2_ajikura_ticket', 'take'], 'd2_hidanosato_lightup', 'd2_taxi_return'],
   3: [['d3_miyagawa_market', 'quick'], 'd3_bus_to_shirakawa', 'd3_coin_locker', 'd3_observatory_view',
@@ -65,7 +65,7 @@ const hit = (game, id) => game.getState().pitfallsTriggered.includes(id)
 
 test('skipping an activity does not earn its avoidance credit', () => {
   for (const [day, steps, risk] of [
-    [1, [...TO_KIX, 'd1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton', 'd1_sleep_finish'], 'd1_shopping_with_luggage'],
+    [1, [...TO_KIX, 'd1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', 'd1_sleep_finish'], 'd1_shopping_with_luggage'],
     [3, OPTIMAL[3].slice(1), 'd3_missed_0950'],
     [6, OPTIMAL[6].slice(1), 'd6_kaiyukan_closed']
   ]) {
@@ -192,7 +192,7 @@ test('repeating a finished stop or a sprung trap has no further cost', () => {
   const trapped = game.getState()
   game.interact('d1_wrong_train_trap')
   assert.deepEqual(game.getState(), trapped)
-  run(game, ['d1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton', 'd1_gear_socks'])
+  run(game, ['d1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', 'd1_gear_socks'])
   const bought = game.getState()
   game.interact('d1_gear_socks')
   assert.deepEqual(game.getState(), bought)
@@ -226,7 +226,25 @@ test('Day 1: airport steps run in order and move the luggage', () => {
   assert.equal(game.interact('d1_wrong_train_trap').title, '不需要了')
   assert.equal(game.getState().clock, '18:35')
   const board = game.interact('d1_haruka_board')
-  assert.equal(board.nextZone, 'd1_osaka_umeda')
+  assert.equal(board.nextZone, 'd1_osaka_b2')
+  for (const id of ['d1_hotel_hearton', 'd1_go_uniqlo_street', 'd1_return_hotel', 'd1_gear_thermal']) {
+    assert.equal(game.interact(id).title, '順序還沒到')
+  }
+  const exit = game.interact('d1_osaka_umekita_exit')
+  assert.equal(exit.nextZone, 'd1_osaka_umeda')
+  assert.equal(exit.visualUpdates.d1_osaka_umekita_exit.open, true)
+  assert.equal(game.interact('d1_leave_room').title, '順序還沒到')
+  function roundTrip(door, destination) {
+    const before = game.getState()
+    for (let i = 0; i < 2; i++) {
+      assert.equal(game.interact(door).nextZone, 'd1_uniqlo_store')
+      assert.equal(game.interact('d1_return_hotel').nextZone, destination)
+    }
+    assert.deepEqual(game.getState(), before)
+  }
+  roundTrip('d1_go_uniqlo_street', 'd1_osaka_umeda')
+  assert.equal(game.interact('d1_hotel_hearton').nextZone, 'd1_hearton_room')
+  roundTrip('d1_leave_room', 'd1_hearton_room')
   assert.equal(board.ride.scene, 'city')
 })
 test('Day 1: power bank in checked bag and missing QR code cost time', () => {
@@ -244,14 +262,14 @@ test('Day 1: power bank in checked bag and missing QR code cost time', () => {
   assert.equal(game.getState().clock, '20:03')
 })
 test('Day 1: UNIQLO stops selling at 21:00', () => {
-  const GEAR = OPTIMAL[1].slice(-5, -1)
+  const GEAR = OPTIMAL[1].slice(-6, -2)
   const missed = game => game.getState().objectives.filter(o => o.missed).map(o => o.id)
   const best = practice(1)
   run(best, OPTIMAL[1].slice(0, -1))
   assert.equal(best.getState().clock, '20:28')
   // 晚一班車又先放行李，仍能趕在關門前結帳
   const late = practice(1)
-  run(late, [...TO_KIX, 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton', ...GEAR.slice(0, 2)])
+  run(late, [...TO_KIX, 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', ...GEAR.slice(0, 2)])
   assert.deepEqual(missed(late), [])
   run(late, GEAR.slice(2, 3))
   assert.equal(late.getState().clock, '20:48')
@@ -263,7 +281,7 @@ test('Day 1: UNIQLO stops selling at 21:00', () => {
   assert.deepEqual(late.getDayReport(1).skipped, [])
   // 兩個雷都踩，再晚一班車，只剩兩件的時間
   const edge = practice(1)
-  run(edge, [...TO_KIX.slice(0, 4), ['d1_kix_immigration', 'unready'], ...TO_KIX.slice(5), 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board'])
+  run(edge, [...TO_KIX.slice(0, 4), ['d1_kix_immigration', 'unready'], ...TO_KIX.slice(5), 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit'])
   assert.equal(edge.getState().clock, '20:33')
   run(edge, GEAR.slice(0, 2))
   assert.equal(edge.getState().clock, '20:53')
@@ -295,6 +313,7 @@ test('Day 1: airport trap and shopping with luggage', () => {
   assert.ok(hit(game, 'd1_wrong_train'))
   game.interact('d1_haruka_gate')
   game.interact('d1_haruka_board')
+  game.interact('d1_osaka_umekita_exit')
   const a = game.getState()
   assert.equal(a.luggageStored, false)
   game.interact('d1_gear_thermal')
@@ -308,7 +327,7 @@ test('Day 1: airport trap and shopping with luggage', () => {
 })
 test('Day 1: each gear item raises the warmth cap and dresses the companion', () => {
   const game = practice(1)
-  run(game, [...TO_KIX, 'd1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton'])
+  run(game, [...TO_KIX, 'd1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit', 'd1_hotel_hearton'])
   let cap = game.getState().warmthMax
   for (const id of ['thermal', 'beanie', 'scarf_gloves', 'socks']) {
     game.interact('d1_gear_' + id)
@@ -635,7 +654,7 @@ test('worst campaign triggers every pitfall and still finishes with C', () => {
   const game = createCampaign({ pendingConfig: { kimonoTime: '14:30' } })
   const bad = {
     1: [['d1_tpe_checkin', 'checked'], 'd1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane', ['d1_kix_immigration', 'unready'],
-      'd1_kix_baggage', 'd1_kix_customs', 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board', 'd1_gear_socks', 'd1_hotel_hearton', 'd1_sleep_finish'],
+      'd1_kix_baggage', 'd1_kix_customs', 'd1_wrong_train_trap', 'd1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit', 'd1_gear_socks', 'd1_hotel_hearton', 'd1_sleep_finish'],
     2: ['d2_hida_arrival', ['d2_sanmachi_stroll', 'linger'], ['d2_ajikura_ticket', 'wait'],
       'd2_hidanosato_lightup', 'd2_night_bus_trap', 'd2_taxi_return'],
     3: ['d3_direct_kanazawa_trap', ['d3_miyagawa_market', 'linger'], 'd3_bus_to_shirakawa',
@@ -727,6 +746,7 @@ test('replayDay restores the start of the day and keeps earlier campaign days', 
   c.interact('d1_wrong_train_trap')
   c.interact('d1_haruka_gate')
   c.interact('d1_haruka_board')
+  c.interact('d1_osaka_umekita_exit')
   c.interact('d1_hotel_hearton')
   c.interact('d1_sleep_finish')
   c.nextDay()
@@ -828,7 +848,7 @@ test('transit leads to the zone containing the next stop', () => {
       assert.equal(world.interactables.find(i => i.id === id).zoneId, zone, id)
       const out = run(game, [step])
       if (out.nextZone) zone = out.nextZone
-      if ((out.nextZone && !['d7_security_boarding', 'd1_tpe_security', 'd1_kix_customs', 'd1_haruka_gate'].includes(id)) || ['d3_bus_to_kanazawa', 'd7_return_flight'].includes(id)) {
+      if ((out.nextZone && !['d7_security_boarding', 'd1_tpe_security', 'd1_kix_customs', 'd1_haruka_gate', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', 'd1_leave_room', 'd1_return_hotel'].includes(id)) || ['d3_bus_to_kanazawa', 'd7_return_flight'].includes(id)) {
         assert.ok(out.ride.label && ['flight', 'snow', 'city', 'tunnel'].includes(out.ride.scene), id)
       }
     }

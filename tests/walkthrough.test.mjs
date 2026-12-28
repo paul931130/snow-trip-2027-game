@@ -8,8 +8,8 @@ import { findStandPoint, isFree, nearestInteractable, resolveMove } from '../src
 // 一步是互動點 id，或 [id, 選項]。
 const ROUTE = {
   1: [['d1_tpe_checkin', 'carry'], 'd1_tpe_security', 'd1_tpe_gate_scan', 'd1_board_plane', ['d1_kix_immigration', 'ready'],
-    'd1_kix_baggage', 'd1_kix_customs', 'd1_haruka_gate', 'd1_haruka_board', 'd1_hotel_hearton', 'd1_gear_thermal', 'd1_gear_beanie',
-    'd1_gear_scarf_gloves', 'd1_gear_socks', 'd1_sleep_finish'],
+    'd1_kix_baggage', 'd1_kix_customs', 'd1_haruka_gate', 'd1_haruka_board', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', 'd1_leave_room', 'd1_gear_thermal', 'd1_gear_beanie',
+    'd1_gear_scarf_gloves', 'd1_gear_socks', 'd1_return_hotel', 'd1_sleep_finish'],
   2: ['d2_hida_arrival', 'd2_takayama_hotel', ['d2_sanmachi_stroll', 'quick'], ['d2_ajikura_ticket', 'take'],
     'd2_hidanosato_lightup', 'd2_taxi_return'],
   3: [['d3_miyagawa_market', 'quick'], 'd3_bus_to_shirakawa', 'd3_coin_locker', 'd3_observatory_view',
@@ -69,7 +69,9 @@ test('seven days can be walked end to end with the real movement rules', () => {
         assert.equal(last.type, 'modal', id)
         last = game.applyModalAction(id, choice)
       }
-      assert.ok(!last.error && game.getState().completed.includes(id) || id === 'd3_coin_locker', `${id}：${last.message}`)
+      const transit = { d1_leave_room: 'd1_uniqlo_store', d1_return_hotel: 'd1_hearton_room' }[id]
+      if (transit) assert.equal(last.nextZone, transit)
+      assert.ok(!last.error && (transit || game.getState().completed.includes(id) || id === 'd3_coin_locker'), `${id}：${last.message}`)
       for (const [key, patch] of Object.entries(last.visualUpdates)) world.interactables.find(i => i.id === key)?.setVisualState(patch)
       for (let i = 0; i < 20; i++) world.update(.1, i / 10, game.getState())
       if (last.nextZone) {

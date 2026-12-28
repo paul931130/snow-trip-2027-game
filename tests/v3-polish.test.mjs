@@ -20,7 +20,7 @@ test('travel rituals map successful interactions and support playback without a 
     luggage_drop: ['d1_tpe_checkin', 'd1_hotel_hearton', 'd2_takayama_hotel', 'd7_baggage_drop'],
     locker: ['d3_coin_locker'],
     icoca_gate: [
-      'd1_haruka_gate',
+      'd1_haruka_gate', 'd1_osaka_umekita_exit',
       'd5_shinkansen_gate',
       'd5_tsuruga_thunderbird',
       'd5_osaka_exit_gate'
@@ -115,6 +115,8 @@ test('v3.0 Day 1: HARUKA takes 47 min (18:46 -> 19:33) and flight uses flight vi
   assert.equal(gate.nextZone, 'd1_haruka_platform')
   assert.ok(!gate.ride)
   const harukaOut = game.interact('d1_haruka_board')
+  assert.equal(harukaOut.nextZone, 'd1_osaka_b2')
+  assert.equal(game.interact('d1_osaka_umekita_exit').nextZone, 'd1_osaka_umeda')
   assert.equal(harukaOut.ride?.scene, 'city')
   assert.match(harukaOut.title, /18:46/)
   assert.equal(game.getState().clock, '19:33')

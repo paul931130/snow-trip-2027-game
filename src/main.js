@@ -78,6 +78,10 @@ function boot() {
     const climbed = state.completed.includes('d3_observatory_view')
     const next = state.objectives.find(o => !o.completed && !o.missed &&
       !(o.id === 'd3_coin_locker' && climbed))?.id ?? null
+    if (state.currentDay === 1) {
+      if (world.activeZone === 'd1_hearton_room' && next?.startsWith('d1_gear_')) return 'd1_leave_room'
+      if (world.activeZone === 'd1_uniqlo_store' && (next === 'd1_sleep_finish' || next === 'd1_hotel_hearton')) return 'd1_return_hotel'
+    }
     // 上車前要先領回行李，這一步不在目標清單裡
     return next === 'd3_bus_to_kanazawa' && state.luggageStored ? 'd3_coin_locker' : next
   }

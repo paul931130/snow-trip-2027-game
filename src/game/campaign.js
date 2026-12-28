@@ -34,7 +34,8 @@ export const DAYS = [null,
     objectives: [['d1_tpe_checkin', '桃園機場報到、託運行李'], ['d1_tpe_security', '通過安檢與證照查驗'],
       ['d1_tpe_gate_scan', '登機門掃描登機證'], ['d1_board_plane', '走空橋進 L2 艙門，入座 14A'], ['d1_kix_immigration', '關西機場入境審查'],
       ['d1_kix_baggage', '領取託運行李'], ['d1_kix_customs', '通過海關，前往到達大廳'],
-      ['d1_haruka_gate', '過 JR 改札下 4 番線月台'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
+      ['d1_haruka_gate', '過 JR 改札下 4 番線月台'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'],
+      ['d1_osaka_umekita_exit', '搭手扶梯過梅北地下口改札上 1F 西口'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
       ['d1_gear_thermal', '買發熱衣'], ['d1_gear_beanie', '買毛帽'], ['d1_gear_scarf_gloves', '買手套圍巾'],
       ['d1_gear_socks', '買羊毛襪'], ['d1_sleep_finish', '回房休息']] },
   { date: '1/9（六）', city: '高山', title: '味藏天國整理券＆飛驒之里點燈', start: '08:00', temperature: -2, weather: '雪',
@@ -77,11 +78,15 @@ const NEEDS = {
   d5_osaka_exit_gate: [['d5_thunderbird_train'], '先在敦賀轉乘雷鳥。'],
   d7_kix_gate_scan: [['d7_security_boarding'], '請先通過安檢與出境審查。'],
   d7_return_flight: [['d7_kix_gate_scan'], '進空橋前先在 Gate 22 掃描登機證。'],
-  d1_hotel_hearton: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去飯店。'],
-  d1_gear_thermal: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
-  d1_gear_beanie: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
-  d1_gear_scarf_gloves: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
-  d1_gear_socks: [['d1_haruka_board'], '先搭 HARUKA 到大阪，再去梅田採買。'],
+  d1_osaka_umekita_exit: [['d1_haruka_board'], '先搭 HARUKA 到大阪站。'],
+  d1_leave_room: [['d1_hotel_hearton'], '先到哈頓西梅田辦理入住。'],
+  d1_hotel_hearton: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
+  d1_go_uniqlo_street: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
+  d1_return_hotel: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
+  d1_gear_thermal: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
+  d1_gear_beanie: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
+  d1_gear_scarf_gloves: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
+  d1_gear_socks: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
   d1_sleep_finish: [['d1_haruka_board', 'd1_hotel_hearton'], '先到哈頓西梅田辦理入住，才有房間可以休息。'],
   d2_takayama_hotel: [['d2_hida_arrival'], '先在高山站下車。'],
   d2_sanmachi_stroll: [['d2_hida_arrival'], '先在高山站下車。'],
@@ -105,7 +110,8 @@ const NEEDS = {
 }
 // 陷阱過了這個階段就不再有意義。
 const EXPIRES = { d1_skip_airport: 'd1_kix_customs', d3_shuttle_bus: 'd3_observatory_view', d5_icoca_charger: 'd5_shinkansen_gate', d5_tsuruga_wrong_exit: 'd5_tsuruga_thunderbird', d1_wrong_train_trap: 'd1_haruka_gate', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
-const REPEATABLE = new Set(['d3_coin_locker', 'd5_icoca_charger', 'd6_kaiyukan_notice'])
+const REPEATABLE = new Set(['d1_leave_room', 'd1_go_uniqlo_street', 'd1_return_hotel',
+  'd3_coin_locker', 'd5_icoca_charger', 'd6_kaiyukan_notice'])
 
 const minutes = text => Number(text.slice(0, 2)) * 60 + Number(text.slice(3))
 const clockText = value => {
@@ -384,19 +390,36 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
       const late = closeStore()
       return toast(`搭上 ${departs} 的 HARUKA`, `${clockText(s.clock)} 抵達大阪站 B2 梅北地下月台，往 1F 西口。${late}`,
         late ? '店都要關了，先去飯店吧。' : s.clock >= minutes('20:00') ? 'UNIQLO 21:00 就打烊，動作要快！' : '先去飯店放行李，UNIQLO 21:00 打烊！', 'train', marked(id),
-        { nextZone: 'd1_osaka_umeda', ride: { label: `${departs} 關西空港 → ${clockText(s.clock)} 大阪駅 B2 梅北地下月台｜HARUKA 47 分鐘`, scene: 'city' } })
+        { nextZone: 'd1_osaka_b2', ride: { label: `${departs} 關西空港 → ${clockText(s.clock)} 大阪駅 B2 梅北地下月台｜HARUKA 47 分鐘`, scene: 'city' } })
     },
     d1_wrong_train_trap(id) {
       step(40, -12)
       complete(id)
       return fall('d1_wrong_train', '這是往難波的南海電鐵，發現後折返，多花了 40 分鐘。', '我們要找的是 JR 的 HARUKA 啦！')
     },
+    d1_osaka_umekita_exit(id) {
+      complete(id)
+      return toast('梅北地下口出站', '搭手扶梯上 1F 西口。', '過斑馬線就到哈頓西梅田了！',
+        'gate_open', marked(id, { open: true }), { nextZone: 'd1_osaka_umeda' })
+    },
     d1_hotel_hearton(id) {
       step(15, 5)
       s.luggageStored = true
       complete(id)
       const late = closeStore()
-      return toast('哈頓西梅田入住完成', '大行李放進房間，走路恢復正常速度。' + late, late ? '只好明天忍一下了……' : '輕鬆多了！去買發熱衣、毛帽、手套圍巾和羊毛襪吧。', 'chime', marked(id))
+      return toast('哈頓西梅田入住完成', '大行李放進房間，走路恢復正常速度。' + late, late ? '只好明天忍一下了……' : '輕鬆多了！去買發熱衣、毛帽、手套圍巾和羊毛襪吧。', 'chime', marked(id),
+        { nextZone: 'd1_hearton_room' })
+    },
+    d1_leave_room() {
+      return toast('前往 UNIQLO', '搭電梯下樓步行 5 分鐘抵達 UNIQLO 梅田旗艦店。', '', 'click', {}, { nextZone: 'd1_uniqlo_store' })
+    },
+    d1_go_uniqlo_street() {
+      return toast('前往 UNIQLO', '跨過大馬路走到 UNIQLO 梅田旗艦店（拖著行李走比較吃力！）。', '', 'click', {}, { nextZone: 'd1_uniqlo_store' })
+    },
+    d1_return_hotel() {
+      const checkedIn = did('d1_hotel_hearton')
+      return toast('返回哈頓西梅田', checkedIn ? '搭電梯回到雙人客房。' : '回到飯店門口，先去櫃檯辦理入住。', '', 'click', {},
+        { nextZone: checkedIn ? 'd1_hearton_room' : 'd1_osaka_umeda' })
     },
     d1_gear_thermal: gear('thermal', '發熱衣', 5000),
     d1_gear_beanie: gear('beanie', '毛帽', 3000),

@@ -7,7 +7,7 @@ import { DynamicSign, surface } from '../src/world/materials.js'
 import { checkout } from '../src/world/machines.js'
 
 const ids = [
-  'tpe_checkin tpe_security tpe_gate_scan skip_airport kix_immigration kix_baggage kix_customs board_plane haruka_gate haruka_board wrong_train_trap hotel_hearton gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
+  'tpe_checkin tpe_security tpe_gate_scan skip_airport kix_immigration kix_baggage kix_customs board_plane haruka_gate haruka_board osaka_umekita_exit wrong_train_trap hotel_hearton leave_room go_uniqlo_street return_hotel gear_thermal gear_beanie gear_scarf_gloves gear_socks sleep_finish',
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
   'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
@@ -85,7 +85,9 @@ for(const [i,row] of ids.entries()) test('Day '+(i+1)+' geometry, paths, animati
     const [x,y,z]=item.position
     assert.ok(item.mesh.isObject3D && w.group.getObjectById(item.mesh.id) && item.label)
     assert.ok(['transit','hotel','shop','kiosk','trap','sight','photo','gate'].includes(item.kind))
-    assert.ok(free(w,x,z),item.id)
+    // The sleep marker is on the bed edge. Check the player's standing position beside it.
+    const stand = item.id === 'd1_sleep_finish' ? findStandPoint(w,item) : {x,z}
+    assert.ok(stand && free(w,stand.x,stand.z),item.id)
     assert.ok(paths.some(([a,b])=>Math.hypot(a-x,b-z,w.getGroundHeight(a,b)+1.68-y)<item.radius*.6),item.id)
     item.setVisualState({completed:true,purchased:true,open:true})
   }
@@ -188,7 +190,7 @@ test('ambient patrols clear stand points and stop after disposal',()=>{
 })
 test('Day 1 opens at the Taoyuan entrance and walks through both airports',()=>{
   const w=buildDayWorld(1)
-  assert.deepEqual(w.zones.map(z=>z.id),['d1_tpe_hall','d1_tpe_flight','d1_kix_entry','d1_kix_arrival','d1_haruka_platform','d1_osaka_umeda'])
+  assert.deepEqual(w.zones.map(z=>z.id),['d1_tpe_hall','d1_tpe_flight','d1_kix_entry','d1_kix_arrival','d1_haruka_platform','d1_osaka_b2','d1_osaka_umeda','d1_hearton_room','d1_uniqlo_store'])
   assert.equal(w.activeZone,'d1_tpe_hall')
   assert.match(labels(w),/第一航廈/)
   assert.doesNotMatch(labels(w),/Gate B6/)
@@ -256,10 +258,11 @@ test('real-place links appear only near the confusing spots and never load by th
   w.dispose()
   for(let day=2;day<=7;day++) { const o=buildDayWorld(day); assert.equal(o.views.length,0); o.dispose() }
 })
-test('human proportions and indoor light stay inside the Kansai arrivals zone',()=>{
+test('realistic proportions stay in Kansai and indoor lighting includes the room and store',()=>{
   for(let day=1;day<=7;day++) {
     const w=buildDayWorld(day)
-    assert.deepEqual(w.zones.filter(z=>z.realistic||z.light).map(z=>z.id),day===1?['d1_kix_arrival']:[])
+    assert.deepEqual(w.zones.filter(z=>z.realistic).map(z=>z.id),day===1?['d1_kix_arrival']:[])
+    assert.deepEqual(w.zones.filter(z=>z.light).map(z=>z.id),day===1?['d1_kix_arrival','d1_hearton_room','d1_uniqlo_store']:[])
     if(day===1) {
       const hemi=w.group.children.find(o=>o.isHemisphereLight), sun=w.group.children.find(o=>o.isDirectionalLight)
       const read=()=>[hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity]
@@ -484,7 +487,7 @@ test('skies are dark only after sunset', () => {
     found.push(...w.zones.filter(z => dark(z.sky.background)).map(z => z.id))
     w.dispose()
   }
-  assert.deepEqual(found, ['d1_kix_arrival', 'd1_haruka_platform', 'd1_osaka_umeda', 'd2_hidanosato', 'd5_osaka_arrival', 'd7_return_cabin'])
+  assert.deepEqual(found, ['d1_kix_arrival', 'd1_haruka_platform', 'd1_osaka_b2', 'd1_osaka_umeda', 'd1_hearton_room', 'd1_uniqlo_store', 'd2_hidanosato', 'd5_osaka_arrival', 'd7_return_cabin'])
 })
 
 test('Umeda street has buildings on every side and none of them casts shadows', () => {
