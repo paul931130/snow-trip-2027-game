@@ -2,6 +2,7 @@ import * as T from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { applyPbrEnvironment, createBreathEmitter } from '../world/atmosphere.js'
 import { createResolutionGovernor } from './resolution.js'
@@ -232,13 +233,43 @@ export function createController(options) {
   const breath = createBreathEmitter()
   scene.add(breath.mesh)
 
-  // Subtle cinematic bloom on glowing lanterns, neon signs & train headlights
+  // 地面導引光點（7 顆柔和琥珀光球，引導走向下一個目標）
+  const guideGroup = new T.Group()
+  const guideGeo = new T.SphereGeometry(0.11, 10, 8)
+  const guideMat = new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.72, blending: T.AdditiveBlending, depthWrite: false })
+  const guideOrbs = Array.from({ length: 7 }, () => {
+    const m = new T.Mesh(guideGeo, guideMat)
+    m.visible = false
+    guideGroup.add(m)
+    return m
+  })
+  scene.add(guideGroup)
+
+  // 電影級後製：4. 自發光光暈 (UnrealBloom) -> 6. 最後一步調色 (Filmic Color Grading + 微暗角)
   let composer = null, bloomPass = null
   try {
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    bloomPass = new UnrealBloomPass(new T.Vector2(1280, 720), 0.2, 0.42, 0.88)
+    bloomPass = new UnrealBloomPass(new T.Vector2(1280, 720), 0.34, 0.5, 0.78)
     composer.addPass(bloomPass)
+    const gradePass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        varying vec2 vUv;
+        void main() {
+          vec4 c = texture2D(tDiffuse, vUv);
+          float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+          // 冷藍冬日暗部 + 暖琥珀高光電影調色
+          vec3 graded = mix(c.rgb * vec3(0.95, 0.98, 1.05), c.rgb * vec3(1.04, 1.01, 0.96), smoothstep(0.18, 0.78, luma));
+          graded = mix(vec3(luma), graded, 1.08);
+          float vig = 1.0 - smoothstep(0.56, 1.08, length(vUv - 0.5) * 1.38);
+          gl_FragColor = vec4(graded * mix(0.84, 1.0, vig), c.a);
+        }
+      `
+    })
+    composer.addPass(gradePass)
     composer.addPass(new OutputPass())
   } catch {
     composer = null
@@ -256,6 +287,48 @@ export function createController(options) {
   let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, lastStepCycle = 0, motion = 0
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
   let shadowAge = Infinity, shadowFrames = 0
+  let autoPath = null, autoIdx = 0
+
+  function computePath(toX, toZ) {
+    if (!world) return null
+    const CELL = 0.8
+    const sx = player.x, sz = player.z
+    const q = [{ x: sx, z: sz, prev: null }]
+    const seen = new Set(['0,0'])
+    let best = q[0], bestD = Math.hypot(toX - sx, toZ - sz)
+    for (let i = 0; i < q.length && i < 650; i++) {
+      const cur = q[i]
+      const d = Math.hypot(toX - cur.x, toZ - cur.z)
+      if (d < bestD) { bestD = d; best = cur }
+      if (d < 1.1) { best = cur; break }
+      const y = world.getGroundHeight(cur.x, cur.z)
+      const cx = Math.round((cur.x - sx) / CELL), cz = Math.round((cur.z - sz) / CELL)
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const key = `${cx + dx},${cz + dz}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        const nx = sx + (cx + dx) * CELL, nz = sz + (cz + dz) * CELL
+        if (isFree(world, nx, nz) && Math.abs(world.getGroundHeight(nx, nz) - y) <= MAX_STEP_UP) {
+          q.push({ x: nx, z: nz, prev: cur })
+        }
+      }
+    }
+    const pts = []
+    for (let p = best; p && p.prev; p = p.prev) pts.unshift({ x: p.x, z: p.z })
+    pts.push({ x: toX, z: toZ })
+    return pts
+  }
+
+  function stopAutoWalk() { autoPath = null; autoIdx = 0 }
+  function toggleAutoWalk() {
+    if (autoPath) { stopAutoWalk(); return false }
+    const item = targetId && world?.interactables.find(i => i.id === targetId && (!i.zoneId || i.zoneId === world.activeZone))
+    if (!item) return false
+    const dest = findStandPoint(world, item)
+    autoPath = computePath(dest.x, dest.z)
+    autoIdx = 0
+    return !!autoPath
+  }
 
   const locked = () => document.pointerLockElement === canvas
   const unlock = () => { if (locked()) document.exitPointerLock?.() }
@@ -396,9 +469,27 @@ export function createController(options) {
       forward = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') - stick.y
       side = down('KeyD') - down('KeyA') + stick.x
     }
+    const manualInput = Math.hypot(forward, side) > 0.08 || Math.abs(turnInput) > 0.08
+    if (manualInput && autoPath) stopAutoWalk()
+
+    if (enabled && autoPath && autoIdx < autoPath.length) {
+      const wp = autoPath[autoIdx]
+      const vx = wp.x - player.x, vz = wp.z - player.z
+      const dist = Math.hypot(vx, vz)
+      if (dist < 0.65) {
+        autoIdx++
+        if (autoIdx >= autoPath.length) stopAutoWalk()
+      } else {
+        const wantYaw = Math.atan2(-vx, -vz)
+        yaw = wrap(yaw + wrap(wantYaw - yaw) * (1 - Math.exp(-8 * dt)))
+        forward = 1
+        side = 0
+      }
+    }
+
     const length = Math.max(1, Math.hypot(forward, side))
     const stickMag = Math.hypot(stick.x, stick.y)
-    const baseSpeed = down('ShiftLeft', 'ShiftRight') ? RUN : stickMag > 0.72 ? TOUCH_JOG : WALK
+    const baseSpeed = down('ShiftLeft', 'ShiftRight') ? RUN : (stickMag > 0.72 || autoPath) ? TOUCH_JOG : WALK
     const speed = baseSpeed *
       (options.getSpeedMultiplier?.({ onSlope }) ?? 1) / length
     const s = Math.sin(yaw), c = Math.cos(yaw)
@@ -485,6 +576,24 @@ export function createController(options) {
     placeCamera()
     const coldBreath = !reducedMotion && enabled && (activeZone ? (activeZone.snowy && !activeZone.indoor) : (world.day >= 2 && world.day <= 4))
     breath.update(dt, camera, coldBreath)
+    // 地面導引光點：平滑沿路引導至下一個目標
+    const targetItem = enabled && targetId ? world.interactables.find(i => i.id === targetId && (!i.zoneId || i.zoneId === world.activeZone)) : null
+    const targetDist = targetItem ? Math.hypot(targetItem.position[0] - player.x, targetItem.position[2] - player.z) : 0
+    if (targetItem && targetDist > 3.2) {
+      const [tx, , tz] = targetItem.position
+      for (let i = 0; i < guideOrbs.length; i++) {
+        const f = ((i + (elapsed * 0.55) % 1) / guideOrbs.length)
+        const d = Math.min(targetDist - 1.2, 1.8 + f * Math.min(targetDist - 2.6, 16))
+        const gx = player.x + ((tx - player.x) / targetDist) * d
+        const gz = player.z + ((tz - player.z) / targetDist) * d
+        const gy = world.getGroundHeight(gx, gz) + 0.22 + Math.sin(elapsed * 3.5 + i) * 0.05
+        guideOrbs[i].position.set(gx, gy, gz)
+        guideOrbs[i].scale.setScalar(0.8 + (1 - f) * 0.45)
+        guideOrbs[i].visible = true
+      }
+    } else {
+      for (const orb of guideOrbs) orb.visible = false
+    }
     nearby = nearestInteractable(world, player, yaw)
     report()
     shadowAge += dt
@@ -572,7 +681,13 @@ export function createController(options) {
       velocity.x = velocity.z = turn = 0
       unlock()
     },
-    setTarget(id) { targetId = id },
+    setTarget(id) {
+      if (targetId !== id) stopAutoWalk()
+      targetId = id
+    },
+    toggleAutoWalk,
+    stopAutoWalk,
+    isAutoWalking: () => !!autoPath,
     setPose,
     goToZone,
     moveNear(id) {
@@ -590,9 +705,12 @@ export function createController(options) {
     getView: () => world ? nearestView(world, player) : null,
     capture({ width = 960 } = {}) {
       const wasBreath = breath.mesh.visible
+      const wasGuides = guideGroup.visible
       breath.mesh.visible = false
+      guideGroup.visible = false
       renderFrame()
       breath.mesh.visible = wasBreath
+      guideGroup.visible = wasGuides
       if (canvas.width <= width) return canvas.toDataURL('image/jpeg', 0.85)
       const small = document.createElement('canvas')
       small.width = width
@@ -615,6 +733,8 @@ export function createController(options) {
       clearInput()
       unlock()
       breath.dispose()
+      guideGeo.dispose()
+      guideMat.dispose()
       composer?.dispose?.()
       envTarget?.dispose?.()
       renderer.dispose()

@@ -21,6 +21,9 @@ const RECIPES = {
   scan: { tones: [[1568, 0, .08, 'sine', .18], [2093, .16, .13, 'sine', .18]] },
   step_snow: { noise: [[1650, 0, .065, .085], [920, .02, .055, .07]] },
   step_tile: { tones: [[165, 0, .035, 'triangle', .05, 95]], noise: [[2400, 0, .03, .045]] },
+  // 機場登機門廣播提示音（叮咚叮咚）與 JR 發車旋律
+  airport_chime: { tones: [[659, 0, .28, 'sine', .18], [523, .26, .28, 'sine', .18], [784, .54, .32, 'sine', .18], [1047, .82, .55, 'sine', .2]] },
+  jr_melody: { tones: [[523, 0, .14, 'triangle', .16], [659, .14, .14, 'triangle', .16], [784, .28, .14, 'triangle', .16], [1047, .42, .22, 'triangle', .18], [880, .64, .16, 'triangle', .16], [1047, .8, .42, 'sine', .2]] },
   fanfare: { tones: [[523, 0, .16, 'triangle', .22], [523, .17, .1, 'triangle', .2], [659, .28, .16, 'triangle', .22], [784, .45, .18, 'triangle', .23], [1047, .64, .75, 'triangle', .25], [659, .64, .75, 'sine', .13]] }
 }
 export const SOUND_NAMES = Object.keys(RECIPES)
@@ -85,8 +88,48 @@ export function playSound(name) {
   } catch { return false }
 }
 
+let ambient = null
+let ambientMode = 'off'
+
+/** 柔和雪地微風／車站低頻環境音，完全遵從靜音開關且不需外部音檔。 */
+export function setAmbience(mode = 'off') {
+  ambientMode = mode
+  try {
+    if (ambient) {
+      ambient.source.stop()
+      ambient.source.disconnect()
+      ambient.filter.disconnect()
+      ambient.gain.disconnect()
+      ambient = null
+    }
+    if (mode === 'off' || muted) return
+    const ctx = audio()
+    if (!ctx) return
+    if (ctx.state === 'suspended') ctx.resume()?.catch?.(() => {})
+    const length = ctx.sampleRate * 3
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = mode === 'snow' ? 420 : 260
+    const gain = ctx.createGain()
+    gain.gain.value = mode === 'snow' ? 0.032 : 0.018
+    source.connect(filter)
+    filter.connect(gain)
+    gain.connect(master)
+    source.start()
+    ambient = { source, filter, gain }
+  } catch { ambient = null }
+}
+
 export function setMuted(value) {
   muted = !!value
   if (master) master.gain.value = muted ? 0 : VOLUME
+  if (muted && ambient) setAmbience('off')
+  else if (!muted && ambientMode !== 'off') setAmbience(ambientMode)
 }
 export const isMuted = () => muted

@@ -1,6 +1,6 @@
 import { sanmachi, winterStreet, mountainVillage, frozenPond, winterHouse, takayamaHills, snowyStreets, bonfire, weathered } from '../takayama.js'
 import * as T from 'three'
-import { ball, box, glow, rod } from '../materials.js'
+import { ball, box, glow, rod, volumetricCone } from '../materials.js'
 import { vehicle, sign, machine, machiya, gassho } from '../landmarks.js'
 import { stall, stop } from '../shops.js'
 
@@ -153,6 +153,10 @@ export default function day2({world,group,ticks,zone,npc}) {
       light.position.set(s*(x===12.5?6.4:-5.4),.4,x===12.5?1.6:4.6)
       light.target.position.set(0,4.2,0)
       house.add(light,light.target)
+      // 雪夜點燈體積光柱
+      const beam=volumetricCone(0xffc980,2.8,6.8,.13)
+      beam.position.set(light.position.x,5.2,light.position.z)
+      house.add(beam)
     }
     for(let i=0;i<8;i++) night.solid(s*6,-5-i*1.9,.46,.46,'')
     const fire=bonfire()
@@ -171,6 +175,12 @@ export default function day2({world,group,ticks,zone,npc}) {
   rod(taxi,0x32333d,[1.08,0,.03],[1.08,2.71,.03],.042)
   taxi.add(new T.PointLight(0xffcc86,5,5))
   taxi.children.at(-1).position.set(0,1.7,1.7)
+  for(const s of [-.65,.65]){
+    const headBeam=volumetricCone(0xfff1c4,1.15,4.8,.15)
+    headBeam.position.set(s,.68,-2.55)
+    headBeam.rotation.x=-Math.PI/2
+    taxi.add(headBeam)
+  }
   grill(taxi,.65,.2,-2.5)
   night.mark('d2_taxi_return','計程車招呼站（19:50 後備案）','transit',taxi,3,-34)
 }

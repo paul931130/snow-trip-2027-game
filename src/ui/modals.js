@@ -131,7 +131,18 @@ export function renderDayReport(root, { report, message, say, mateName, labels, 
       h('p', {}, `${report.date}　${report.title}`), h('p', { class: 'score' }, `${report.score} 分，${report.clock} 結束`)), stamp(report.grade)),
     h('div', { class: 'modal-message' }, lines(message)),
     says(mateName, say),
-    photo && h('figure', { class: 'print print--small' }, h('img', { src: photo, alt: '兼六園雙人照' })),
+    cards.length ? h('section', { class: 'album' },
+      h('h3', {}, `📸 7 日旅行紀念相簿（${cards.length} 張）`),
+      h('div', { class: 'album-grid' }, cards.map((c, idx) =>
+        h('figure', { class: 'print print--album' },
+          h('img', { src: c.img, alt: c.spot }),
+          h('figcaption', {}, `Day ${c.day} · ${c.spot}`),
+          h('button', { type: 'button', class: 'secondary', onclick: () => {
+            const a = document.createElement('a')
+            a.href = c.img
+            a.download = `snow-trip-day${c.day}-${idx + 1}.jpg`
+            a.click()
+          } }, '下載'))))) : null,
     realityChecks(report),
     pitfallList('踩到的雷', report.pitfalls, 'hit'),
     report.skipped.length ? h('section', { class: 'pitfalls pitfalls--skipped' }, h('h3', {}, `沒完成的行程（${report.skipped.length}）`),
@@ -141,9 +152,13 @@ export function renderDayReport(root, { report, message, say, mateName, labels, 
       h('button', { type: 'button', class: 'secondary', onclick: onReplay }, '重玩本關'))))
 }
 
-export function renderTripReport(root, { report, message, mateName, say, photo, onRestart, onReplay, onPending }) {
+export function renderTripReport(root, { report, message, mateName, say, photo, album = [], onRestart, onReplay, onPending }) {
   const played = report.days.filter(d => d.grade)
   const whole = played.length === 7
+  const cards = [
+    ...(photo ? [{ day: 4, spot: '兼六園唐崎松雪吊雙人合照', img: photo }] : []),
+    ...album
+  ]
   root.className = 'modal--report modal--trip'
   root.replaceChildren(h('div', {},
     h('div', { class: 'report-head' }, h('div', {}, heading(whole ? '7 日行前彩排成績單' : '回程日排練成績單'),
@@ -152,7 +167,18 @@ export function renderTripReport(root, { report, message, mateName, say, photo, 
     says(mateName, say),
     h('ol', { class: 'trip-days' }, report.days.map(d => h('li', { class: d.grade ? '' : 'is-unplayed' },
       h('span', {}, d.date), h('b', {}, d.grade ?? '–'), h('small', {}, d.grade ? `${d.score} 分` : '沒排練')))),
-    photo && h('figure', { class: 'print print--small' }, h('img', { src: photo, alt: '兼六園雙人照' })),
+    cards.length ? h('section', { class: 'album' },
+      h('h3', {}, `📸 7 日旅行紀念相簿（${cards.length} 張）`),
+      h('div', { class: 'album-grid' }, cards.map((c, idx) =>
+        h('figure', { class: 'print print--album' },
+          h('img', { src: c.img, alt: c.spot }),
+          h('figcaption', {}, `Day ${c.day} · ${c.spot}`),
+          h('button', { type: 'button', class: 'secondary', onclick: () => {
+            const a = document.createElement('a')
+            a.href = c.img
+            a.download = `snow-trip-day${c.day}-${idx + 1}.jpg`
+            a.click()
+          } }, '下載'))))) : null,
     realityChecks(report),
     pitfallList('踩到的雷，出發前先補強', report.pitfalls, 'hit'),
     avoidedList(report.avoided),

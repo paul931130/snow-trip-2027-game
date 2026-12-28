@@ -3,7 +3,7 @@ import { createRitualOverlay, ritualFor } from './ui/ritual.js'
 import { buildDayWorld, createCompanion } from './world/index.js'
 import { createCampaign } from './game/campaign.js'
 import { createPendingStore } from './game/pendingStore.js'
-import { playSound as playAudio, setMuted, isMuted } from './game/audio.js'
+import { playSound as playAudio, setMuted, isMuted, setAmbience } from './game/audio.js'
 import { createController } from './game/controller.js'
 import { $, h, download } from './ui/dom.js'
 import { renderDayPicker, markCurrentDay, renderHud, createFrameHud, toast, clearToasts, playCurtain } from './ui/hud.js'
@@ -42,6 +42,7 @@ function boot() {
   let onTitle = true
   let engineModal = null // 引擎正在等待選擇的 modal id；其他視窗只是展示
   let previews = null, photo = null
+  const album = []
   let ending = null // 最近一次結算，關掉視窗後還能再打開
 
   const controller = createController({
@@ -110,6 +111,7 @@ function boot() {
     // 帶著足夠餘額進 Day 5 時，儲值目標一開始就是完成
     for (const id of state.completed) applyVisuals({ [id]: { completed: true } })
     sync()
+    setAmbience(state.currentDay >= 2 && state.currentDay <= 4 ? 'snow' : 'station')
     if (curtain) playCurtain(state)
   }
   function leaveTitle() {
@@ -255,12 +257,34 @@ function boot() {
     toast({ ...outcome, tone: outcome.pitfall ? 'danger' : outcome.error || outcome.sound === 'warning' ? 'warn' : outcome.sound === 'click' ? 'info' : 'good' })
   }
   function showEnding() {
-    const common = { message: ending.message, say: ending.companionSay, mateName: mateName(), photo, onReplay: replayDay }
+    const common = { message: ending.message, say: ending.companionSay, mateName: mateName(), photo, album, onReplay: replayDay }
     if (ending.type === 'tripComplete') {
       renderTripReport(modal, { ...common, report: campaign.getTripReport(), onRestart: startCampaign, onPending: openPendingDrawer })
     } else renderDayReport(modal, { ...common, photo: state.currentDay === 4 ? photo : null, report: ending.report, labels: Object.fromEntries(state.objectives.map(o => [o.id, o.label])),
       nextLabel: '前往下一天 →', onNext: nextDay })
     open(modal)
+  }
+
+  function snapPostcard() {
+    if (onTitle || riding || dialogs.some(d => d.open)) return
+    playSound('shutter')
+    const img = controller.capture({ width: 640 })
+    const spot = world?.getZone?.(world.activeZone)?.title?.split('→')[0]?.trim() || state.city
+    album.push({ day: state.currentDay, date: state.date, spot, img })
+    if (album.length > 12) album.shift()
+    const flash = document.createElement('div')
+    flash.style.cssText = 'position:fixed;inset:0;z-index:9996;background:#fff;opacity:.75;pointer-events:none;transition:opacity .32s ease'
+    document.body.append(flash)
+    requestAnimationFrame(() => { flash.style.opacity = '0' })
+    setTimeout(() => flash.remove(), 340)
+    toast({ title: `📸 明信片已收入相簿（第 ${album.length} 張）`, message: `Day ${state.currentDay} · ${spot}（Day 7 總體檢報告可一次查看下載）`, tone: 'good' })
+  }
+
+  function toggleAuto() {
+    if (onTitle || riding || dialogs.some(d => d.open)) return
+    const active = controller.toggleAutoWalk()
+    $('#compass')?.classList.toggle('is-auto', active)
+    if (active) playSound('click')
   }
 
   // ---------- 操作 ----------
@@ -352,6 +376,8 @@ function boot() {
       event.preventDefault()
       $('#objectives').open = !$('#objectives').open
     } else if (event.code === 'KeyV') { event.preventDefault(); openRealView()
+    } else if (event.code === 'KeyG') { event.preventDefault(); toggleAuto()
+    } else if (event.code === 'KeyP') { event.preventDefault(); snapPostcard()
     } else if (event.code === 'KeyE') { event.preventDefault(); interact() }
     else if (event.code === 'Space' && !event.target.closest?.('button, summary')) { event.preventDefault(); interact() }
   })
@@ -374,6 +400,8 @@ function boot() {
   on('#settings [data-close]', () => settings.close())
   on('#btn-edit-pending', openPendingDrawer)
   on('#btn-days', openDays)
+  on('#btn-snap', snapPostcard)
+  on('#compass', toggleAuto)
   $('#settings-sound').addEventListener('change', event => {
     setMuted(!event.target.checked)
     save(MUTE_KEY, isMuted())

@@ -31,6 +31,7 @@
       </dl>
       <span class="luggage" id="hud-luggage"></span>
       <nav class="tools" aria-label="遊戲選單">
+        <button type="button" id="btn-snap" class="tool" title="拍一張旅行明信片留念 (P)">📷</button>
         <button type="button" id="btn-days" class="tool">選關 <kbd>M</kbd></button>
         <button type="button" id="btn-settings" class="tool">⚙ 設定</button>
       </nav>
@@ -47,7 +48,7 @@
     <div id="waypoint" aria-hidden="true" hidden><span></span></div>
     <button type="button" id="prompt" hidden></button>
     <div id="bubble" role="status" hidden><b></b><p></p></div>
-    <div id="compass" class="glass" hidden><i aria-hidden="true"></i><span id="compass-label"></span><output id="compass-distance"></output></div>
+    <button type="button" id="compass" class="glass" hidden title="點擊自動走到下一個目標 (G)"><i aria-hidden="true"></i><span id="compass-label"></span><output id="compass-distance"></output><em class="compass-auto">🚶 自動走</em></button>
     <button type="button" id="btn-view" class="glass" hidden>📷 看實景<span id="btn-view-title"></span><kbd>V</kbd></button>
     <button type="button" id="btn-report" class="primary" hidden>看今天的結算</button>
     <div id="joystick" aria-hidden="true"><div class="stick-knob"></div></div>

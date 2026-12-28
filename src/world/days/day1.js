@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, rod, glow, surface } from '../materials.js'
+import { box, rod, glow, surface, volumetricCone } from '../materials.js'
 import { sign, vendingMachine, streetLamp, vehicle } from '../landmarks.js'
 import { benchRow } from '../kansaiProps.js'
 import { bake } from '../fitout.js'
@@ -88,15 +88,23 @@ export default function day1(ctx) {
     sky:{background:0x101833,fogColor:0x1e294d,fogNear:22,fogFar:88}})
   const {group,put,mark,npc,banner}=city
   banner('JR大阪駅 B2梅北→1F西口（KITTE大阪横・徒歩3分）',0,12,3.7,0x154493,-6,14)
-  const asphalt=new T.MeshStandardMaterial({color:0x242937,roughness:.16,metalness:.38})
+  // PBR 顆粒濕潤柏油路＋雨夜霓虹倒影光帶
+  const asphalt=surface('asphalt',10,10)
   box(group,asphalt,3,.01,-7,43,.02,7)
   box(group,asphalt,2,.008,-27,6,.02,33)
+  const puddleMat=(col)=>new T.MeshBasicMaterial({color:col,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false})
+  box(group,puddleMat(0xff5268),13,.022,-11,6.5,.01,1.6)
+  box(group,puddleMat(0xffc76e),-8,.022,-11,6.2,.01,1.5)
+  box(group,puddleMat(0x56c8ff),2,.022,-7.2,12,.01,1.4)
   for(let i=0;i<10;i++){
     box(group,0xfafafa,-6,.03,-4-i*.65,5,.015,.34)
     box(group,0xfafafa,-.7+i*.59,.03,-13,.31,.015,4)
   }
   for(const x of [-13,-2,6,20]){
     put(streetLamp(),x,-3,.5,.5)
+    const cone=volumetricCone(0xffd79a,2.1,5.2,.14)
+    cone.position.set(x,4.9,-3)
+    group.add(cone)
     put(vendingMachine(),x,-15,1.5,.9)
   }
   buildUmedaSurroundings(city)

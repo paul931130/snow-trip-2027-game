@@ -92,8 +92,25 @@ export function createSkyBackdrop(preset = 'alps-snow', radius = 64) {
       cap.name = `alps-cap-${i}`
       g.add(cap)
     }
+    // Instanced distant alpine pine forest ring (180 trees in 1 draw call)
+    const pineGeo = new T.ConeGeometry(1.7, 7.5, 6)
+    const pineMat = new T.MeshStandardMaterial({ color: isNight ? 0x152236 : 0x355163, roughness: 0.92 })
+    const pines = new T.InstancedMesh(pineGeo, pineMat, 180)
+    const dummy = new T.Object3D()
+    for (let i = 0; i < 180; i++) {
+      const a = (i / 180) * Math.PI * 2 + (i % 5) * 0.013
+      const dist = radius - 8 + (i % 7) * 2.6
+      const s = 0.72 + ((i * 19) % 10) * 0.08
+      dummy.position.set(Math.cos(a) * dist, 3.2 * s - 1, Math.sin(a) * dist)
+      dummy.scale.set(s, s * (0.9 + (i % 3) * 0.14), s)
+      dummy.rotation.y = a
+      dummy.updateMatrix()
+      pines.setMatrixAt(i, dummy.matrix)
+    }
+    pines.name = 'instanced-alpine-forest'
+    g.add(pines)
   } else if (isCity) {
-    // 360° Osaka Umeda / Bay skyline; every tower shares one mesh, windows are part of the wall
+    // 360° Osaka Umeda / Bay skyline; dense outer instanced towers + detailed inner facades
     const towers = []
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2, dist = radius + (i % 2) * 8, w = 7 + (i % 3) * 2.6
@@ -101,6 +118,30 @@ export function createSkyBackdrop(preset = 'alps-snow', radius = 64) {
         h: 18 + ((i * 13) % 18) * 1.6, turn: -a - Math.PI / 2, sides: 'swe' })
     }
     g.add(isNight ? facades('office', towers, { dim: .62, fog: false }) : facades('day', towers))
+    // 140 instanced outer metropolis skyline towers in 1 draw call
+    const cityGeo = new T.BoxGeometry(1, 1, 1)
+    const cityMat = new T.MeshStandardMaterial({
+      color: isNight ? 0x141d36 : 0x6f85a0,
+      emissive: isNight ? 0x263b6b : 0x000000,
+      emissiveIntensity: isNight ? 0.35 : 0,
+      roughness: 0.72,
+      fog: false
+    })
+    const cityInst = new T.InstancedMesh(cityGeo, cityMat, 140)
+    const dummy = new T.Object3D()
+    for (let i = 0; i < 140; i++) {
+      const a = (i / 140) * Math.PI * 2
+      const dist = radius + 16 + (i % 6) * 6.5
+      const w = 4.5 + (i % 5) * 2.1
+      const h = 16 + ((i * 23) % 34) * 1.4
+      dummy.position.set(Math.cos(a) * dist, h * 0.5 - 2, Math.sin(a) * dist)
+      dummy.scale.set(w, h, w)
+      dummy.rotation.y = a
+      dummy.updateMatrix()
+      cityInst.setMatrixAt(i, dummy.matrix)
+    }
+    cityInst.name = 'instanced-city-skyline'
+    g.add(cityInst)
   } else if (isFlight) {
     // High-altitude cloud horizon ring at 10,000m
     const cloudMat = new T.MeshStandardMaterial({

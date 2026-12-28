@@ -34,7 +34,7 @@ export function rod(p,m,a,b,r){
  mesh.scale.set(r,dir.length(),r)
  mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return mesh
 }
-const palette={cedar:0x4c3028,lattice:0x8c3924,thatch:0xa17a49,tenji:0xfcc233,stone:0x909599,cobbles:0xdde7ef,ice:0x6fa7bf,terrazzo:0xd4d3cb,snow:0xf0f7ff,metal:0xbccad5,neon:0x29dfff,
+const palette={cedar:0x4c3028,lattice:0x8c3924,thatch:0xa17a49,tenji:0xfcc233,stone:0x909599,cobbles:0xdde7ef,ice:0x6fa7bf,terrazzo:0xd4d3cb,snow:0xf0f7ff,metal:0xbccad5,neon:0x29dfff,asphalt:0x232936,
  // 關西機場 T1 與關西空港站（依現場照片調色）
  arrivaltile:0x85827a,stationtile:0x7f766a,terracotta:0x92594b,greypanel:0x85827d,ribbed:0x5c5d5f}
 // 磚縫／板縫的格子：[寬, 高, 縫寬, 縫色, 每格明暗差]
@@ -81,6 +81,10 @@ export function surface(type,rx=1,ry=1){
  }
  }else if(type==='ice'){
  for(let i=0;i<850;i++)rect(rand()<.5?'#e5fcff44':'#21476922',rand()*512,rand()*512,rand()*90,rand()*3)
+ }else if(type==='asphalt'){
+ // PBR 柏油顆粒＋雨後濕潤積水斑塊
+ for(let i=0;i<5500;i++)dot(rand()*512,rand()*512,rand()*2.1,rand()<.45?'#46506636':'#0c101855')
+ for(let i=0;i<26;i++)dot(rand()*512,rand()*512,24+rand()*58,'#151c2944')
  }else if(type==='neon'){
  c.shadowColor='white';c.shadowBlur=32;c.lineWidth=14;c.strokeStyle='white';c.strokeRect(16,16,480,480)
  }
@@ -89,9 +93,10 @@ export function surface(type,rx=1,ry=1){
  for(let i=0;i<9000;i++)dot(rand()*512,rand()*512,rand()*(type==='terrazzo'?4:1.6),fine?(rand()<.5?'#ffffff0c':'#00000010'):rand()<.5?'#ffffff38':type==='stone'?'#11213466':'#15213d14')
  })
  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(rx,ry)
- const m=new T.MeshStandardMaterial({map,color:typeof document==='undefined'?color:0xffffff,roughness:({ice:.12,metal:.3,terrazzo:.38,arrivaltile:.3,stationtile:.44,greypanel:.5})[type]??.84,metalness:type==='metal'?.54:type==='ice'?.22:0})
- if(type==='neon'){m.emissive.set(color);m.emissiveMap=map}
- if(['stone','cedar','thatch','tenji','cobbles'].includes(type)){m.bumpMap=map;m.bumpScale=.025}
+ const m=new T.MeshStandardMaterial({map,color:typeof document==='undefined'?color:0xffffff,roughness:({ice:.1,asphalt:.18,metal:.26,terrazzo:.36,arrivaltile:.3,stationtile:.44,greypanel:.5})[type]??.84,metalness:type==='metal'?.62:type==='asphalt'?.44:type==='ice'?.28:0})
+ if(type==='neon'){m.emissive.set(color);m.emissiveMap=map;m.emissiveIntensity=1.25}
+ if(['stone','cedar','thatch','tenji','cobbles','asphalt','metal','snow'].includes(type)){m.bumpMap=map;m.bumpScale=type==='asphalt'?.035:type==='metal'?.014:.025}
+ if(type==='asphalt'||type==='ice') m.roughnessMap=map
  m.name=type
  library?.set(key,m)
  return m
@@ -106,6 +111,22 @@ export function softMap(){
    c.fillStyle=fade
    c.fillRect(0,0,128,128)
  })
+}
+/** 柔邊體積光柱（Volumetric Light Cone）：加法混合、無深度寫入，適用於雪霧街燈、點燈投射燈與車燈。 */
+export function volumetricCone(color=0xffd28a,radius=2.2,height=6.5,opacity=.16){
+ const map=paint(64,128,c=>{
+   const g=c.createLinearGradient(0,0,0,128)
+   g.addColorStop(0,'rgba(255,255,255,0.92)')
+   g.addColorStop(.38,'rgba(255,255,255,0.34)')
+   g.addColorStop(1,'rgba(255,255,255,0)')
+   c.fillStyle=g;c.fillRect(0,0,64,128)
+ })
+ const geo=new T.ConeGeometry(radius,height,18,1,true)
+ geo.translate(0,-height/2,0)
+ const mat=new T.MeshBasicMaterial({color,map,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
+ const mesh=new T.Mesh(geo,mat)
+ mesh.name='volumetric-cone'
+ return mesh
 }
 export class DynamicSign extends T.Group{
  constructor(text,w=3,h=.7,bg=0x123456,fg=0xfff6dc){

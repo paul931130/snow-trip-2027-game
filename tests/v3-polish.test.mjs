@@ -128,4 +128,6 @@ test('v3.0 Atmosphere: createSkyBackdrop includes gradient sky dome with vertex 
     assert.ok(dome, `sky-dome missing for ${preset}`)
     assert.ok(dome.geometry.attributes.color, `sky-dome should have vertex colors for ${preset}`)
   }
+  assert.ok(createSkyBackdrop('alps-snow', 64).getObjectByName('instanced-alpine-forest'))
+  assert.ok(createSkyBackdrop('osaka-night', 64).getObjectByName('instanced-city-skyline'))
 })
