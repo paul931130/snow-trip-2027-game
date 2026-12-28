@@ -1,6 +1,7 @@
+import { sanmachi, winterStreet, mountainVillage, frozenPond, winterHouse } from '../takayama.js'
 import * as T from 'three'
 import { ball, box, glow, rod } from '../materials.js'
-import { vehicle, sign, machine, machiya, gassho, pond } from '../landmarks.js'
+import { vehicle, sign, machine, machiya, gassho } from '../landmarks.js'
 import { stall, stop } from '../shops.js'
 
 function snowLamp() {
@@ -54,7 +55,8 @@ export default function day2({group,ticks,zone,npc}) {
 
   const town=zone({
     id:'d2_takayama_town',title:'高山站前 → 鍛冶橋（宮川） → 三町古街 → 味藏天國',
-    index:1,minX:-18,maxX:22,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:true,backdrop:'alps-snow'
+    index:1,minX:-18,maxX:22,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:true,backdrop:'alps-snow',
+    sky:{background:0xb9ccdf,fogColor:0xcbd6e3}
   })
   const g=town.group
   // Keep snow and patrols in world space with the day-level animation actors.
@@ -83,9 +85,10 @@ export default function day2({group,ticks,zone,npc}) {
   const streets=[['飛驒地酒','味噌藏','手燒煎餅'],['茶寮','酒蔵','飛驒牛']]
   streets.forEach((row,i)=>row.forEach((text,j)=>{
     const x=i?19:8.7, z=-20-j*6.34
-    const storefront=town.put(machiya(text),x,z,5.08,6.1,i?-Math.PI/2:Math.PI/2)
+    const storefront=town.put(sanmachi(text,i*3+j),x,z,5.08,6.1,i?-Math.PI/2:Math.PI/2)
     if(!i && !j) town.mark('d2_sanmachi_stroll','三町老街散步','sight',storefront,13.5,z)
   }))
+  winterStreet(g)
   const sushi=town.side(stall('snack'),18,-12,4,2)
   sign(sushi,'飛驒牛にぎり',0,2.6,1,3,.48,0x722722)
   grill(sushi,0,1.1,1.12)
@@ -120,21 +123,18 @@ export default function day2({group,ticks,zone,npc}) {
     sky:{background:0x131b36,fogColor:0x222c4f,fogNear:16,fogFar:74}
   })
   night.banner('飛驒之里　點燈　17:30 – 20:30',0,6.83,3.53,0x242647,0,9)
-  for(let i=0;i<25;i++){
-    const angle=i*Math.PI*2/25
-    ball(night.group,0x394865,26*Math.cos(angle),0,-17+35*Math.sin(angle),8,8+4*Math.sin(i*4),9)
-  }
-  const ice=night.put(pond(5.5,7),0,-13,11,14)
+  mountainVillage(night.group)
+  const ice=night.put(frozenPond(),0,-13,11,14)
   night.mark('d2_hidanosato_lightup','飛驒之里・夜間點燈','sight',ice,0,-4)
   for(const s of [-1,1]){
     for(const [x,z] of [[12,-8],[9,-23]]){
-      const house=night.put(gassho(true),s*x,z,8,8,-s*.49)
+      const house=night.put(winterHouse(gassho(true),s,x),s*x,z,8,8,-s*(x===9 ? .31 : .79))
       const light=new T.SpotLight(0xffbe74,48,14,.72,.65)
       light.position.set(0,.4,5)
       light.target.position.set(0,3,0)
       house.add(light,light.target)
     }
-    for(let i=0;i<8;i++) night.put(snowLamp(),s*6,-5-i*1.9,.46,.46)
+    for(let i=0;i<8;i++) night.solid(s*6,-5-i*1.9,.46,.46,'')
     box(night.group,0x4a3840,s*11,1,-29,16,2,.4)
     night.solid(s*11,-29,16,.4,'村塀')
   }
