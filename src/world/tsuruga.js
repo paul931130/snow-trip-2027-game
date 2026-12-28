@@ -157,13 +157,13 @@ export function stationHall({group,solid},tsuruga) {
       block(0x799ca8,i*2.16,2.4,-31.66,1.91,3.32,.08)
       block(cream,i*2.16,2.85,-31.59,2.1,.09,.06)
     }
-    for(const x of [-3.9,3.9]) block(ink,x,5.29,-10.08,.06,1.6,.06)
+    for(const x of [-3.9,3.9]) block(ink,x,5.58,-10.08,.06,2.1,.06)
     for(const s of [-1,1]) {
       const color=s<0?0x126055:0xe2ab31
       for(let j=0;j<6;j++) {
         const x=s*(.85+j*.6),z=-5-j*1.65
         block(color,x,.004,z,1,.006,1.77,0,-s*.35)
-        for(const dx of [-1,1]) block(cream,x+dx*.14,.01,z,.43,.005,.085,0,s*.35-dx*.75)
+        for(const dx of [-1,1]) block(cream,x+dx*.14,.01,z,.43,.005,.085,0,-s*.35-dx*.75)
       }
     }
   } else {
@@ -172,7 +172,7 @@ export function stationHall({group,solid},tsuruga) {
       block(0x384450,i*.84,5.1,mid,.15,.18,depth)
       if(i%3===0) block(0xfff6cd,i*.84,4.69,mid,.27,.08,depth)
     }
-    sign(group,'↑  中央口    Central Exit',-.5,2.88,-12,4.8,.72,0xffc337,ink)
+    sign(group,'↑  中央口    Central Exit',-.9,2.88,-12,3.7,.72,0xffc337,ink)
     for(const s of [-1,1]) {
       block(ink,s*10,3.46,-12,8,.91,.56)
       for(let i=0;i<8;i++) {
