@@ -58,7 +58,9 @@ function reflect(group, mesh, count) {
   const flip = new T.Group()
   flip.name = '地面倒影'
   flip.scale.y = -1
-  const ghost = new T.InstancedMesh(mesh.geometry, new T.MeshBasicMaterial({ color: new T.Color().setScalar(.5), toneMapped: false, transparent: true }), count)
+  const face = mesh.geometry.clone()
+  face.setIndex([...face.index.array.slice(18, 24)]) // 倒影只看得到燈具底面
+  const ghost = new T.InstancedMesh(face, new T.MeshBasicMaterial({ color: new T.Color().setScalar(.5), toneMapped: false, transparent: true }), count)
   ghost.name = '地面倒影燈光'
   ghost.instanceMatrix = mesh.instanceMatrix
   ghost.instanceColor = mesh.instanceColor
@@ -257,8 +259,8 @@ const paintGeo = (g, color) => {
 }
 const shape = (g, color, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => paintGeo(g, color).applyMatrix4(new T.Matrix4().compose(
   new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, 0, rz)), new T.Vector3(sx, sy, sz)))
-const oval = (c, x, y, z, a, b, d) => shape(new T.SphereGeometry(1, 8, 6), c, x, y, z, a, b, d)
-const limb = (c, x, y, z, top, bottom, h, { rx = 0, rz = 0, flat = 1, n = 7 } = {}) =>
+const oval = (c, x, y, z, a, b, d, n = 6, m = 4) => shape(new T.SphereGeometry(1, n, m), c, x, y, z, a, b, d)
+const limb = (c, x, y, z, top, bottom, h, { rx = 0, rz = 0, flat = 1, n = 5 } = {}) =>
   shape(new T.CylinderGeometry(top, bottom, h, n, 1, true), c, x, y, z, 1, 1, flat, rx, rz)
 const cube = (c, x, y, z, w, h, d, rx = 0) => shape(new T.BoxGeometry(1, 1, 1), c, x, y, z, w, h, d, rx)
 const SKIN = 0xc99a78, PANTS = 0x24272e, HAIR = 0x1c1613, SHOE = 0x17181b
@@ -267,16 +269,16 @@ const SKIN = 0xc99a78, PANTS = 0x24272e, HAIR = 0x1c1613, SHOE = 0x17181b
 function figure(pose) {
   const sit = pose === 'sit', drop = sit ? -.42 : 0
   const cloth = [
-    limb(0xffffff, 0, 1.2 + drop, 0, .175, .2, .56, { flat: .62, n: 9 }),
-    oval(0xffffff, 0, 1.45 + drop, 0, .2, .085, .115),
+    limb(0xffffff, 0, 1.2 + drop, 0, .175, .2, .56, { flat: .62, n: 8 }),
+    oval(0xffffff, 0, 1.45 + drop, 0, .2, .085, .115, 8, 4),
     limb(0xd8d8d8, 0, 1.5 + drop, 0, .075, .1, .09)
   ]
   const rest = [
-    oval(SKIN, 0, 1.655 + drop, .012, .078, .105, .092),
+    oval(SKIN, 0, 1.655 + drop, .012, .078, .105, .092, 7, 5),
     limb(SKIN, 0, 1.54 + drop, 0, .045, .05, .1),
-    oval(HAIR, 0, 1.69 + drop, -.022, .094, .1, .1)
+    oval(HAIR, 0, 1.69 + drop, -.022, .094, .1, .1, 7, 5)
   ]
-  if (!sit) cloth.push(limb(0xe9e9e9, 0, .86, 0, .2, .215, .2, { flat: .64, n: 9 }))
+  if (!sit) cloth.push(limb(0xe9e9e9, 0, .86, 0, .2, .215, .2, { flat: .64, n: 8 }))
   if (pose === 'long') rest.push(limb(HAIR, 0, 1.55, -.07, .085, .07, .24, { flat: .5 }))
   for (const s of [-1, 1]) {
     if (sit) {
@@ -288,10 +290,10 @@ function figure(pose) {
     const phone = sit || pose === 'phone' || (pose === 'case' && s < 0)
     if (phone) {
       cloth.push(limb(0xf0f0f0, s * .235, 1.27 + drop, .02, .058, .05, .33, { rz: s * .1 }), limb(0xf0f0f0, s * .19, 1.13 + drop, .13, .048, .042, .28, { rx: 1.15 }))
-      rest.push(oval(SKIN, s * .15, 1.2 + drop, .26, .036, .036, .045))
+      rest.push(oval(SKIN, s * .15, 1.2 + drop, .26, .036, .036, .045, 4, 3))
     } else {
       cloth.push(limb(0xf0f0f0, s * .245, 1.17, 0, .058, .046, .56, { rz: s * .09 }))
-      rest.push(oval(SKIN, s * .272, .86, .015, .034, .05, .04))
+      rest.push(oval(SKIN, s * .272, .86, .015, .034, .05, .04, 4, 3))
     }
   }
   if (sit || pose === 'phone') rest.push(cube(0x11151c, 0, 1.23 + drop, .3, .075, .15, .012, -.6))
