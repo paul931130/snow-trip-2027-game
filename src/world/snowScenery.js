@@ -9,7 +9,7 @@ export function dice(seed=1) {
 }
 
 // index.js 會在建完後把所有不透明網格設成投影。遠景固定關掉，省下陰影那一次的繪製。
-function distant(mesh) {
+export function distant(mesh) {
   for(const key of ['castShadow','receiveShadow'])
     Object.defineProperty(mesh,key,{get:()=>false,set() {}})
   return mesh

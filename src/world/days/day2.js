@@ -46,10 +46,10 @@ export default function day2({world,group,ticks,zone,npc}) {
       rail.solid(x,z,.25,.25,'月台柱')
     }
   }
-  sign(platform,'新大阪 新幹線 → 名古屋 09:39 特急ひだ5号｜岐阜スイッチバック → 12:14 高山',1,3.95,-2,8.6,.95,0x171e23,0xffbc45)
+  sign(platform,'新大阪 新幹線 → 名古屋 09:39 特急ひだ5号\n岐阜（方向転換） → 12:14 高山',-.35,3.85,-2,5.6,1.15,0x171e23,0xffbc45)
   npc('staff',-2.2,-8)
   const train=rail.put(vehicle('hida'),-5,-9.4,3.3,20.3)
-  sign(train,'09:39 名古屋 → 岐阜 ↩ → 12:14 高山',1.57,3.08,5,5,.46,0x70342e,0xffffff,Math.PI/2)
+  sign(train,'09:39 名古屋 → 岐阜（換向） → 12:14 高山',1.57,3.08,5,5,.46,0x70342e,0xffffff,Math.PI/2)
   rail.paving(-2.95,-9,.56,27)
   rail.mark('d2_hida_arrival','飛驒號・高山站','transit',train,-2,-3)
 

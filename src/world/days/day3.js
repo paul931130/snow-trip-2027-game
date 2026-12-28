@@ -3,6 +3,7 @@ import { box, rod, ball, surface } from '../materials.js'
 import { vehicle, lockers, sign } from '../landmarks.js'
 import { marketScenery, shirakawago, snowTrail } from '../shirakawago.js'
 import { stall, stop } from '../shops.js'
+import { ambientPerson } from '../npcs.js'
 import { overcast } from '../snowScenery.js'
 
 function trail({setGroundHeight,group,solid,mark,put}) {
@@ -98,9 +99,9 @@ function morning(ctx) {
   paving(6,-16,.64,15)
   for(const x of [10,14]) put(vehicle('bus'),x,-16,2.8,11)
   mark('d3_direct_kanazawa_trap','直達金澤班次','trap',
-    put(stop('金澤直達｜不停白川鄉'),7,-12,1,1),5.25,-12)
+    put(stop('金澤直達｜不停白川鄉'),7,-12,1,1,-Math.PI/2),5.25,-12)
   mark('d3_bus_to_shirakawa','濃飛巴士往白川鄉','transit',
-    put(stop('09:50 白川郷'),7,-20,1,1),5.25,-20)
+    put(stop('09:50 白川郷'),7,-20,1,1,-Math.PI/2),5.25,-20)
 }
 
 export default function day3(ctx) {
@@ -120,20 +121,23 @@ export default function day3(ctx) {
   village.npc('tourist',3.5,-47,2)
   village.npc('staff',6,-62)
   banner('10:40　白川鄉巴士總站　｜　寄物櫃 →',-12)
-  mark('d3_coin_locker','大型寄物櫃','kiosk',side(lockers(),5,-16,4,1),3.3,-16)
+  // 招牌往前移到頂板外，站近了才不會被頂板切掉上半截字
+  const cabinet=lockers()
+  cabinet.children.find(o=>o.name.includes('大型寄物櫃')).position.z=.62
+  mark('d3_coin_locker','大型寄物櫃','kiosk',side(cabinet,5,-16,4,1),3.3,-16)
   const counter=side(new T.Group(),5,-12.55,2.8,1.6)
   box(counter,0x354156,0,1.25,-.7,2.8,2.5,.18)
-  box(counter,0x244473,0,1.16,0,.57,.7,.4)
-  ball(counter,0xffce9c,0,1.66,0,.23)
-  ball(counter,0x182e51,0,1.84,.05,.27,.12,.31)
-  for(const x of [-.08,.08]) ball(counter,0x232333,x,1.67,.218,.023)
+  // 櫃台後的店員固定站著，不是巡走的路人
+  const clerk=ambientPerson('staff',0,0,0)
+  clerk.name='手荷物・店員'
+  counter.add(clerk)
   box(counter,surface('cedar'),0,.5,.57,2.8,1,.44)
   box(counter,0xffeed3,0,1,.57,2.85,.07,.55)
   sign(counter,'手荷物預かり所（満杯時対応 08:00–17:00）',0,2.3,.59,2.9,.52,0x244473)
   const shuttle=put(vehicle('shuttle'),7,-21,2.35,4.8)
   shuttle.scale.set(.88,.78,.43)
   box(shuttle,surface('snow'),0,3.41,0,2.35,.13,10)
-  put(stop('城山展望台\n¥300'),4.6,-21,1,1)
+  put(stop('城山展望台\n¥300'),4.6,-21,1,1,-Math.PI/2)
   mark('d3_shuttle_bus','城山展望台接駁小巴','transit',shuttle,3.2,-21,'和田家旁發車・¥300')
   sign(group,'← 雪坡步道　｜　合掌村 ↑',0,3.45,-23,5,.69,0x3a5041)
   for(const x of [-2.3,2.3]) {
@@ -166,6 +170,6 @@ export default function day3(ctx) {
   channel(village,-12.4,-35,1.9,30)
   put(vehicle('bus'),9,-69,2.8,11)
   mark('d3_bus_to_kanazawa','領行李搭車往金澤','transit',
-    put(stop('15:55 金澤駅'),5,-66,1,1),3.4,-65)
+    put(stop('15:55 金澤駅'),5,-66,1,1,-Math.PI/2),3.4,-65)
   lodging('kanazawaHotel','金澤住宿（1/10–11 待補齊）',-6,-73)
 }
