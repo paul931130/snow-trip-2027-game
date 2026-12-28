@@ -47,7 +47,7 @@ export default function day1(ctx) {
     sky:{background:0x161d33,fogColor:0x3f3c3b,fogNear:46,fogFar:190}}))
 
   const city=ctx.zone({id:'d1_osaka_umeda',title:'JR大阪站西口 → 西梅田街區・哈頓飯店 → UNIQLO 21:00 旗艦店',
-    index:4,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:false,backdrop:'osaka-night',
+    index:4,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:false,floorType:'stationtile',backdrop:'osaka-night',
     sky:{background:0x101833,fogColor:0x1e294d,fogNear:22,fogFar:88}})
   const {group,put,mark,npc,banner}=city
   banner('JR大阪駅 B2梅北→1F西口（KITTE大阪横・徒歩3分）',0,12,3.7,0x154493,-6,14)
