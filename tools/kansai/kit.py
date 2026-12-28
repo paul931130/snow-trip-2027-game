@@ -32,6 +32,7 @@ class Kit:
         self.cards = {}
         self.lamps = []                 # (位置, 方向, 半徑, 功率, 顏色)
         self.region = 'lobby'
+        self.warmth = (1, .9, .77)      # 燈光預設顏色
         self.M = np.eye(4)
 
     @contextmanager
@@ -221,7 +222,8 @@ class Kit:
             for i in range(4):
                 self.poly(0x202329, [B[i], B[(i + 1) % 4], Q[(i + 1) % 4], Q[i]])
 
-    def lamp(self, x, y, z, power, r=.12, color=(1, .9, .77), n=(0, -1, 0)):
+    def lamp(self, x, y, z, power, r=.12, color=None, n=(0, -1, 0)):
+        color = color or self.warmth
         p = self.tf((x, y, z))
         self.lamps.append((p, unit(np.asarray(n, float) @ self.M[:3, :3].T), r, power, color))
 

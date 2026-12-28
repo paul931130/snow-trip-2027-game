@@ -14,7 +14,7 @@ import numpy as np
 out, mode, samples = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
 data = np.load(out / 'scene.npz')
 lamps = json.loads((out / 'lamps.json').read_text())
-TILES = ['clay', 'floorL', 'floorS', 'panel', 'ribs', 'tactile']
+TILES = ['clay', 'floorL', 'floorS', 'panel', 'ribs', 'tactile', 'flat']
 LIGHT = 1024
 bl = lambda a: np.stack([a[..., 0], -a[..., 2], a[..., 1]], -1)   # y 朝上 → z 朝上
 

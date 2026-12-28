@@ -8,7 +8,7 @@ import textures as X
 from kit import Kit, rgb
 
 F2, TOP, FOOT, GX = 5, 5, 14, 6.4
-CLAY, FL, FS, PANEL, RIB, TAC = [X.TILES[k][1:] for k in ('clay', 'floorL', 'floorS', 'panel', 'ribs', 'tactile')]
+CLAY, FL, FS, PANEL, RIB, TAC, FLAT = [X.TILES[k][1:] for k in ('clay', 'floorL', 'floorS', 'panel', 'ribs', 'tactile', 'flat')]
 STEEL, DARK, GREY, WHITE = 0xc4c8ca, 0x1d2025, 0x74797d, 0xe9e7e1
 BLUE_GLASS = (.35, .5, .56)
 WARM = np.array([1, .87, .68])
@@ -226,11 +226,11 @@ def ticket_gate(k, count, accent, letter, step=1.05):
                     k.prism(0x141519, flap, .03, lambda u, v, t, s=s, sx=sx: (sx + s * (t - .015), v, s * (.117 + u)))
 
 
-def machine(k, color, y=0):
+def machine(k, color, body=0xb4b5b2):
     """券売機，正面朝 +x、寬 .92。"""
     lit = {'g': (.22, .62, .1), 'b': (.05, .2, .62), 'r': (.7, .05, .04)}[color]
     paint = {'g': 0x74b62c, 'b': 0x1f4fa3, 'r': 0xc22a22}[color]
-    k.box(0xbdb9ae, 0, .5, 0, .52, 1.0, .92, .02)
+    k.box(body, 0, .5, 0, .52, 1.0, .92, .02)
     k.prism(paint, [(-.26, 1.0), (.27, 1.0), (.05, 1.62), (-.26, 1.62)], .92, lambda u, v, t: (u, v, .46 - t))
     n = np.array([.62, .22]) / math.hypot(.62, .22)
     mid = np.array([.16, 1.31])
@@ -528,6 +528,7 @@ def lobby(k):
     for z, i in ((-1.5, 0), (3.6, 1)):
         x = 22.05
         k.card(f'poster{i + 1}', None, x, 2.4, z, 1.4, 2, (-1, 0, 0), lit=1, frame=.04)
+    far_hall(k, clay)
     # 兩端的玻璃立面與外面的夜色
     for x in (-59.9, 22.4):
         s = -1 if x > 0 else 1
@@ -539,6 +540,59 @@ def lobby(k):
         rng = random.Random(3)
         for _ in range(60):
             k.box((1, rng.uniform(.6, .9), rng.uniform(.3, .7)), x - s * .25, rng.uniform(1, 7), rng.uniform(-13, 7), .01, .08, rng.uniform(.08, .5), kind='lit', lit=rng.uniform(.6, 2.2))
+
+
+def far_hall(k, clay):
+    """大廳往左的縱深：玻璃電梯塔、一路排過去的指標、旗子、行李推車和燈箱（2025 年照片）。都在圍欄外。"""
+    # 玻璃電梯塔
+    with k.at(-17.6, 0, 5.4):
+        for x in (-1.3, 1.3):
+            for z in (-1.3, 1.3):
+                k.box(0x2a2e32, x, 8.5, z, .16, 17, .16, skip='tb')
+        for y in np.arange(.1, 17.2, 2.1):
+            for s in (-1, 1):
+                k.box(0x33383c, 0, y, s * 1.3, 2.6, .12, .12)
+                k.box(0x33383c, s * 1.3, y, 0, .12, .12, 2.6)
+        for a, b in (((1.3, 1.3), (1.3, -1.3)), ((1.3, -1.3), (-1.3, -1.3)), ((-1.3, -1.3), (-1.3, 1.3))):
+            k.poly(BLUE_GLASS, [(a[0], 0, a[1]), (b[0], 0, b[1]), (b[0], 17, b[1]), (a[0], 17, a[1])], 'glass')
+        k.box(0xcfd2d2, 0, 6.6, 0, 2.2, 2.5, 2.2, .03)
+        k.box((1, .93, .8), 1.12, 6.7, 0, .02, 1.7, 1.5, kind='lit', lit=1.7)
+        for s in (-.9, .9):
+            k.rod(0x7b8084, (-.9, 0, s), (-.9, 17, s), .05, 6)
+    # 橫跨走道的指標：越遠越小，讀得出縱深
+    def way(t, sub, mark):
+        def draw():
+            c = X.Card(4.6, .8, X.NAVY, 100)
+            c.rect('#f2c200', .02, .14, .11, .72, .1)
+            c.text(mark, .075, .5, .5, '#1d1d1f', 'c')
+            c.text(t, .17, .36, .42, maxw=.78)
+            c.text(sub, .17, .77, .25, '#cfd6e6', maxw=.78)
+            return c.done()
+        return draw
+    for i, (x, z, t) in enumerate(((-12.6, -4.4, ('お手洗・エレベーター', 'Toilets / Elevators', '1F')), (-23, -4.4, ('バス・タクシー', 'Bus / Taxi', '1F')), (-36, -4.4, ('国際線到着 北', 'Int\'l Arrivals North', '1F')))):
+        k.box(0x15182a, x - .05, 4.3, z, .08, .86, 4.66)
+        k.card(f'way{i}', way(*t), x, 4.3, z, 4.6, .8, (1, 0, 0), lit=1.15)
+        for s in (-1, 1):
+            k.rod(0x9a9d9f, (x - .05, 4.7, z + s * 1.8), (x - .05, 8, z + s * 1.8), .02, 5)
+    for i, (x, z) in enumerate(((-18.6, -7.9), (-24, 2.6), (-31.5, -7.9), (-35.5, 2.6), (-43, -7.9))):
+        with k.at(x, 0, z):
+            k.box(0x17191d, 0, 1.15, 0, .14, 2.3, .9, .02)
+            k.card(f'pillar{i % 2}', None, .075, 1.25, 0, .72, 1.84, (1, 0, 0), lit=1.7)
+    for i, (x, z) in enumerate(((-17.4, -1.2), (-22.4, -1.2), (-28, -1.2), (-34, -1.2), (-40, -6.4))):
+        with k.at(x, 0, z, math.pi / 2):
+            banner(k, 0, 0, i % 2)
+    carts(k, -21, 6.4, 8, step=.3)
+    carts(k, -31, 6.4, 8, step=.3)
+    bench(k, -28.5, -8.4, 5)
+    bench(k, -39.5, -8.4, 5)
+    for x in (-46, -52):
+        lamp_post(k, x, 1)
+    # 盡頭：亮著燈的櫃台
+    for i in range(3):
+        z = -9.5 + i * 6.4
+        k.box((1, .9, .72), -58.9, 3.3, z, .1, .5, 5, kind='lit', lit=2.6)
+        k.box(0xd6d2c8, -58.6, .55, z, .8, 1.1, 4.6)
+        k.lamp(-57.5, 3.2, z, 60, .5)
 
 
 def lawson(k):
@@ -657,10 +711,10 @@ def bridge(k):
         for z in np.arange(-15, -30, -3.8):
             k.rod(STEEL, (s * 3.8, F2 + .95, z), (s * 3.9, F2 + .85, z), .012, 4)
         # 玻璃外：遠處的燈火
-        k.poly((.01, .016, .032), [(s * 9, 2, -14.3), (s * 9, 2, -34), (s * 9, 12, -34), (s * 9, 12, -14.3)], 'lit', two=True, lit=1)
+        k.poly((.01, .016, .032), [(s * 9, 2, -14.3), (s * 9, 2, -29.9), (s * 9, 12, -29.9), (s * 9, 12, -14.3)], 'lit', two=True, lit=1)
         rng = random.Random(7 + s)
         for _ in range(90):
-            k.box((1, rng.uniform(.55, .9), rng.uniform(.25, .75)), s * 8.95, rng.uniform(4.6, 6.6), rng.uniform(-33, -15), .01, .05, rng.uniform(.05, .3), kind='lit', lit=rng.uniform(.5, 2))
+            k.box((1, rng.uniform(.55, .9), rng.uniform(.25, .75)), s * 8.95, rng.uniform(4.6, 6.6), rng.uniform(-29.4, -15), .01, .05, rng.uniform(.05, .3), kind='lit', lit=rng.uniform(.5, 2))
         for z in np.arange(-15.4, -30, -2.4):
             k.downlight(s * 2, 8.38, z, 42, .13, 5)
     def over():
@@ -680,17 +734,19 @@ def bridge(k):
 # ---------- 關西空港站 ----------
 def station(k):
     k.region = 'station'
+    k.warmth = (1, .94, .86)
     H = 6.6
     top = F2 + H
     k.rect('floorS', (1.8, F2, -46.9), 28, 33.8, (0, 1, 0), FS, 14)
-    for x in (-7.4, 3.4):
-        k.rect('floorS', (x, F2 + .006, -46.6), 1.05, 32.8, (0, 1, 0), FS, 12)   # 深色帶在 build.py 上色
+    for x in (-5.5, 3.4):
+        k.rect('floorS', (x, F2 + .006, -46.6), 1.35, 32.8, (0, 1, 0), FS, 12)   # 深色帶在 build.py 上色
     pave(k, 0, -46, .3, 32, F2)
     for z in (-53.2, -39.4):
         pave(k, 2.9, z, 5.6, .3, F2)
-    # 天花：細條板＋淺色邊框＋折面天窗
-    k.rect('ribs', (-9.4, top, -46.9), 5.8, 33.8, (0, -1, 0), RIB, 10)
-    k.rect('ribs', (9.3, top, -46.9), 12.6, 33.8, (0, -1, 0), RIB, 9)
+    pave(k, -4.9, -47, 9.5, .3, F2)      # 橫過深色帶、通往售票處
+    # 天花：深灰平板＋淺色邊框＋折面天窗
+    k.rect('flat', (-9.4, top, -46.9), 5.8, 33.8, (0, -1, 0), FLAT, 10)
+    k.rect('flat', (9.3, top, -46.9), 12.6, 33.8, (0, -1, 0), FLAT, 9)
     cx, hw, z0, z1 = -1.8, 4.4, -31.2, -62.8
     edge = 0xb7b7b2
     k.box(edge, cx - hw - .15, top - .04, -46.9, .75, .1, 33.8, skip='t')
@@ -730,11 +786,12 @@ def station(k):
         k.lamp(cx, top - 3.4, z, 34, 1.6, (.94, .96, 1), (0, 1, 0))
     for x in (-10.8, -8, 4.5, 8.8, 12, 15):
         for i, z in enumerate(np.arange(-32.2, -63, -2.9)):
-            k.downlight(x, top - .002, z, 95 if x < 6 and i % 2 == 0 else 0, .16, 6)
+            k.downlight(x, top - .002, z, 95 if x < 6 and i % 2 == 0 else 0, .19, 7)
 
     soffit(k, top)
     gate_hall(k, top)
     offices(k, top)
+    ticket_hall_props(k, F2)
     ends(k, top)
 
 
@@ -791,6 +848,14 @@ def soffit(k, top):
         c.text('入 口', t, .36, .36, '#26282c', 'c')
         c.text('Entrance', t, .74, .24, '#26282c', 'c')
         return c.done()
+    def pick():
+        c = X.Card(2.1, .88, '#62ab33', 150)
+        c.text('きっぷ受取', .06, .27, .26, maxw=.88)
+        c.text('Pick-up Only', .06, .52, .16)
+        c.rect('#eef3e8', 0, .68, 1, .32)
+        c.text('予約したきっぷも受取可能', .06, .84, .17, '#2f6f1f', maxw=.88)
+        return c.done()
+    band('pick', -63.08, -61.02, -.8, -.32, pick(), 1.0)
     band('gateB', -61, -55.6, -.8, -.32, gate('B', False), 1.0)
     band('gateA', -52.1, -46.9, -.8, -.32, gate('A', True), 1.0)
     c = X.Card(4.8, .88, '#d3d3cf', 130)
@@ -812,7 +877,7 @@ def gate_hall(k, top):
     y = F2
     x0, xb = GX + .6, 15.75
     # 內側天花與牆
-    k.rect('ribs', ((x0 + xb) / 2, y + 4.1, -47), xb - x0, 33, (0, -1, 0), RIB, 7)
+    k.rect('flat', ((x0 + xb) / 2, y + 4.1, -47), xb - x0, 33, (0, -1, 0), FLAT, 7)
     k.rect('panel', (xb, y + 2.05, -47), 33, 4.1, (-1, 0, 0), PANEL, 10)
     k.rect('panel', (GX + 1.6, y + 5.35, -46.9), 33.8, 2.6, (-1, 0, 0), PANEL, 6)
     k.rect('panel', (x0, y + 2.05, -30.5), 1, 4.1, (-1, 0, 0), PANEL, 6)
@@ -821,9 +886,9 @@ def gate_hall(k, top):
     k.rect('panel', (11.4, y + 2.05, -31), 8.7, 4.1, (0, 0, -1), PANEL, 8)
     for x in (8.6, 11, 13.4):
         for i, z in enumerate(np.arange(-33.2, -63, -2.45)):
-            k.downlight(x, y + 4.098, z, 58 if (i + int(x)) % 2 == 0 else 0, .13, 6)
+            k.downlight(x, y + 4.098, z, 84 if (i + int(x)) % 2 == 0 else 0, .15, 7)
     # 柱
-    for x, z, r in ((GX + .5, -32.6, .55), (GX + .5, -46.6, .55), (GX + .5, -63, .55), (-6.9, -36, .42), (-6.9, -57, .42)):
+    for x, z, r in ((GX + .5, -32.6, .55), (GX + .5, -46.6, .55), (GX + .5, -63.3, .5), (-6.9, -36, .42), (-6.9, -57, .42)):
         with k.at(x, y, z):
             k.lathe(0xb9bcbd, [(r * 1.05, 0), (r * 1.05, .12), (r, .125), (r, 2.4)], 28, 'metal')
             k.lathe(0xb9bcbd, [(r, 2.415), (r, 4.6)], 28, 'metal')
@@ -844,10 +909,10 @@ def gate_hall(k, top):
         k.card('qr', qr, 4.1, y + .012, z, .95, .95, (0, 1, 0), lit=0)
     # 改札之間：窗口、腰牆
     def counter(z, w, title, color):
-        k.box(0xc9c5bb, GX + .6, y + .5, z, .9, 1, w, skip='b')
+        k.box(0xb2b5b7, GX + .6, y + .5, z, .9, 1, w, skip='b')
         k.box(0xeceae4, GX + .5, y + 1.02, z, 1.15, .05, w + .06, .012)
-        k.box(0xd8d4ca, GX + 1.0, y + 1.9, z, .1, 1.8, w)
-        k.box(0xc9c5bb, GX + .6, y + 2.68, z, .9, .46, w)
+        k.box(0xbfc2c3, GX + 1.0, y + 1.9, z, .1, 1.8, w)
+        k.box(0xb2b5b7, GX + .6, y + 2.68, z, .9, .46, w)
         k.card('win' + title, lambda: win(title, color, w), GX + .14, y + 2.68, z, w, .42, (-1, 0, 0), lit=1.1)
         k.poly(BLUE_GLASS, [(GX + .2, y + 1.05, z + w / 2), (GX + .2, y + 1.05, z - w / 2), (GX + .2, y + 2.45, z - w / 2), (GX + .2, y + 2.45, z + w / 2)][::-1], 'glass')
         for i in range(4):
@@ -864,15 +929,9 @@ def gate_hall(k, top):
     counter(-34.7, 3.0, 'きっぷうりば', X.RED)
     counter(-44.4, 3.2, '精算・ご案内', X.RED)
     for z, w in ((-47.4, .5), (-51.6, 1.2)):
-        k.box(0xc9c5bb, GX + .6, y + 1.5, z, .8, 3, w, skip='b')
+        k.box(0xb2b5b7, GX + .6, y + 1.5, z, .8, 3, w, skip='b')
     kiosk(k, GX + .55, -53.9, y, seed=4)
-    # GATE B 左邊的綠色售票機與欄杆
-    for z in (-61.65, -62.6):
-        with k.at(GX + .8, y, z, math.pi):
-            machine(k, 'g')
-        k.box(0xf5f5f0, GX + .8, y + 1.95, z, .1, .5, .7)
-        k.card('mach', lambda: X.screen(.66, .44, 150, '#ffffff', '#3c6b2f', '#74b62c', 3), GX + .744, y + 1.95, z, .66, .44, (-1, 0, 0), lit=1.6)
-    railing(k, [(GX + .2, -61.1), (GX + 1.6, -61.1)], y)
+    gate_b_side(k, y, xb)
     # 改札內：發車看板、樓梯口、海報
     def board(plat, color, dest, en):
         def draw():
@@ -929,6 +988,115 @@ def gate_hall(k, top):
         k.box(0xb7babb, x, y + 1.95, -63.48, .08, 1.7, .1, kind='metal')
 
 
+def case_poster(k, name, img, x, y, z, w=.9, h=1.25, n=(-1, 0, 0), lit=.95):
+    """牆上的海報框。"""
+    k.card(name, img, x, y, z, w, h, n, lit=lit, frame=.035)
+
+
+def stand_board(k, x, y, z, name, img, w=.62, h=.95, yaw=0, lit=0):
+    """雙柱落地立牌，正面朝局部 +x。"""
+    with k.at(x, y, z, yaw):
+        for s in (-1, 1):
+            k.rod(STEEL, (0, .02, s * (w / 2 + .05)), (0, 1.5, s * (w / 2 + .05)), .018, 7)
+            k.box(0x8d9294, 0, .02, s * (w / 2 + .05), .42, .03, .07, .01)
+        k.box(0xd9dbdb, 0, .55 + h / 2, 0, .03, h + .06, w + .06)
+        for s in (-1, 1):
+            k.card(name, img, s * .018, .55 + h / 2, 0, w, h, (s, 0, 0), lit=lit)
+
+
+def gate_b_side(k, y, xb):
+    """GATE B 左邊的綠色售票機、欄杆告示，和改札內的螢幕、海報（2026 年 6 月照片）。"""
+    white = lambda: X.screen(.66, .44, 150, '#ffffff', '#3c6b2f', '#74b62c', 3)
+    for z in (-61.6, -62.55):
+        with k.at(GX + .12, y, z, math.pi):
+            machine(k, 'g', 0xa9adb0)
+        k.box(0xc9cccd, GX + .16, y + 1.98, z, .12, .62, .8)
+        k.box(0x7dbb2f, GX + .097, y + 2.2, z, .006, .1, .78)
+        k.card('mach', white, GX + .095, y + 1.9, z, .74, .46, (-1, 0, 0), lit=2.1)
+        k.lamp(GX - .1, y + 1.9, z, 7, .2, (.9, 1, .92), (-1, 0, 0))
+    railing(k, [(GX + .75, -61.0), (GX + .75, -63.35)], y)
+    railing(k, [(GX + .2, -60.95), (GX + 2.6, -60.95)], y)
+    kinds = [('のりかえ案内', '#2c5a9a'), ('運賃のご案内', '#b3473a'), ('お知らせ', '#3f7f4a'), ('ご利用案内', '#7a5a9a'), ('Rail Pass', '#c98a1e'), ('構内図', '#33506b')]
+    img = lambda i: (lambda: X.notice(.9, 1.25, 105, 70 + i, *kinds[i], photo=i % 3 != 2))
+    for i, x in enumerate((GX + 1.3, GX + 2.25)):
+        k.card(f'note{i}', img(i), x, y + 1.0, -60.93, .78, 1.08, (0, 0, 1), lit=.5, frame=.03)
+        k.card(f'note{i + 2}', img(i + 2), x, y + 1.0, -60.97, .78, 1.08, (0, 0, -1), lit=.5)
+    # 側牆一整排告示框
+    for z0, n in ((-63.0, 2), (-59.2, 2), (-53.0, 2), (-47.8, 0), (-44.0, 4), (-34.0, 1)):
+        for i in range(n):
+            j = (i + int(-z0)) % 6
+            case_poster(k, f'note{j}', img(j), xb - .05, y + 1.3, z0 + .55 + i * 1.12)
+    # 整排落地告示架，正對改札
+    for i, z in enumerate((-60.9, -59.95)):
+        stand_board(k, 11.1, y, z, f'note{(i + 4) % 6}', img((i + 4) % 6), .82, 1.14, lit=.7)
+    # 運行情報大螢幕、手寫白板
+    k.box(0x17191d, 8.75, y + 1.55, -55.75, .1, 1.24, 2.1, .02)
+    k.box(0x2b2e34, 8.8, y + .5, -55.75, .16, 1.0, .5, skip='b')
+    k.card('service', lambda: X.service(1.98, 1.1, 170), 8.69, y + 1.55, -55.75, 1.98, 1.1, (-1, 0, 0), lit=1.6)
+    def white_board():
+        c = X.Card(.9, 1.2, '#eef0ee', 150)
+        c.text('ご案内', .5, .09, .075, '#b3231d', 'c')
+        for i, t in enumerate(('月日', '時間', '線名', '区間', '理由', '状況')):
+            c.text(t, .07, .22 + i * .125, .06, '#33383d')
+            c.rect('#9aa0a5', .3, .245 + i * .125, .62, .004)
+        return c.done()
+    with k.at(GX - .02, y, -55.35):
+        k.box(0xaeb2b4, .03, .72, 0, .03, 1.28, .96, tilt=-.12)
+        k.card('whiteboard', white_board, .008, .72, 0, .9, 1.2, (-math.cos(.12), math.sin(.12), 0), lit=0)
+    # 吊掛的電梯指標與發車資訊
+    def lift():
+        c = X.Card(2.9, .52, '#1b1e23', 130)
+        c.rect('#f3f3ef', .02, .12, .13, .76, .06)
+        c.text('↑↓', .085, .5, .42, '#1b1e23', 'c', font=X.JP, bold=.06)
+        c.text('ホーム階行き エレベーター', .18, .36, .34, maxw=.79)
+        c.text('Elevator to platform', .18, .74, .22, '#cfd6e6')
+        return c.done()
+    for z in (-59.9, -51.2):
+        k.box(0x1b1e23, 9.1, y + 2.72, z, .1, .56, 2.96)
+        k.card('lift', lift, 9.04, y + 2.72, z, 2.9, .52, (-1, 0, 0), lit=1.1)
+        for s in (-1, 1):
+            k.rod(0x9a9d9f, (9.1, y + 3.0, z + s * 1.2), (9.1, y + 4.1, z + s * 1.2), .015, 5)
+    # 收費區外的落地告示：柱子前，不在動線上
+    for i, z in enumerate((-46.2, -47.0)):
+        stand_board(k, 5.72, y, z, f'note{i * 3}', img(i * 3), .6, .84, lit=.3)
+
+
+def ticket_hall_props(k, y):
+    """售票處前的立牌、紅色圍欄和白色櫃台（2026 年 6 月照片）。"""
+    art = lambda: X.digital_ticket(.86, 1.24, 170)
+    for z in (-38.55, -39.5, -40.45):
+        with k.at(-7.75, y, z):
+            for s in (-1, 1):
+                k.box(0x9ea2a4, 0, .82, s * .455, .05, 1.42, .035)
+                k.box(0x9ea2a4, 0, .1, s * .42, .5, .035, .035)
+                for e in (-1, 1):
+                    k.rod(0x55585b, (e * .23, .045, s * .42 - .015), (e * .23, .045, s * .42 + .015), .045, 8, kind='paint', caps=True)
+            k.box(0xa8abad, 0, .3, 0, .035, .3, .9)
+            for s in (-1, 1):
+                k.card('digital', art, s * .02, .93, 0, .86, 1.14, (s, 0, 0), lit=.45)
+            k.box(0xd5d7d6, 0, .93, 0, .036, 1.2, .9)
+    red = 0xb3261f
+    rope(k, [(-8.5, -48.2), (-8.5, -49.7), (-8.5, -51.2)], y, red)
+    rope(k, [(-8.5, -52.9), (-8.5, -54.4), (-8.5, -55.9)], y, red)
+    def ride():
+        return X.scenery(.62, .95, 170, 61, ('#1f4f8f', '#6fb3d9'), ('#4f8fb5', '#2c6590', '#173a5e'), 'はるか', 'Try the train to Kyoto')
+    stand_board(k, -8.15, y, -47.55, 'ride', ride)
+    # 白色櫃台
+    with k.at(-7.6, y, -58.6):
+        k.box(0xd9dbda, 0, .48, 0, .8, .94, 2.3, .02)
+        k.box(0xeceeed, 0, .965, 0, .86, .04, 2.36, .01)
+        k.box(0x9fa3a4, .405, .24, .7, .01, .26, .5)
+    # 南海窗口左邊的門與告示
+    k.box(0x7d8285, -12.06, y + 1.1, -36.3, .06, 2.2, 1.1)
+    k.box(0x5d6265, -12.05, y + 1.1, -36.3, .07, 2.2, .02)
+    k.card('note2', None, -12.02, y + 1.45, -36.05, .36, .5, (1, 0, 0), lit=.25)
+    k.card('note5', None, -12.02, y + 1.45, -36.6, .36, .5, (1, 0, 0), lit=.25)
+    k.box((.95, .97, .9), -12.0, y + 2.42, -36.3, .1, .22, .8, kind='lit', lit=1.3)
+    k.card('note3', None, -12.04, y + 1.75, -47.0, .5, .7, (1, 0, 0), lit=.4, frame=.02)
+    k.card('note0', None, -12.04, y + 1.55, -56.4, .8, 1.1, (1, 0, 0), lit=.6, frame=.03)
+    k.card('note4', None, -12.04, y + 1.55, -62.3, .8, 1.1, (1, 0, 0), lit=.6, frame=.03)
+
+
 def offices(k, top):
     """左側售票處：上排燈箱、紅藍橫條、斜螢幕、凹進去的窗口與售票機（2026 年 6 月照片）。"""
     y, x = F2, -12.1
@@ -943,9 +1111,9 @@ def offices(k, top):
     def recess(a, b, back, floor=True):
         w, z = a - b, (a + b) / 2
         k.box(back, x - 1.15, y + open_top / 2, z, .06, open_top, w)
-        k.box(0xd9d4c8, x - .6, y + open_top - .03, z, 1.2, .06, w)
+        k.box(0xc4c7c8, x - .6, y + open_top - .03, z, 1.2, .06, w)
         for e in (a, b):
-            k.box(0xbab5a9, x - .6, y + open_top / 2, e, 1.2, open_top, .05)
+            k.box(0xa3a6a8, x - .6, y + open_top / 2, e, 1.2, open_top, .05)
         k.box((1, .94, .82), x - .55, y + open_top - .08, z, .22, .03, w - .5, kind='lit', lit=5)
         for i in range(max(1, round(w / 2.2))):
             k.lamp(x - .5, y + open_top - .15, b + (i + .5) * w / max(1, round(w / 2.2)), 26, .3)
@@ -1055,7 +1223,7 @@ def offices(k, top):
         k.box(0x6a6d6f, x + .02, y + 5.75, z, .06, .8, 2.6)
         k.box(0x111a1c, x + .055, y + 5.75, z, .02, .68, 2.46)
         k.box((.35, .55, .6), x + .07, y + 5.98, z, .005, .04, 1.9, kind='lit', lit=1.2)
-    k.box(0x9d9a92, x + .02, y + .07, -46.9, .05, .14, 33)
+    k.box(0x6d7072, x + .02, y + .07, -46.9, .05, .14, 33)
     # 排隊圍欄（紅帶）與價目立牌
     rope(k, [(-10.3, -38.9), (-8.7, -38.9), (-8.7, -40.7), (-8.7, -42.6)], y, 0xb3261f)
     # 南海服務中心：靠航廈的轉角
