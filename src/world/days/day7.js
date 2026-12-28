@@ -1,4 +1,5 @@
-import { MeshPhysicalMaterial } from 'three'
+import { departureHall, boardingLounge } from '../kixReturn.js'
+import { MeshPhysicalMaterial, BoxGeometry, InstancedMesh, Object3D } from 'three'
 import { box, rod, ball, glow } from '../materials.js'
 import { terminal, baggage, machine, sign } from '../landmarks.js'
 
@@ -11,16 +12,25 @@ export default function day7(ctx){
     offset:[0,0], minX:-16,maxX:16,minZ:-28,maxZ:8,spawn:[0,4,0],
     snowy:false,backdrop:'airport-bay'
   })
+  departureHall(group)
   put(terminal(),0,-7).scale.x=16/13
   for(const x of [-16,16]) solid(x,-7,.34,40,'帷幕牆')
   const glass=new MeshPhysicalMaterial({color:0xaad9fc,transparent:true,opacity:.16,depthWrite:false})
   solid(0,-27,32,.16,'停機坪玻璃')
+  const panes=new InstancedMesh(new BoxGeometry(),glass,20)
+  const pane=new Object3D()
+  group.add(panes)
   // Follow the terminal's asymmetric roof section.
   for(let i=0;i<=20;i++){
     const x=-16+1.6*i, u=i/20
     const h=7.66+4.48*Math.sin(Math.PI*Math.pow(u,.76))-1.45*u
     box(group,0x435565,x,h/2,-27,.09,h,.12)
-    if(i<20) box(group,glass,x+.8,h/2,-27,1.6,h,.04)
+    if(i<20) {
+      pane.position.set(x+.8,h/2,-27)
+      pane.scale.set(1.6,h,.04)
+      pane.updateMatrix()
+      panes.setMatrixAt(i,pane.matrix)
+    }
   }
   for(const y of [1,5]) box(group,0x435565,0,y,-27,32,.07,.12)
   box(group,0x4f5767,0,-.14,-49,100,.24,44)
@@ -62,10 +72,11 @@ export default function day7(ctx){
     snowy:false,indoor:true,backdrop:'flight-night',
     sky:{background:0x0b132b,fogColor:0x162244,fogNear:28,fogFar:110}
   })
-  buildWalkableFlightBoarding(z1,{
+  const flight=buildWalkableFlightBoarding(z1,{
     night:true,gateText:'關西機場 T1｜Gate 22　19:55 往台北桃園 TPE',
     flightSub:'走進空橋登機 → 22:30 返抵桃園',seatId:'d7_return_flight',
     seatLabel:'入座靠窗座位 14A（起飛返台）'
   })
+  boardingLounge(z1.group,flight)
   z1.npc('staff',-4.2,-.5)
 }
