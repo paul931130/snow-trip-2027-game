@@ -1,7 +1,7 @@
 import { Group } from 'three'
 import { box, rod, surface, glow } from '../materials.js'
 import { tsuzumimon, arcadeCanopy, vendingMachine, streetLamp, vehicle, machine, gate, sign } from '../landmarks.js'
-import { stall } from '../shops.js'
+import { seafoodShop, marketArcade, stationHall } from '../tsuruga.js'
 
 function escalator() {
   const g = new Group(), steel = surface('metal')
@@ -52,9 +52,10 @@ function passage({put,solid},world,machineGate,z,x=0){
 export default function day5({zone,world,ticks}){
   const station={minX:-15,maxX:15,maxZ:8,spawn:[0,4,0],snowy:false}
   const kanazawa=zone({...station,id:'d5_kanazawa',title:'近江町市場 → 金澤駅 鼓門・北陸新幹線',
-    offset:[0,0],minZ:-30,backdrop:'alps-snow'})
+    offset:[0,0],floorType:'arrivaltile',minZ:-30,backdrop:'alps-snow'})
   const {npc,put,mark,group,side,paving,banner}=kanazawa
   put(arcadeCanopy(14,14),0,0)
+  marketArcade(group)
   put(tsuzumimon(),0,-9)
   for(const x of [-5,5]) kanazawa.solid(x,-9,2.6,2.6,'鼓門')
   concourse(kanazawa,-12,-32)
@@ -62,8 +63,9 @@ export default function day5({zone,world,ticks}){
   npc('vendor',-3,-6.5)
   npc('staff',5,-17)
   banner('金澤　近江町市場　海鮮通り',1,7,3.8,0x106575)
+  let shopIndex=0
   for(const s of [-1,1]) for(const z of [2.2,-2,-6.4]){
-    const fish=side(stall('fish'),s*5,z,4.1,2.2)
+    const fish=side(seafoodShop(shopIndex++),s*5,z,4.1,2.2)
     if(s<0 && z===-2) mark('d5_omicho_brunch','近江町海鮮早午餐','shop',fish,-3,z)
   }
   banner('JR 金澤　15:19　北陸新幹線　早特7',-14,8)
@@ -80,18 +82,18 @@ export default function day5({zone,world,ticks}){
   mark('d5_shinkansen_gate','新幹線改札','gate',jr,0,-16.05,'新幹線eチケット 改札｜15:19 早特7')
 
   const transferHall=zone({...station,id:'d5_tsuruga',title:'敦賀駅 3F → 2F 乗換改札 → 1F 特急',
-    offset:[260,0],minZ:-32,indoor:true})
-  concourse(transferHall,8,-32)
+    offset:[260,0],floorType:'stationtile',minZ:-32,indoor:true})
+  stationHall(transferHall,true)
   const hall=transferHall.group
-  for(const x of [-15,15]) box(hall,0xa5b6ca,x,3.5,-12,.15,7,40)
-  for(const z of [8,-32]) box(hall,0x8093a8,0,3.5,z,30,7,.15)
+
+
   transferHall.banner('↓ 敦賀　TSURUGA　3F → 2F 轉乘大廳',0,8,4.65)
   transferHall.put(escalator(),5,-4,2.5,7.6)
   transferHall.npc('staff',3,-12)
   transferHall.npc('tourist',-6,-9,2)
   transferHall.side(vendingMachine(),12,-11,1.4,1)
-  sign(hall,'← 在來線特急 乘換　　　　一般出口 →',0,3.67,-10,9,.9,0x194437)
-  sign(hall,'特急　サンダーバード　　大阪方面　▼ 1F',0,4.7,-10,9,.91,0x081522,0xffbd44)
+  sign(hall,'← 在来線特急 のりかえ　　　一般出口 →',0,3.36,-10,9,.83,0x153d38)
+  sign(hall,'特急　サンダーバード　　大阪方面　▼ 1F',0,4.25,-10,9,.83,0x081522,0xffbd44)
   const exit=transferHall.put(gate('一般出口'),5,-17,3.12,2.1)
   exit.setVisualState({label:'東口・西口'})
   sign(hall,'敦賀 東口・西口 一般出口',5,2.96,-17,4,.68,0xd8a62e,0x1a1c23)
@@ -104,9 +106,9 @@ export default function day5({zone,world,ticks}){
   transferHall.mark('d5_tsuruga_thunderbird','轉乘雷鳥號','transit',transfer,-4,-17)
 
   const osaka=zone({...station,id:'d5_osaka_arrival',title:'18:09 JR大阪駅 出口大廳',
-    offset:[520,0],minZ:-28,backdrop:'osaka-night',
+    offset:[520,0],floorType:'arrivaltile',minZ:-28,backdrop:'osaka-night',
     sky:{background:0x202b4e,fogColor:0x384462,fogNear:25,fogFar:80}})
-  concourse(osaka,8,-16)
+  stationHall(osaka,false)
   osaka.banner('18:09　JR大阪駅　OSAKA　出口',-6,8)
   osaka.paving(0,-6,.54,18)
   osaka.npc('staff',-3,-11)
