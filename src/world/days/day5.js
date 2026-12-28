@@ -15,7 +15,7 @@ function escalator() {
     box(g, 0xd8b13a, 0, h + .003, z - .15, 1.62, .008, .018)
   }
   for (const s of [-1, 1]) {
-    // 側板貼地成斜面牆，沿用原本的碰撞範圍
+    // 側板貼地成斜面牆
     const side = new Shape([[-3.72, 0], [3.72, 0], [3.72, 3.78], [3.5, 3.78], [-3.4, .4], [-3.72, .4]].map(([x, y]) => new Vector2(x, y)))
     const wall = new Mesh(new ExtrudeGeometry(side, { depth: .16, bevelEnabled: false }), new MeshStandardMaterial({ color: clad, roughness: .55 }))
     wall.rotation.y = -Math.PI / 2
@@ -110,11 +110,13 @@ export default function day5({zone,world,ticks}){
   const transferHall=zone({...station,id:'d5_tsuruga',title:'敦賀駅 3F → 2F 乗換改札 → 1F 特急',
     offset:[260,0],floorType:'stationtile',minZ:-32,indoor:true})
   tsurugaHall(transferHall)
-  transferHall.put(escalator(),5,-4,2.5,7.6)
+  // This hall has a flat floor. Keep the raised steps solid between the two side walls.
+  transferHall.put(escalator(),5,-4,2,7.6)
+  for (const side of [-1, 1]) transferHall.solid(5 + side * 1.08, -4, .16, 7.6, '手扶梯側板')
   // Follow the blue transfer lane under the existing beams, clear of the yellow exit signs.
-  sign(transferHall.group,'3F 北陸新幹線月台 ↓ 長手扶梯 ↓ 2F 乗換改札',-2.2,2.98,-1.22,8.8,.64,0x174a83)
-  sign(transferHall.group,'↖ 2F 乗換改札 ↓ 1F 特急月台',-2.9,2.86,-9.42,6.7,.62,0x174a83)
-  sign(transferHall.group,'1F 特急サンダーバード月台（大阪方面）',-4,3.12,-21.5,7.6,.7,0x174a83)
+  sign(transferHall.group,'【3F】北陸新幹線 11〜14番 ↓ 【2F】のりかえ改札 ↓ 【1F】特急サンダーバード 31〜34番（標準乗換 8分）',-2.2,2.98,-1.22,11.6,.64,0x174a83)
+  sign(transferHall.group,'↖ 【2F】のりかえ改札 ↓ 【1F】特急 31〜34番',-2.9,2.86,-9.42,6.7,.62,0x174a83)
+  sign(transferHall.group,'【1F】特急サンダーバード 大阪方面 33・34番',-4,3.12,-21.5,7.6,.7,0x174a83)
   transferHall.npc('staff',3,-12)
   transferHall.npc('tourist',-6,-9,2)
   transferHall.side(vendingMachine(),12,-11,1.4,1)

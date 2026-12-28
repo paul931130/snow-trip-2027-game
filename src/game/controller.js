@@ -119,37 +119,131 @@ export function resolveMove(world, from, dx, dz, radius = PLAYER_RADIUS) {
   return { x, z }
 }
 
-// Redirect a manual step around the nearest person. If neither side fits,
-// yield to the original geometry-safe step so a narrow aisle stays passable.
-const feet = new T.Vector3()
-export function separatePeople(world, from, next, people) {
+function personPositions(world, people) {
+  const positions = []
+  const bounds = world.getZone?.(world.activeZone)?.bounds
+  const add = p => {
+    if (bounds && (p.x < bounds.minX || p.x > bounds.maxX || p.z < bounds.minZ || p.z > bounds.maxZ)) return
+    positions.push(p)
+  }
+  for (const person of people) {
+    if (!person.visible) continue
+    if (person.userData?.people) {
+      // Standing crowds share a mesh, with individual feet in mesh-local space.
+      person.updateWorldMatrix(true, false)
+      for (const { position } of person.userData.people) {
+        add(new T.Vector3().copy(position).applyMatrix4(person.matrixWorld))
+      }
+    } else add(person.getWorldPosition(new T.Vector3()))
+  }
+  return positions
+}
+
+function segmentDistanceSq(a, b, p) {
+  const dx = b.x - a.x, dz = b.z - a.z
+  const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+  return (p.x - a.x - dx * t) ** 2 + (p.z - a.z - dz * t) ** 2
+}
+
+export function separatePeople(world, from, next, people, isAuto = false) {
   const dx = next.x - from.x, dz = next.z - from.z
   const step = Math.hypot(dx, dz)
   if (step < 1e-6) return next
-  const ux = dx / step, uz = dz / step
-  let ahead = Infinity, offset = 0
-  for (const person of people) {
-    if (!person.visible) continue
-    person.getWorldPosition(feet)
-    if (Math.abs(feet.y - from.y) > 1) continue
-    const x = feet.x - from.x, z = feet.z - from.z
-    const along = x * ux + z * uz, side = x * uz - z * ux
-    if (along <= 0 || along >= ahead || along > step + MIN_PERSON_DIST) continue
-    if (Math.max(0, along - step) ** 2 + side ** 2 >= MIN_PERSON_DIST ** 2) continue
-    ahead = along
-    offset = side
+  const radius = isAuto ? .62 : MIN_PERSON_DIST
+  const positions = personPositions(world, people).filter(p => Math.abs(p.y - from.y) <= 1)
+  // If someone moved into our space, allow escape without moving any closer.
+  const conflicts = (p, end) => segmentDistanceSq(from, end, p) + 1e-10 <
+    Math.min(radius ** 2, (p.x - from.x) ** 2 + (p.z - from.z) ** 2)
+  let nearest = null, distance = Infinity
+  for (const p of positions) {
+    if (!conflicts(p, next)) continue
+    const d = Math.hypot(p.x - from.x, p.z - from.z)
+    if (d < distance) { nearest = p; distance = d }
   }
-  if (!Number.isFinite(ahead)) return next
-  const sign = Math.sign(offset) || 1
-  for (const direction of [sign, -sign]) {
-    const slide = direction * Math.min(step * .85, MIN_PERSON_DIST - direction * offset)
-    const clearance = Math.sqrt(Math.max(0, MIN_PERSON_DIST ** 2 - (offset + slide) ** 2))
-    const forward = Math.min(Math.sqrt(step ** 2 - slide ** 2), Math.max(0, ahead - clearance))
-    if (direction !== sign && Math.abs(offset + slide) <= Math.abs(offset)) continue
-    const x = from.x + ux * forward - uz * slide, z = from.z + uz * forward + ux * slide
-    if (isFree(world, x, z) && Math.abs(world.getGroundHeight(x, z) - from.y) <= MAX_STEP_UP) return { x, z }
+  if (!nearest) return next
+
+  // Spend the step on approach and tangential motion, trying the open side first.
+  const nx = (nearest.x - from.x) / distance, nz = (nearest.z - from.z) / distance
+  const sign = Math.sign(nx * dz - nz * dx) || 1
+  const forward = Math.min(Math.max(0, distance - radius), nx * dx + nz * dz, step)
+  const slide = Math.sqrt(step ** 2 - forward ** 2)
+  let blockedByPerson = false
+  for (const side of [sign, -sign]) {
+    const end = resolveMove(world, from, nx * forward - side * nz * slide, nz * forward + side * nx * slide)
+    if (side * (nx * (end.z - from.z) - nz * (end.x - from.x)) < slide * .95) continue
+    if (!positions.some(p => conflicts(p, end))) return end
+    blockedByPerson = true
   }
-  return next
+  // Preserve manual yielding in single-file aisles. Auto-walk replans when blocked.
+  return isAuto || blockedByPerson ? { x: from.x, z: from.z } : next
+}
+
+export function computePath(world, player, toX, toZ, people = []) {
+  if (!world) return null
+  const positions = personPositions(world, people)
+  const CELL = 0.5
+  const CLEAR = PLAYER_RADIUS + 0.08
+  const sx = player.x, sz = player.z
+  const keyOf = (cx, cz) => `${cx},${cz}`
+  const posOf = (cx, cz) => [sx + cx * CELL, sz + cz * CELL]
+  const h = (x, z) => Math.hypot(toX - x, toZ - z)
+
+  const startNode = { cx: 0, cz: 0, x: sx, z: sz, y: world.getGroundHeight(sx, sz), g: 0, f: h(sx, sz), prev: null }
+  const open = [startNode]
+  const gScore = new Map([[keyOf(0, 0), 0]])
+  const closed = new Set()
+  let best = startNode, bestD = startNode.f
+  let expanded = 0
+
+  while (open.length && expanded < 5000) {
+    let minIdx = 0
+    for (let i = 1; i < open.length; i++) if (open[i].f < open[minIdx].f) minIdx = i
+    const cur = open.splice(minIdx, 1)[0]
+    const ck = keyOf(cur.cx, cur.cz)
+    if (closed.has(ck)) continue
+    closed.add(ck)
+    expanded++
+
+    const d = h(cur.x, cur.z)
+    if (d < bestD) { bestD = d; best = cur }
+    if (d < 0.85) { best = cur; break }
+
+    const canStep = (nx, nz, fromY) =>
+      isFree(world, nx, nz, CLEAR) && Math.abs(world.getGroundHeight(nx, nz) - fromY) <= MAX_STEP_UP
+
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const ncx = cur.cx + dx, ncz = cur.cz + dz
+      const nk = keyOf(ncx, ncz)
+      if (closed.has(nk)) continue
+      const [nx, nz] = posOf(ncx, ncz)
+      if (!canStep(nx, nz, cur.y)) continue
+      // 斜向移動時確認兩側正交格也都暢通，避免擦撞牆角
+      if (dx && dz) {
+        const [ax, az] = posOf(cur.cx + dx, cur.cz)
+        const [bx, bz] = posOf(cur.cx, cur.cz + dz)
+        if (!canStep(ax, az, cur.y) || !canStep(bx, bz, cur.y)) continue
+      }
+      const ny = world.getGroundHeight(nx, nz)
+      // Soft costs keep narrow passages and occupied stand points reachable.
+      let ng = cur.g + (dx && dz ? CELL * Math.SQRT2 : CELL)
+      for (const p of positions) {
+        if (Math.abs(p.y - ny) > 1) continue
+        const d2 = segmentDistanceSq(cur, { x: nx, z: nz }, p)
+        if (d2 < .85 ** 2) ng += 6 * (.85 - Math.sqrt(d2))
+      }
+      if (ng >= (gScore.get(nk) ?? Infinity)) continue
+      gScore.set(nk, ng)
+      open.push({ cx: ncx, cz: ncz, x: nx, z: nz, y: ny, g: ng, f: ng + h(nx, nz) * 1.15, prev: cur })
+    }
+  }
+  const pts = []
+  for (let p = best; p && p.prev; p = p.prev) pts.unshift({ x: p.x, z: p.z })
+  if (bestD < 1.2) {
+    const lastPt = pts.at(-1) ?? { x: sx, z: sz }
+    const reached = resolveMove(world, lastPt, toX - lastPt.x, toZ - lastPt.z, PLAYER_RADIUS)
+    if (Math.hypot(reached.x - toX, reached.z - toZ) < 0.12) pts.push({ x: toX, z: toZ })
+  }
+  return pts.length ? pts : null
 }
 
 export function bearingTo(from, yaw, position) {
@@ -324,67 +418,6 @@ export function createController(options) {
   let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoRetries = 0, autoGoal = null
   const people = []
 
-  function computePath(toX, toZ) {
-    if (!world) return null
-    const CELL = 0.5
-    const CLEAR = PLAYER_RADIUS + 0.08
-    const sx = player.x, sz = player.z
-    const keyOf = (cx, cz) => `${cx},${cz}`
-    const posOf = (cx, cz) => [sx + cx * CELL, sz + cz * CELL]
-    const h = (x, z) => Math.hypot(toX - x, toZ - z)
-
-    const startNode = { cx: 0, cz: 0, x: sx, z: sz, y: world.getGroundHeight(sx, sz), g: 0, f: h(sx, sz), prev: null }
-    const open = [startNode]
-    const gScore = new Map([[keyOf(0, 0), 0]])
-    const closed = new Set()
-    let best = startNode, bestD = startNode.f
-    let expanded = 0
-
-    while (open.length && expanded < 5000) {
-      let minIdx = 0
-      for (let i = 1; i < open.length; i++) if (open[i].f < open[minIdx].f) minIdx = i
-      const cur = open.splice(minIdx, 1)[0]
-      const ck = keyOf(cur.cx, cur.cz)
-      if (closed.has(ck)) continue
-      closed.add(ck)
-      expanded++
-
-      const d = h(cur.x, cur.z)
-      if (d < bestD) { bestD = d; best = cur }
-      if (d < 0.85) { best = cur; break }
-
-      const canStep = (nx, nz, fromY) =>
-        isFree(world, nx, nz, CLEAR) && Math.abs(world.getGroundHeight(nx, nz) - fromY) <= MAX_STEP_UP
-
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-        const ncx = cur.cx + dx, ncz = cur.cz + dz
-        const nk = keyOf(ncx, ncz)
-        if (closed.has(nk)) continue
-        const [nx, nz] = posOf(ncx, ncz)
-        if (!canStep(nx, nz, cur.y)) continue
-        // 斜向移動時確認兩側正交格也都暢通，避免擦撞牆角
-        if (dx && dz) {
-          const [ax, az] = posOf(cur.cx + dx, cur.cz)
-          const [bx, bz] = posOf(cur.cx, cur.cz + dz)
-          if (!canStep(ax, az, cur.y) || !canStep(bx, bz, cur.y)) continue
-        }
-        const ng = cur.g + (dx && dz ? CELL * 1.414 : CELL)
-        if (ng >= (gScore.get(nk) ?? Infinity)) continue
-        gScore.set(nk, ng)
-        const ny = world.getGroundHeight(nx, nz)
-        open.push({ cx: ncx, cz: ncz, x: nx, z: nz, y: ny, g: ng, f: ng + h(nx, nz) * 1.15, prev: cur })
-      }
-    }
-    const pts = []
-    for (let p = best; p && p.prev; p = p.prev) pts.unshift({ x: p.x, z: p.z })
-    if (bestD < 1.2) {
-      const lastPt = pts.at(-1) ?? { x: sx, z: sz }
-      const reached = resolveMove(world, lastPt, toX - lastPt.x, toZ - lastPt.z, PLAYER_RADIUS)
-      if (Math.hypot(reached.x - toX, reached.z - toZ) < 0.12) pts.push({ x: toX, z: toZ })
-    }
-    return pts.length ? pts : null
-  }
-
   function stopAutoWalk() {
     if (!autoPath) return
     autoPath = autoGoal = null
@@ -396,7 +429,7 @@ export function createController(options) {
     const item = targetId && world?.interactables.find(i => i.id === targetId && (!i.zoneId || i.zoneId === world.activeZone))
     if (!enabled || !item) return false
     const dest = findStandPoint(world, item)
-    autoPath = computePath(dest.x, dest.z)
+    autoPath = computePath(world, player, dest.x, dest.z, people)
     if (!autoPath) return false
     autoGoal = dest
     autoIdx = 0
@@ -558,6 +591,7 @@ export function createController(options) {
       }
       if (autoIdx >= autoPath.length) {
         if (autoGoal) yaw = wrap(autoGoal.yaw ?? yaw)
+        velocity.x = velocity.z = 0
         stopAutoWalk()
       } else {
         const wp = autoPath[autoIdx]
@@ -590,7 +624,7 @@ export function createController(options) {
     if (!enabled) velocity.x = velocity.z = 0
 
     let next = resolveMove(world, player, velocity.x * dt, velocity.z * dt, PLAYER_RADIUS)
-    if (enabled && !isAuto) next = separatePeople(world, player, next, people)
+    if (enabled) next = separatePeople(world, player, next, people, isAuto)
     const dx = next.x - player.x, dz = next.z - player.z
     if (Math.abs(dx) < Math.abs(velocity.x * dt) - 1e-6) velocity.x = dx / dt
     if (Math.abs(dz) < Math.abs(velocity.z * dt) - 1e-6) velocity.z = dz / dt
@@ -600,13 +634,25 @@ export function createController(options) {
 
     const travel = Math.hypot(dx, dz)
     if (isAuto) {
-      if (travel < 0.02 * dt * 60) {
+      // A person can move onto a waypoint after planning. Sliding in place
+      // is motion, but only closing the distance counts as progress.
+      const wp = autoPath[autoIdx]
+      const progress = Math.hypot(wp.x - player.x + dx, wp.z - player.z + dz) -
+        Math.hypot(wp.x - player.x, wp.z - player.z)
+      if (progress < 0.02 * dt * 60) {
         autoStuckTime += dt
         if (autoStuckTime > 0.25 && autoGoal) {
-          if (++autoRetries > 2) {
+          // A companion may occupy the exact stand point. Finish alongside
+          // them only if the requested interaction is already available.
+          if (Math.hypot(autoGoal.x - player.x, autoGoal.z - player.z) < 1 &&
+              nearestInteractable(world, player, autoGoal.yaw)?.id === targetId) {
+            yaw = wrap(autoGoal.yaw)
+            velocity.x = velocity.z = 0
+            stopAutoWalk()
+          } else if (++autoRetries > 2) {
             stopAutoWalk()
           } else {
-            const path = computePath(autoGoal.x, autoGoal.z)
+            const path = computePath(world, player, autoGoal.x, autoGoal.z, people)
             if (path) autoPath = path
             else stopAutoWalk()
             autoIdx = 0
@@ -791,7 +837,7 @@ export function createController(options) {
       syncSky()
       scene.add(world.group)
       world.group.traverse(node => {
-        if (node.name.startsWith('ambient-')) people.push(node)
+        if (node.name.startsWith('ambient-') || node.userData.people) people.push(node)
       })
       if (companion) people.push(companion.group)
       if (companion) scene.add(companion.group)

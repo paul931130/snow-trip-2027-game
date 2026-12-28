@@ -407,6 +407,8 @@ function escalator(k, { satin, pane, floor }) {
   const glass = pane(0xb9dcdc, .24)
   const strip = glow(0xfff6e8)
   for (const z of [LANE[1] - .04, -11.22, -13.25]) {
+    // Include the curved returns at both ends and the full width of the metal base.
+    k.solid(mid[0], z, run + 2 * .8, .32, '手扶梯扶手')
     slab(glass, z, .6, .76, .024, 0)
     slab(strip, z, .986, .024, .056, 0)
     slab(satin, z, .12, .12, .32, 0)
@@ -434,7 +436,6 @@ function escalator(k, { satin, pane, floor }) {
     box(g, tread, x + s * .1, y + .019, z, .2, .005, 1.3)
     box(g, 0xd9b021, x, y + .022, z, .022, .004, 1.3)
   }
-  k.solid((TOP + FOOT) / 2 - .2, LANE[1] - .04, run - .5, .16, '手扶梯扶手')
   k.solid((TOP + FOOT) / 2, -12.55, run, 2.8, '下行手扶梯')
   board(g, .62, 1.5, '#e8cdb9', [['NO CARTS', .5, .3, .07, '#6a2a1c', 'center'], ['カートは', .5, .52, .07, '#6a2a1c', 'center'], ['ご遠慮ください', .5, .62, .055, '#6a2a1c', 'center']], FOOT + .9, .95, -11.2, Math.PI / 2)
   k.solid(FOOT + .9, -11.2, .25, .5, '手扶梯告示')

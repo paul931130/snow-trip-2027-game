@@ -216,10 +216,43 @@ export function buildTaoyuanHall(zone) {
   bake(group)
 }
 
+function wingShuttle(group) {
+  // Recess the train behind paired glass doors, leaving the centre bay open.
+  const glass = new T.MeshStandardMaterial({ color: 0x95d9ed, transparent: true, opacity: .25, depthWrite: false })
+  box(group, milk, 0, 1.44, 7.67, 21, 2.72, .26)
+  box(group, ink, 0, 1.78, 7.5, 20.9, 1.37, .1)
+  box(group, blue, 0, .7, 7.5, 21, .38, .1)
+  box(group, ink, 0, 1.33, 7.4, 2.4, 2.66, .12)
+  for (const s of sides) {
+    box(group, glass, s * 5.9, 1.31, 7.03, 9.2, 2.62, .04)
+    box(group, amber, s * 5.9, 1, 6.99, 9.2, .08, .03)
+    for (let i = 0; i < 4; i++) {
+      const x = s * (1.3 + i * 2.3)
+      box(group, glow(0xbce5ef), x + s * 1.15, 1.78, 7.42, 1.85, 1.04, .04)
+      box(group, ink, x, 1.34, 7, .11, 2.68, .12)
+      box(group, milk, x + s * 1.15, .23, 7, 2.19, .46, .12)
+    }
+  }
+  box(group, ink, 0, 2.87, 7.14, 21, .5, .5)
+  box(group, glow(0xfff4d1), 0, 2.69, 6.87, 21, .06, .04)
+  sign(group, 'ウイングシャトル 到着客用｜Wing Shuttle → 本館 入国審査・手荷物受取・税関',
+    0, 3.46, 6.84, 13, .78, ink, amber, Math.PI)
+}
+
 export function buildKansaiEntry(zone) {
   const { group, put, mark, solid, npc, paving } = zone
   hallShell(zone, { halfWidth: 13, from: 8, to: -42 })
   paving(0, -1, .45, 13)
+  wingShuttle(group)
+  // Approximate in-scene distances from each suspended sign to the next stop.
+  for (const [z, text] of [
+    [-2, '① 入国審査 Immigration ↑ 8 m → ② 手荷物受取 Baggage'],
+    [-14, '② 手荷物受取 Baggage ↖ 8 m → ③ 税関 Customs'],
+    [-26, '③ 税関 Customs ↑ 9 m → 1F 到着ロビー Arrivals']
+  ]) {
+    for (const s of sides) box(group, ink, s * 4, 4.65, z - .06, .04, 1.5, .04)
+    sign(group, text, 0, 3.56, z, 10, .76, ink, amber)
+  }
 
   // 1. 共同自助機與審查櫃檯
   const kiosk = put(entryKiosk(), 1.9, -5, .9, .7)

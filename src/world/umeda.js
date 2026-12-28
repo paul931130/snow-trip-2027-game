@@ -2,10 +2,29 @@ import * as T from 'three'
 import { box, rod, part, glow } from './materials.js'
 import { sign } from './landmarks.js'
 import { facades } from './facades.js'
+import { bake } from './fitout.js'
+
+function westExit(group) {
+  // Keep the projecting frontage and rail deck above the existing road.
+  const street = new T.Group()
+  street.add(facades('louvre', [{ x: -18, z: -7, w: 11, d: 6, y: 4.5, h: 17 }]))
+  box(street, 0x242937, -18, 4.42, -7, 11.4, .22, 6.4)
+  box(street, glow(0xffdfa6), -18, 4.29, -3.78, 11.4, .06, .08)
+  box(street, glow(0xffdfa6), -12.28, 4.29, -7, .08, .06, 6.4)
+  sign(street, 'KITTE 大阪', -15.6, 5.45, -3.84, 6, 1.55, 0x231f20, 0xffefd5)
+  sign(street, 'KITTE 大阪（JP タワー大阪）', -12.34, 5.1, -7, 5.8, .84, 0x231f20, 0xffefd5, Math.PI / 2)
+
+  box(street, 0x556276, 4, 4.55, -5, 6, 1, 11)
+  for (const x of [2, 3.4, 4.6, 6]) box(street, 0x919ba8, x, 5.21, -5, .12, .18, 11)
+  for (let z = -10; z <= 0; z++) box(street, 0x283242, 4, 5.09, z, 5.6, .08, .26)
+  sign(street, 'JR 高架線路 / 西口', .85, 4.55, -6, 5.8, .85, 0x154493, 0xffffff, -Math.PI / 2)
+  bake(street)
+  street.traverse(o => { if (o.isMesh) o.userData.unshaded = true })
+  group.add(street)
+}
 
 /**
- * Day 1 西梅田的四周：身後是 KITTE 大阪，左右和路底是亮著窗的大樓。
- * 都放在走得到的範圍外面，不加碰撞，也不影響路線。
+ * Day 1 西梅田：左側 KITTE 大阪、右側 JR 高架，街景不加碰撞。
  */
 export function buildUmedaSurroundings({ group }) {
   const asphalt = new T.MeshStandardMaterial({ color: 0x242937, roughness: .7, metalness: .1 })
@@ -36,7 +55,7 @@ export function buildUmedaSurroundings({ group }) {
     { x: -2, z: 26, w: 48, d: 28, y: 5.2, h: 15 }, { x: -2, z: 27, w: 39, d: 21, y: 20.2, h: 55 }
   ]))
   box(group, 0x4b525b, -2, 5.15, 26, 48.3, .3, 28.3)
-  sign(group, 'KITTE', 8, 12, 11.9, 5, 1.2, 0x22262d, 0xffffff, Math.PI)
+  westExit(group)
   sign(group, 'JR大阪駅　西口', -6, 4.1, 13.86, 6.4, .8, 0x154493, 0xffffff, Math.PI)
 
   // 行道樹：冬天沒葉子，樹枝上纏著燈串

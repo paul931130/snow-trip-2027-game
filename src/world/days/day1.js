@@ -92,7 +92,8 @@ export default function day1(ctx) {
     index:5,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[-6,4,0],snowy:false,floorType:'stationtile',backdrop:'osaka-night',
     sky:{background:0x101833,fogColor:0x1e294d,fogNear:22,fogFar:88}})
   const {group,put,mark,npc,banner}=city
-  banner('JR大阪駅 B2梅北→1F西口（KITTE大阪横・徒歩3分）',0,12,3.7,0x154493,-6,14)
+  banner('JR大阪駅 B2 うめきた地下口 → 1F 西口｜徒歩5〜7分 → ハートンホテル西梅田',0,12,3.7,0x154493,-6,14)
+  box(group,glow(0xffdb72),-6,3.2,-.18,13.8,.08,.2)
   // PBR 顆粒濕潤柏油路＋雨夜霓虹倒影光帶
   const asphalt=surface('asphalt',10,10)
   box(group,asphalt,3,.01,-7,43,.02,7)
@@ -114,7 +115,7 @@ export default function day1(ctx) {
   }
   // Suspend the crossing guide between the existing street lamps.
   rod(group,0x34445a,[-13,3.38,-3],[-2,3.38,-3],.055)
-  sign(group,'◀ 哈頓西梅田（KITTE西側 徒歩3分）｜UNIQLO 梅田（21:00 閉店） ▶',-7.5,3.38,-2.84,10.6,.82,0x123454)
+  sign(group,'◀ ハートンホテル西梅田（KITTE西側・過斑馬線）｜UNIQLO UMEDA 21:00 閉店 ▶',-7.5,3.38,-2.84,10.6,.82,0x123454)
   buildUmedaSurroundings(city)
   npc('tourist',-11,-8,3)
   npc('tourist',17,-10,3)

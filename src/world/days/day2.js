@@ -73,7 +73,7 @@ export default function day2({world,group,ticks,zone,npc}) {
     town.solid(x,6,.35,.35,'駅柱')
     rod(g,0x915b37,[x,3,6],[x,4.6,2],.14)
   }
-  sign(g,'JR 高山駅　東口',-8,3.9,1,5,.9,0x38251b,0xffffff,Math.PI)
+  sign(g,'JR高山駅 東口（乗鞍口）｜右行 1〜3分 味蔵天国・隣 濃飛バスセンター 4番のりば（白川郷）',-8,3.9,1,12.6,.9,0x38251b,0xffffff)
   const hotel=town.lodging('takayamaHotel','高山住宿（1/9 待補齊）',-12,-6)
   town.mark('d2_takayama_hotel','高山住宿・寄放行李','hotel',hotel,-8,-6)
   town.side(weathered(machiya('飛驒物産館')),-12,-17,6,5)

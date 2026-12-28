@@ -4,7 +4,7 @@ import * as T from 'three'
 import { buildDayWorld, createCompanion } from '../src/world/index.js'
 import {
   EYE_HEIGHT, PLAYER_RADIUS, isFree, resolveMove, separatePeople, findStandPoint,
-  nearestInteractable, projectPoint, bearingTo, companionAnchor
+  nearestInteractable, projectPoint, bearingTo, companionAnchor, computePath
 } from '../src/game/controller.js'
 
 function room(colliders = [], getGroundHeight = () => 0) {
@@ -29,6 +29,89 @@ test('manual steps skirt a person in a translated zone and yield in a tight aisl
       Object.assign(p, next)
     }
     assert.ok(p.z < -.68)
+  }
+})
+
+test('A* detours around a stationary pedestrian and auto-walk reaches its goal', () => {
+  const world = room(), person = new T.Group()
+  const player = { x: 0, y: 0, z: 3 }
+  const path = computePath(world, player, 0, -3, [person])
+  assert.ok(path.some(p => Math.abs(p.x) >= .85))
+  assert.deepEqual(path.at(-1), { x: 0, z: -3 })
+  for (const wp of path) {
+    for (let i = 0; i < 30; i++) {
+      const dx = wp.x - player.x, dz = wp.z - player.z
+      const d = Math.hypot(dx, dz)
+      if (d < .32) break
+      const next = resolveMove(world, player, .12 * dx / d, .12 * dz / d)
+      Object.assign(player, separatePeople(world, player, next, [person], true))
+      assert.ok(Math.hypot(player.x, player.z) >= .62)
+    }
+    assert.ok(Math.hypot(player.x - wp.x, player.z - wp.z) < .32)
+  }
+})
+
+test('batched travellers use world coordinates and ignore other floors', () => {
+  const world = room(), crowd = new T.Group()
+  crowd.position.x = 10
+  const position = { x: -10, y: 0, z: 0 }
+  crowd.userData.people = [{ position }]
+  const p = { x: 0, y: 0, z: .7 }
+  const step = () => separatePeople(world, p, { x: 0, z: .5 }, [crowd], true)
+  const plan = () => computePath(world, { x: 0, z: 3 }, 0, -3, [crowd])
+  assert.ok(Math.abs(step().x) > .1)
+  assert.ok(plan().some(wp => Math.abs(wp.x) >= .85))
+  position.y = 4
+  assert.deepEqual(step(), { x: 0, z: .5 })
+  assert.ok(plan().every(wp => wp.x === 0))
+})
+
+test('auto-walk slides around a newly arrived companion without crossing a wall', () => {
+  const world = room([{ minX: .37, maxX: 1, minZ: -2, maxZ: 2 }])
+  const companion = new T.Group(), p = { x: 0, y: 0, z: 1 }
+  for (let i = 0; i < 30; i++) {
+    const next = separatePeople(world, p, resolveMove(world, p, 0, -.12), [companion], true)
+    assert.ok(isFree(world, next.x, next.z))
+    assert.ok(Math.hypot(next.x, next.z) >= .62 - 1e-6)
+    Object.assign(p, next)
+  }
+  assert.ok(p.x < -.6 && p.z < -.62)
+})
+
+test('KIX escalator blocks both sides through the returns and connects both landings', t => {
+  const world = buildDayWorld(1)
+  t.after(() => world.dispose())
+  const [ox, oz] = world.setZone('d1_kix_arrival').offset
+  const z = oz - 10.15
+  for (const x of [4.3, 5, 9.5, 14, 14.7]) {
+    const p = { x: ox + x, z }
+    assert.ok(isFree(world, p.x, z))
+    for (const side of [-1, 1]) {
+      const end = resolveMove(world, p, 0, side * 4)
+      assert.ok(Math.abs(end.z - z) < .6)
+      assert.ok(isFree(world, end.x, end.z))
+    }
+  }
+  const top = resolveMove(world, { x: ox + 16.3, z }, -13.3, 0)
+  assert.ok(Math.abs(top.x - ox - 3) < 1e-6)
+  assert.ok(world.getGroundHeight(top.x, z) > 0)
+})
+
+test('Tsuruga escalator blocks lateral entry on both sides but leaves the ends clear', t => {
+  const world = buildDayWorld(5)
+  t.after(() => world.dispose())
+  const [ox, oz] = world.setZone('d5_tsuruga').offset
+  for (const side of [-1, 1]) {
+    for (const z of [-7.8, -4, -.2]) {
+      const p = { x: ox + 5 + side * 2, z: oz + z }
+      assert.ok(isFree(world, p.x, p.z))
+      const end = resolveMove(world, p, -4 * side, 0)
+      assert.ok(side * (end.x - ox - 5) > 1.08 + PLAYER_RADIUS)
+    }
+  }
+  for (const z of [-8.4, .4]) {
+    const end = resolveMove(world, { x: ox + 3, z: oz + z }, 4, 0)
+    assert.ok(Math.abs(end.x - ox - 7) < 1e-6)
   }
 })
 
