@@ -23,7 +23,9 @@ function batch(root) {
     if (!child.isMesh || child.name || child.userData.moving || child.material.transparent) continue
     const g = child.geometry, m = child.material
     if (!['BoxGeometry', 'CylinderGeometry', 'SphereGeometry'].includes(g.type)) continue
-    const key = g.type + JSON.stringify(g.parameters) + (m.map || !m.isMeshStandardMaterial ? m.uuid :
+    // 圓角方塊也叫 BoxGeometry、參數又都一樣，要連實際大小一起比，否則會被換成別人的尺寸
+    if (!g.boundingBox) g.computeBoundingBox()
+    const key = g.type + JSON.stringify(g.parameters) + g.attributes.position.count + g.boundingBox.max.toArray() + (m.map || !m.isMeshStandardMaterial ? m.uuid :
       [m.color.getHex(), m.emissive.getHex(), m.emissiveIntensity, m.metalness, m.roughness].join('/'))
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(child)
@@ -56,8 +58,8 @@ function assemble(dayNumber, pendingConfig) {
   const bounds = { minX: -12, maxX: 12, minZ: -end, maxZ: 6 }
   const pending = {}
   const defaultSky = {
-    background: [0, 0x172243, 0x384469, 0xbad9ef, 0xc6def2, 0xb8d4e2, 0xffdcc2, 0x91caee][dayNumber],
-    fogColor: night ? 0x475178 : 0xdce9f4,
+    background: [0, 0x172243, 0xb9ccdf, 0xbad9ef, 0xc6def2, 0xb8d4e2, 0xffdcc2, 0x91caee][dayNumber],
+    fogColor: dayNumber === 1 ? 0x475178 : 0xdce9f4,
     fogNear: snowy ? 18 : 28,
     fogFar: snowy ? 78 : 96
   }

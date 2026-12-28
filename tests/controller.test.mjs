@@ -136,3 +136,10 @@ test('companion stands in a free spot at the requested place and faces the playe
     world.dispose()
   }
 })
+
+test('companion never stands on the far side of a wall or window', () => {
+  // 玩家貼著薄牆：右前方和左前方的位置都在牆外，只能選同一側
+  const w = room([{ minX: -5, maxX: 5, minZ: -1.5, maxZ: -1.4 }])
+  const { spot } = companionAnchor(w, { x: 0, y: 0, z: -0.8 }, 0)
+  assert.ok(spot.z > -1.4, JSON.stringify(spot))
+})
