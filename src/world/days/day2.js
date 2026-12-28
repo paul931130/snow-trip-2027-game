@@ -146,11 +146,11 @@ export default function day2({world,group,ticks,zone,npc}) {
   const ice=night.put(frozenPond(),0,-13,11,14)
   night.mark('d2_hidanosato_lightup','飛驒之里・夜間點燈','sight',ice,0,-4)
   for(const s of [-1,1]){
-    for(const [x,z] of [[12,-8],[9,-23]]){
-      const house=night.put(winterHouse(gassho(true),s,x),s*x,z,8,8,-s*(x===9 ? 1.02 : .79))
+    for(const [x,z] of [[12,-8],[12.5,-23]]){
+      const house=night.put(winterHouse(gassho(true),s,x),s*x,z,8,8,-s*(x===12.5 ? 1.02 : .79))
       // 投射燈從側前方打在茅草屋頂上，屋簷下保持暗
       const light=new T.SpotLight(0xffc27a,400,17,.62,.8)
-      light.position.set(s*(x===9?6.4:-5.4),.4,x===9?1.6:4.6)
+      light.position.set(s*(x===12.5?6.4:-5.4),.4,x===12.5?1.6:4.6)
       light.target.position.set(0,4.2,0)
       house.add(light,light.target)
     }

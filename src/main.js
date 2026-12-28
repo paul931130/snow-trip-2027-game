@@ -172,15 +172,35 @@ function boot() {
     return true
   }
 
+  function walkFade(label, swap) {
+    return new Promise(resolve => {
+      const el = document.createElement('div')
+      el.style.cssText = 'position:fixed;inset:0;z-index:9997;display:grid;place-items:center;background:#0a1326;color:#f4f8ff;font:700 clamp(16px,2.4vw,24px) system-ui;opacity:0;transition:opacity .24s ease;pointer-events:auto'
+      el.textContent = label
+      document.body.append(el)
+      requestAnimationFrame(() => { el.style.opacity = '1' })
+      setTimeout(() => {
+        swap()
+        setTimeout(() => {
+          el.style.opacity = '0'
+          setTimeout(() => { el.remove(); resolve() }, 250)
+        }, 160)
+      }, 260)
+    })
+  }
+
   // ---------- 引擎回傳 → 畫面 ----------
   async function present(outcome, id = null) {
     playSound(outcome.sound)
     applyVisuals(outcome.visualUpdates)
-    if (outcome.nextZone) controller.goToZone(outcome.nextZone)
-    if (outcome.moveTo) controller.moveNear(outcome.moveTo)
-    sync()
     const ritual = ritualFor(id, outcome)
-    if ((ritual || outcome.ride) && !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const animate = !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    const moveNow = () => {
+      if (outcome.nextZone) controller.goToZone(outcome.nextZone)
+      if (outcome.moveTo) controller.moveNear(outcome.moveTo)
+      sync()
+    }
+    if ((ritual || outcome.ride || outcome.nextZone) && animate) {
       const token = ++generation
       riding = true
       refreshEnabled()
@@ -188,10 +208,21 @@ function boot() {
         await ritualOverlay.play(ritual).catch(console.error)
         if (generation !== token) return
       }
-      if (outcome.ride) await rideVignette.play(outcome.ride).catch(console.error)
-      if (generation !== token) return
+      if (outcome.ride) {
+        moveNow()
+        await rideVignette.play(outcome.ride).catch(console.error)
+        if (generation !== token) return
+      } else if (outcome.nextZone) {
+        const dest = world.getZone?.(outcome.nextZone)?.title?.split('→')[0]?.trim() || '下一個區域'
+        await walkFade(`🚶 步行前往 ${dest}…`, moveNow)
+        if (generation !== token) return
+      } else {
+        moveNow()
+      }
       riding = false
       refreshEnabled()
+    } else {
+      moveNow()
     }
     displayOutcome(outcome, id)
   }

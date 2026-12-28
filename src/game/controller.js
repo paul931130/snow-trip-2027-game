@@ -13,8 +13,9 @@ const SHADOW_INTERVAL = 0.06, SHADOW_FRAMES = 3
 
 const SUBSTEP = 0.15
 const MAX_STEP_UP = 0.35
-const WALK = 3.8
-const RUN = 6.5
+const WALK = 5.0
+const RUN = 8.4
+const TOUCH_JOG = 7.2
 const TURN = 1.9
 const PITCH_LIMIT = 1.35
 const STICK_RADIUS = 48
@@ -396,7 +397,9 @@ export function createController(options) {
       side = down('KeyD') - down('KeyA') + stick.x
     }
     const length = Math.max(1, Math.hypot(forward, side))
-    const speed = (down('ShiftLeft', 'ShiftRight') ? RUN : WALK) *
+    const stickMag = Math.hypot(stick.x, stick.y)
+    const baseSpeed = down('ShiftLeft', 'ShiftRight') ? RUN : stickMag > 0.72 ? TOUCH_JOG : WALK
+    const speed = baseSpeed *
       (options.getSpeedMultiplier?.({ onSlope }) ?? 1) / length
     const s = Math.sin(yaw), c = Math.cos(yaw)
     const ease = 1 - Math.exp(-10 * dt)
