@@ -321,7 +321,7 @@ export function createController(options) {
   let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, lastStepCycle = 0, motion = 0
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
   let shadowAge = Infinity, shadowFrames = 0
-  let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoGoal = null
+  let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoRetries = 0, autoGoal = null
   const people = []
 
   function computePath(toX, toZ) {
@@ -377,14 +377,18 @@ export function createController(options) {
     }
     const pts = []
     for (let p = best; p && p.prev; p = p.prev) pts.unshift({ x: p.x, z: p.z })
-    if (bestD < 1.2) pts.push({ x: toX, z: toZ })
+    if (bestD < 1.2) {
+      const lastPt = pts.at(-1) ?? { x: sx, z: sz }
+      const reached = resolveMove(world, lastPt, toX - lastPt.x, toZ - lastPt.z, PLAYER_RADIUS)
+      if (Math.hypot(reached.x - toX, reached.z - toZ) < 0.12) pts.push({ x: toX, z: toZ })
+    }
     return pts.length ? pts : null
   }
 
   function stopAutoWalk() {
     if (!autoPath) return
     autoPath = autoGoal = null
-    autoIdx = autoStuckTime = 0
+    autoIdx = autoStuckTime = autoRetries = 0
     options.onAutoWalkChange?.(false)
   }
   function toggleAutoWalk() {
@@ -599,14 +603,19 @@ export function createController(options) {
       if (travel < 0.02 * dt * 60) {
         autoStuckTime += dt
         if (autoStuckTime > 0.25 && autoGoal) {
-          const path = computePath(autoGoal.x, autoGoal.z)
-          if (path) autoPath = path
-          else stopAutoWalk()
-          autoIdx = 0
-          autoStuckTime = 0
+          if (++autoRetries > 2) {
+            stopAutoWalk()
+          } else {
+            const path = computePath(autoGoal.x, autoGoal.z)
+            if (path) autoPath = path
+            else stopAutoWalk()
+            autoIdx = 0
+            autoStuckTime = 0
+          }
         }
       } else {
         autoStuckTime = 0
+        autoRetries = 0
       }
     }
     motion += (Math.min(1, travel / (dt * WALK)) - motion) * ease

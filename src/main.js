@@ -31,7 +31,7 @@ function boot() {
   document.body.classList.toggle('minimal-hud', minimal.checked)
   const rideVignette = createRideVignette(document.body)
   const ritualOverlay = createRitualOverlay(document.body)
-  let riding = false, generation = 0
+  let riding = false, generation = 0, cancelFade = null
   const canvas = $('#scene'), modal = $('#modal'), days = $('#days'), pendingDialog = $('#pending')
   const dialogs = [modal, days, pendingDialog, settings]
   const frameHud = createFrameHud()
@@ -98,6 +98,7 @@ function boot() {
   }
   function enterDay({ curtain = true } = {}) {
     generation++
+    cancelFade?.()
     ritualOverlay.skip()
     rideVignette.skip()
     riding = false
@@ -180,20 +181,31 @@ function boot() {
     return true
   }
 
-  function walkFade(label, swap) {
+  function walkFade(label, token, swap) {
+    cancelFade?.()
     return new Promise(resolve => {
       const el = document.createElement('div')
       el.style.cssText = 'position:fixed;inset:0;z-index:9997;display:grid;place-items:center;background:#0a1326;color:#f4f8ff;font:700 clamp(16px,2.4vw,24px) system-ui;opacity:0;transition:opacity .24s ease;pointer-events:auto'
       el.textContent = label
       document.body.append(el)
-      requestAnimationFrame(() => { el.style.opacity = '1' })
-      setTimeout(() => {
-        swap()
-        setTimeout(() => {
-          el.style.opacity = '0'
-          setTimeout(() => { el.remove(); resolve() }, 250)
-        }, 160)
-      }, 260)
+      const timers = []
+      const done = () => {
+        for (const id of timers) clearTimeout(id)
+        timers.length = 0
+        if (cancelFade === done) cancelFade = null
+        el.remove()
+        resolve()
+      }
+      cancelFade = done
+      requestAnimationFrame(() => { if (el.isConnected) el.style.opacity = '1' })
+      timers.push(setTimeout(() => {
+        if (generation !== token) return done()
+        try { swap() } catch (err) { console.error(err); return done() }
+        timers.push(setTimeout(() => {
+          if (el.isConnected) el.style.opacity = '0'
+          timers.push(setTimeout(done, 250))
+        }, 160))
+      }, 260))
     })
   }
 
@@ -213,23 +225,28 @@ function boot() {
       const token = ++generation
       riding = true
       refreshEnabled()
-      if (ritual) {
-        await ritualOverlay.play(ritual).catch(console.error)
-        if (generation !== token) return
+      try {
+        if (ritual) {
+          await ritualOverlay.play(ritual).catch(console.error)
+          if (generation !== token) return
+        }
+        if (outcome.ride) {
+          moveNow()
+          await rideVignette.play(outcome.ride).catch(console.error)
+          if (generation !== token) return
+        } else if (outcome.nextZone) {
+          const dest = world.getZone?.(outcome.nextZone)?.title?.split('→')[0]?.trim() || '下一個區域'
+          await walkFade(`🚶 步行前往 ${dest}…`, token, moveNow)
+          if (generation !== token) return
+        } else {
+          moveNow()
+        }
+      } finally {
+        if (generation === token) {
+          riding = false
+          refreshEnabled()
+        }
       }
-      if (outcome.ride) {
-        moveNow()
-        await rideVignette.play(outcome.ride).catch(console.error)
-        if (generation !== token) return
-      } else if (outcome.nextZone) {
-        const dest = world.getZone?.(outcome.nextZone)?.title?.split('→')[0]?.trim() || '下一個區域'
-        await walkFade(`🚶 步行前往 ${dest}…`, moveNow)
-        if (generation !== token) return
-      } else {
-        moveNow()
-      }
-      riding = false
-      refreshEnabled()
     } else {
       moveNow()
     }

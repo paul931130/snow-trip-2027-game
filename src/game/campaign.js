@@ -104,7 +104,7 @@ const NEEDS = {
   d7_security_boarding: [['d7_baggage_drop'], '還沒託運行李、領登機證，不能進安檢。']
 }
 // 陷阱過了這個階段就不再有意義。
-const EXPIRES = { d3_shuttle_bus: 'd3_observatory_view', d5_icoca_charger: 'd5_shinkansen_gate', d5_tsuruga_wrong_exit: 'd5_tsuruga_thunderbird', d1_wrong_train_trap: 'd1_haruka_gate', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
+const EXPIRES = { d1_skip_airport: 'd1_kix_customs', d3_shuttle_bus: 'd3_observatory_view', d5_icoca_charger: 'd5_shinkansen_gate', d5_tsuruga_wrong_exit: 'd5_tsuruga_thunderbird', d1_wrong_train_trap: 'd1_haruka_gate', d3_direct_kanazawa_trap: 'd3_bus_to_shirakawa' }
 const REPEATABLE = new Set(['d3_coin_locker', 'd5_icoca_charger', 'd6_kaiyukan_notice'])
 
 const minutes = text => Number(text.slice(0, 2)) * 60 + Number(text.slice(3))

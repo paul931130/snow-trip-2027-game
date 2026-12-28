@@ -87,9 +87,13 @@ export function createRitualOverlay(containerEl) {
       function draw(now) {
         const t = (now - start) / 1700
         if (t >= 1) return skip()
-        ctx.fillStyle = bg
-        ctx.fillRect(0, 0, 800, 420)
-        paint(ctx, t, opts)
+        try {
+          ctx.fillStyle = bg
+          ctx.fillRect(0, 0, 800, 420)
+          paint(ctx, t, opts)
+        } catch {
+          return skip()
+        }
         frame = requestAnimationFrame(draw)
       }
       draw(start)
@@ -109,7 +113,8 @@ function step(t, start, end) {
 function box(c, x, y, w, h, color, radius = 6) {
   c.fillStyle = color
   c.beginPath()
-  c.roundRect(x, y, w, h, radius)
+  if (typeof c.roundRect === 'function') c.roundRect(x, y, w, h, radius)
+  else c.rect(x, y, w, h)
   c.fill()
 }
 
