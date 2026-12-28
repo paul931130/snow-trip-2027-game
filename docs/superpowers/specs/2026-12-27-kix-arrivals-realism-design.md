@@ -36,6 +36,15 @@
 - 商店內部、資訊牆的夜景與路線圖、數位看板畫面是示意圖，不是現場內容。
 - 這一區的燈光設定在 `day1.js` 的 `light`。
 
+## 第三版模型：Blender（2026-12-28）
+- 用 Blender 5.3.1 重建整段場景並預先烘好光影，建模程式在 `tools/kansai/`，成品在 `src/assets/kansai/`。
+- 依 [2025 年大廳照片](https://commons.wikimedia.org/wiki/File:KIX_Level_1_Arrival_Lobby_Atrium_2025.JPG)補上斜向大樓梯、左側灰色樓板層、白色鋼桁架與百葉天窗、白底展售台、黃色燈頭、藍色立柱；Lawson 有真的店內空間。
+- 依 2026 年 6 月照片（N13P_09、N13P_11）重做售票牆（上排燈箱、紅藍橫條、斜螢幕、售票機）與 GATE B（機身、翼門、QR 地貼、綠色售票機）；依 [2026 年 dllu 照片](https://commons.wikimedia.org/wiki/File:Kansai_Airport_Station_concourse_JR_West_and_Nankai_2026_06_21_dllu.jpg)重做折面天窗；依 [2018 年照片](https://commons.wikimedia.org/wiki/File:Kansai_Airport_Station_Entrance_2018_08_02.jpg)重做弧形看板。
+- 抵達時間是 18:35，天窗和窗外改成夜色；照片裡的天窗是白天。
+- 地板倒影是把模型上下翻一份放在半透明地板下，所以倒影裡沒有路人。
+- 模型還在下載或載入失敗時，顯示第二版的程式場景；路線、碰撞和互動點相同。
+- 仍是示意或未能確認：海報與廣告（原創示意畫）、螢幕內容、攤位與店面的數量和位置、連絡通路外觀、改札內樓梯口的樣子、盡頭玻璃門與寄物櫃檯、斜向大樓梯和手扶梯的相對位置。大廳手扶梯的方向沿用原本路線，和照片的視角相反。
+
 ## 驗收條件
 1. 用玩家的碰撞規則，從到達口經手扶梯走到 JR 改札；不能從 1F 跨上 2F，也不會從平台掉下去。
 2. 從航廈走來先經過南海，再到 JR，兩者同側。
