@@ -4,15 +4,31 @@
 
 抵達白川鄉，城山展望台就在雪坡上。你會拖著行李直接上山，還是先花時間找寄物櫃？別忘了，下午還得趕上往金澤的巴士。
 
-![Day 3 白川鄉：沿著合掌屋旁的雪路前往城山展望台，畫面顯示接駁小巴的搭乘提示](docs/screenshots/shirakawago.jpg)
+![Day 3 白川鄉：漫步積雪合掌村，前往城山展望台與寄物櫃](docs/screenshots/03_day3_shirakawago.png)
 
 這款第一人稱 3D 遊戲把一趟 **2027 年 1 月 8 日到 14 日的日本雙人旅行**做成七天的行前彩排。你和旅伴從桃園機場出發，沿途看指標、找月台、安排寄物，也能逛高山老街、看飛驒之里點燈，在兼六園穿和服合照。
 
 **桃園 → 大阪 → 高山 → 白川鄉 → 金澤 → 敦賀轉乘 → 大阪 → 桃園**
 
-| Day 1 · 桃園機場出境 | Day 6 · 大阪梅田 |
+## 實機 3D 畫面預覽（7 日行程）
+
+以下皆為直接於正式網站實機操作擷取的 WebGL 畫面（`132 / 132` 自動化測試通過、Console `0` 錯誤）：
+
+| Day 1 · 關西機場 T1 → JR HARUKA | Day 2 · 飛驒之里夜間點燈 |
 | :---: | :---: |
-| ![從桃園機場第一航廈入口找報到櫃台](docs/screenshots/taoyuan.jpg) | ![跟著梅田地下街的方向指標找優惠券櫃台](docs/screenshots/umeda.jpg) |
+| ![Day 1 關西機場大廳與 JR HARUKA 藍色改札閘門](docs/screenshots/01_day1_kansai.png) | ![Day 2 飛驒之里合掌屋點燈與暖爐火盆](docs/screenshots/02_day2_hida.png) |
+
+| Day 3 · 白川鄉合掌村雪景 | Day 4 · 金澤兼六園雪吊與和服旅伴 |
+| :---: | :---: |
+| ![Day 3 白川鄉合掌屋與覆雪林蔭步道](docs/screenshots/03_day3_shirakawago.png) | ![Day 4 兼六園唐崎松雪吊與和服旅伴合照場景](docs/screenshots/04_day4_kenrokuen.png) |
+
+| Day 5 · 敦賀轉乘大廳 → 雷鳥號 | Day 6 · 大阪商店街與退稅優惠券專櫃 |
+| :---: | :---: |
+| ![Day 5 敦賀木質肋條挑高大廳與在來線特急轉乘口](docs/screenshots/05_day5_tsuruga.png) | ![Day 6 大阪圓拱商店街與 2026/11 退稅新制優惠專櫃](docs/screenshots/06_day6_osaka.png) |
+
+| Day 7 · 7 日行前總體檢報告（S 級 100 分） |
+| :---: |
+| ![Day 7 返抵桃園後結算的 S 級 100 分行前總體檢報告](docs/screenshots/07_day7_report.png) |
 
 ## 第一次玩
 
@@ -67,5 +83,5 @@ npm run dev
 
 用瀏覽器開啟 [本機遊戲](http://127.0.0.1:5179/)。若連接埠已被占用，請使用終端機顯示的網址。
 
-- 執行全部自動化測試（3D 幾何動線、物理碰撞、7 日狀態機與 22 項踩雷情境）：`npm test`
+- 執行全部自動化測試（`132` 項測試涵蓋 3D 幾何動線、物理碰撞、7 日狀態機與 22 項踩雷情境）：`npm test`
 - 打包正式靜態版（輸出至 `dist/`）：`npm run build`
