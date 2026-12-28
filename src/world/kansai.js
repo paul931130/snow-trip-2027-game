@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { box, rod, part, glow, paint, softMap } from './materials.js'
+import { box, rod, part, glow, paint, softMap, disposeTree } from './materials.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { gateRow, ticketMachine, lampPost, airTower, cartRow, benchRow, infoKiosk, shopFront, signPillar, ropeLine, stall, clothBanner, planter, stairwell, wallClock, queueRope, baggageCounter } from './kansaiProps.js'
 import { traveller } from './people.js'
 import { KANSAI_VIEWS } from './realViews.js'
+import { loadKansaiModel } from './kansaiModel.js'
 
 /**
  * 關西機場 T1 到達大廳（1F）→ 手扶梯 → 2F 連絡通路 → 關西空港站改札（2F）。
@@ -804,18 +805,63 @@ const TRAVELLERS = [
   [{ coat: 0x3a4a3f, suitcase: 0x50555c, height: 1.79 }, 9.3, -39.8, 0, 1.5, true]
 ]
 
+/** 路人腳下的柔和陰影：全部一次畫完，每幀跟著人移動。 */
+function footShadows(g, people) {
+  const shadow = new T.InstancedMesh(new T.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ map: softMap(), color: 0x14100d, transparent: true, opacity: .42, depthWrite: false }), people.length)
+  shadow.name = 'foot-shadows'
+  shadow.userData.moving = true
+  shadow.frustumCulled = false
+  const at = new T.Matrix4()
+  shadow.tick = () => {
+    people.forEach(({ position: { x, y, z } }, i) => shadow.setMatrixAt(i, at.makeTranslation(x, y + .016, z)))
+    shadow.instanceMatrix.needsUpdate = true
+  }
+  shadow.tick()
+  g.add(shadow)
+}
+
+/** Blender 模型載入後換掉程式畫的場景；載入失敗就留著原本的，路線和碰撞都一樣。 */
+async function upgrade(g, stand) {
+  const floor = g.children[0], horizon = g.children[1]
+  const model = await loadKansaiModel()
+  // 還在下載就換天了：直接收掉
+  if (!g.parent) return disposeTree(model)
+  disposeTree(stand)
+  stand.removeFromParent()
+  floor.visible = horizon.visible = false
+  g.add(model)
+}
+
 export function buildKansaiArrival(k) {
   k.setGroundHeight(kansaiGround)
-  const arrivals = finishes(false), rail = finishes(true), lights = lighting(k.group)
-  lobby(k, arrivals, lights)
-  escalator(k, arrivals)
-  bridge(k, rail)
-  station(k, rail, lights)
-  lights.finish()
-  mergeFrames(k.group)
   const g = k.group
-  k.mark('d1_wrong_train_trap', '南海改札・難波方向', 'trap', g.getObjectByName('南海改札'), 4.2, -39.4, '紅色看板')
-  k.mark('d1_haruka_board', 'JR 改札・搭 HARUKA', 'transit', g.getObjectByName('JR改札 B'), 4.2, -58.3, '藍色看板・往大阪')
-  for (const [spec, x, z, range, yaw, upstairs] of TRAVELLERS) k.put(traveller(spec, x, z, range, yaw), x, z, 0, 0, 0, upstairs ? F2 : 0)
+  const stand = new T.Group()
+  stand.name = 'kansai-stand-in'
+  g.add(stand)
+  const visual = { ...k, group: stand }
+  const arrivals = finishes(false), rail = finishes(true), lights = lighting(stand)
+  lobby(visual, arrivals, lights)
+  escalator(visual, arrivals)
+  bridge(visual, rail)
+  station(visual, rail, lights)
+  lights.finish()
+  mergeFrames(stand)
+  // 互動點掛在不會被換掉的空物件上
+  const spot = (name, z) => {
+    const o = new T.Object3D()
+    o.name = name
+    o.position.set(GATE_X, F2, z)
+    g.add(o)
+    return o
+  }
+  k.mark('d1_wrong_train_trap', '南海改札・難波方向', 'trap', spot('南海改札口', -39.4), 4.2, -39.4, '紅色看板')
+  k.mark('d1_haruka_board', 'JR 改札・搭 HARUKA', 'transit', spot('JR改札口 B', -58.3), 4.2, -58.3, '藍色看板・往大阪')
+  const people = TRAVELLERS.map(([spec, x, z, range, yaw, upstairs]) =>
+    k.put(traveller(spec, x, z, range, yaw), x, z, 0, 0, 0, upstairs ? F2 : 0))
+  footShadows(g, people)
   k.views(KANSAI_VIEWS)
+  if (typeof document !== 'undefined') {
+    upgrade(g, stand).catch(error => console.warn('關西機場模型載入失敗，改用簡化場景', error))
+  }
 }
