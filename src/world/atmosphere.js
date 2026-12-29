@@ -8,6 +8,8 @@ const skies = {
   'alps-snow': [0xf5faff, 0x89c5ec, 0x3676bb],
   'kanazawa': [0xf3f5fb, 0xb5cae0, 0x748fac],
   'osaka-night': [0xa26a83, 0x34386b, 0x0b1231],
+  // 關西機場晚上：2027/1/8 大阪日落 17:03（國立天文台），18:46 之後已經全黑
+  'bay-night': [0x3b3f5c, 0x141a35, 0x070b1c],
   'osaka-sunset': [0xffbd89, 0xad8bb2, 0x414f92]
 }
 
@@ -162,12 +164,21 @@ export function createSkyBackdrop(preset = 'alps-snow', radius = 64) {
     // Airport Osaka Bay water & distant island silhouette
     const sea = new T.Mesh(
       new T.RingGeometry(28, radius + 16, 28),
-      new T.MeshStandardMaterial({ color: 0x2d6994, roughness: 0.2, metalness: 0.45 })
+      new T.MeshStandardMaterial({ color: isNight ? 0x0d1a2e : 0x2d6994, roughness: 0.2, metalness: 0.45 })
     )
     sea.rotation.x = -Math.PI / 2
     sea.position.y = -0.45
     sea.name = 'bay-water'
     g.add(sea)
+    if (isNight) {
+      // 站旁的飯店、商場和航廈亮著窗
+      const blocks = []
+      for (let i = 0; i < 9; i++) {
+        const a = -2.5 + i * .27 + (i > 4 ? 1.7 : 0), dist = radius - 6 + (i % 3) * 5
+        blocks.push({ x: Math.cos(a) * dist, z: Math.sin(a) * dist, w: 20 + (i % 3) * 8, d: 9, y: -1, h: 9 + (i * 5 % 4) * 5, turn: -a - Math.PI / 2, sides: 'swe' })
+      }
+      g.add(facades('office', blocks, { dim: .8, fog: false }))
+    }
   }
 
   return g

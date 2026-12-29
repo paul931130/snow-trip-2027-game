@@ -1,5 +1,6 @@
 import { departureHall, borderHall, gateLounge, compactPanels } from './taoyuan.js'
 import { bake } from './fitout.js'
+import { escalatorUp, raised } from './levels.js'
 import * as T from 'three'
 import { box, rod, ball, glow, surface } from './materials.js'
 import { baggage, sign } from './landmarks.js'
@@ -189,7 +190,7 @@ export function buildTaoyuanHall(zone) {
   sign(group, '桃園國際機場　第一航廈', 0, 4.35, 1.2, 9.4, 1, 0x0b2342, 0xffffff)
   sign(group, '出境 DEPARTURES', 0, 3.5, 1.2, 3.8, .46, 0x0b2342, amber)
 
-  hallShell(zone, { halfWidth: 14, from: 1, to: -31 })
+  hallShell(zone, { halfWidth: 14, from: 1, to: -44 })
   const desk = put(baggage(), -7, -13, 5, 2)
   mark('d1_tpe_checkin', '航空公司報到與託運', 'kiosk', desk, -7, -11.2, '護照、行李')
   const neighbour = put(baggage(), 7, -13, 5, 2)
@@ -206,13 +207,20 @@ export function buildTaoyuanHall(zone) {
 
   mark('d1_skip_airport', '略過機場流程（重玩用）', 'transit', put(skipStand(), 5.6, -1.6, 1.2, .3, -.5), 4.9, -.3, '直接到關西到達大廳')
 
-  wallWithGap(zone, -23, 14, 3.7, 6.4, 0x9c9d9a, '安檢隔牆')
-  const lane = put(securityLane('安全檢查・證照查驗'), 0, -23)
-  for (const s of sides) solid(s * 2.3, -23, 2.6, 1.85, '安檢輸送帶')
-  mark('d1_tpe_security', '安檢與證照查驗', 'gate', lane, 0, -21.4, '前往登機門')
-  npc('staff', 3.6, -20.6)
-  backDoor(group, -30.8, '登機門　GATES', 0x0b2342)
-  departureHall(zone)
+  // 第一航廈在 1 樓報到、3 樓安檢，中間搭手扶梯
+  // https://www.flypeach.com/tw/lm/ai/airports/airportguide_international/tpe
+  const FLOOR = 3.6, foot = -17.5, top = foot - FLOOR / .3
+  const climb = escalatorUp(zone, { z: foot, rise: FLOOR })
+  zone.setGroundHeight((x, z) => z <= top ? FLOOR : climb(x, z))
+  for (const s of sides) solid(s * 7.62, top + .1, 12.75, .3, '3 樓樓板邊')
+  const upper = raised(zone, FLOOR)
+  wallWithGap(upper, -36, 14, 3.7, 3.4, 0x9c9d9a, '安檢隔牆')
+  const lane = upper.put(securityLane('安全檢查・證照查驗'), 0, -36)
+  for (const s of sides) solid(s * 2.3, -36, 2.6, 1.85, '安檢輸送帶')
+  mark('d1_tpe_security', '安檢與證照查驗', 'gate', lane, 0, -34.4, '3 樓，前往登機門')
+  upper.npc('staff', 3.6, -33.6)
+  backDoor(upper.group, -43.8, '登機門　GATES', 0x0b2342)
+  departureHall(zone, upper, top)
   bake(group)
 }
 

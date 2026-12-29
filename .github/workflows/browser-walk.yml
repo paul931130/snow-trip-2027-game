@@ -1,0 +1,58 @@
+name: 用真的瀏覽器走七天
+
+# 只檢查，不部署：打包這個 PR，在 Chrome 裡用遊戲的自動走走完每一天，照片放在這次執行的 artifacts。
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-walk-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  edges:
+    name: 去鋸齒
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/browser/aa.mjs
+
+  walk:
+    name: Day ${{ matrix.day }}・${{ matrix.size }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        day: [1, 2, 3, 4, 5, 6, 7]
+        size: [1440x900, 390x844]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: 走一天
+        run: node tests/browser/walk.mjs ${{ matrix.day }} ${{ matrix.size }} browser-shots
+      - name: 上傳照片
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: day${{ matrix.day }}-${{ matrix.size }}
+          path: browser-shots
+          if-no-files-found: warn
+          retention-days: 14

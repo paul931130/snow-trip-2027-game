@@ -1,11 +1,7 @@
 import * as T from 'three'
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { applyPbrEnvironment, createBreathEmitter } from '../world/atmosphere.js'
 import { createResolutionGovernor } from './resolution.js'
+import { createPostFx } from './postfx.js'
 
 export const EYE_HEIGHT = 1.68
 export const PLAYER_RADIUS = 0.36
@@ -345,7 +341,7 @@ export function companionAnchor(world, player, yaw) {
 
 export function createController(options) {
   const { canvas, joystick = null, reducedMotion = false } = options
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.06
@@ -373,37 +369,22 @@ export function createController(options) {
   })
   scene.add(guideGroup)
 
-  // 電影級後製：4. 自發光光暈 (UnrealBloom) -> 6. 最後一步調色 (Filmic Color Grading + 微暗角)
-  let composer = null, bloomPass = null
+  // 後製：光暈＋調色。手機用 2 倍、電腦用 4 倍多重取樣去鋸齒
+  let postfx = null
   try {
-    composer = new EffectComposer(renderer)
-    composer.addPass(new RenderPass(scene, camera))
-    bloomPass = new UnrealBloomPass(new T.Vector2(1280, 720), 0.34, 0.5, 0.78)
-    composer.addPass(bloomPass)
-    const gradePass = new ShaderPass({
-      uniforms: { tDiffuse: { value: null } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `
-        uniform sampler2D tDiffuse;
-        varying vec2 vUv;
-        void main() {
-          vec4 c = texture2D(tDiffuse, vUv);
-          float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-          // 冷藍冬日暗部 + 暖琥珀高光電影調色
-          vec3 graded = mix(c.rgb * vec3(0.95, 0.98, 1.05), c.rgb * vec3(1.04, 1.01, 0.96), smoothstep(0.18, 0.78, luma));
-          graded = mix(vec3(luma), graded, 1.08);
-          float vig = 1.0 - smoothstep(0.56, 1.08, length(vUv - 0.5) * 1.38);
-          gl_FragColor = vec4(graded * mix(0.84, 1.0, vig), c.a);
-        }
-      `
-    })
-    composer.addPass(gradePass)
-    composer.addPass(new OutputPass())
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+    postfx = createPostFx(renderer, scene, camera, { samples: touch ? 2 : 4 })
   } catch {
-    composer = null
+    postfx = null
+  }
+  // 顯示晶片編不過後製的著色器時，改成直接畫，不要整片黑
+  let postfxBroken = false
+  renderer.debug.onShaderError = (gl, program) => {
+    postfxBroken = true
+    console.error('著色器編譯失敗', gl.getProgramInfoLog(program))
   }
 
-  const governor = createResolutionGovernor()
+  const governor = createResolutionGovernor({ effects: !!postfx })
   const events = new AbortController()
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal })
   const keys = new Set()
@@ -415,13 +396,13 @@ export function createController(options) {
   let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, lastStepCycle = 0, motion = 0
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
   let shadowAge = Infinity, shadowFrames = 0
-  let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoRetries = 0, autoGoal = null
+  let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoRetries = 0, autoWaits = 0, autoGoal = null
   const people = []
 
   function stopAutoWalk() {
     if (!autoPath) return
     autoPath = autoGoal = null
-    autoIdx = autoStuckTime = autoRetries = 0
+    autoIdx = autoStuckTime = autoRetries = autoWaits = 0
     options.onAutoWalkChange?.(false)
   }
   function toggleAutoWalk() {
@@ -540,9 +521,7 @@ export function createController(options) {
     const pr = Math.max(Math.min(full, 0.85), full * governor.scale)
     renderer.setPixelRatio(pr)
     renderer.setSize(w, h, false)
-    composer?.setPixelRatio?.(pr)
-    composer?.setSize?.(w, h)
-    bloomPass?.resolution?.set?.(w, h)
+    if (governor.effects) postfx.setSize(w, h, pr)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
@@ -582,14 +561,25 @@ export function createController(options) {
 
     const mult = options.getSpeedMultiplier?.({ onSlope }) ?? 1
     let autoDirX = 0, autoDirZ = 0, isAuto = false
-    if (enabled && autoPath && autoIdx < autoPath.length) {
+    if (enabled && autoPath) {
       while (autoIdx < autoPath.length) {
         const wp = autoPath[autoIdx]
         const dist = Math.hypot(wp.x - player.x, wp.z - player.z)
         if (dist < 0.32) autoIdx++
         else break
       }
-      if (autoIdx >= autoPath.length) {
+      if (autoIdx >= autoPath.length && autoWaits < 10 && autoGoal && nearby?.id !== targetId &&
+          Math.hypot(autoGoal.x - player.x, autoGoal.z - player.z) > 1.2) {
+        // 只走得到半路，多半是閘門還在開：停一下再重新找路，不要把人留在門外
+        velocity.x = velocity.z = 0
+        autoStuckTime += dt
+        if (autoStuckTime > 0.3) {
+          autoStuckTime = 0
+          autoWaits++
+          const path = computePath(world, player, autoGoal.x, autoGoal.z, people)
+          if (path) { autoPath = path; autoIdx = 0 }
+        }
+      } else if (autoIdx >= autoPath.length) {
         if (autoGoal) yaw = wrap(autoGoal.yaw ?? yaw)
         velocity.x = velocity.z = 0
         stopAutoWalk()
@@ -712,7 +702,8 @@ export function createController(options) {
   }
 
   function renderFrame() {
-    if (composer) composer.render()
+    // 後製關掉時直接畫到 canvas，用瀏覽器內建的去鋸齒
+    if (governor.effects && !postfxBroken) postfx.render()
     else renderer.render(scene, camera)
   }
 
@@ -875,6 +866,7 @@ export function createController(options) {
     getPose: () => ({ x: player.x, y: player.y, z: player.z, yaw, pitch, zone: world?.activeZone ?? null }),
     getNearby: () => nearby,
     getView: () => world ? nearestView(world, player) : null,
+    // 畫完要在同一個工作裡讀出來：canvas 沒有保留緩衝（手機較快）
     capture({ width = 960 } = {}) {
       const wasBreath = breath.mesh.visible
       const wasGuides = guideGroup.visible
@@ -907,7 +899,7 @@ export function createController(options) {
       breath.dispose()
       guideGeo.dispose()
       guideMat.dispose()
-      composer?.dispose?.()
+      postfx?.dispose()
       envTarget?.dispose?.()
       renderer.dispose()
     }

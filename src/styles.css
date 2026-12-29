@@ -112,7 +112,9 @@ body:not(.show-pending) .pitfalls--pending,
 #bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--snow); border-bottom-width: 2px; }
 #bubble.is-docked { left: auto; right: var(--safe-r); top: auto; bottom: 96px; }
 #bubble.is-docked::after { display: none; }
-#compass { position: absolute; left: 50%; bottom: var(--safe-b); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 20px; white-space: nowrap; color: inherit; cursor: pointer; pointer-events: auto; }
+#compass { position: absolute; left: 50%; bottom: var(--safe-b); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 14px; border-radius: 20px; white-space: nowrap; color: inherit; cursor: pointer; pointer-events: auto; }
+#compass > * { flex: none; }
+#compass #compass-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #compass:hover { border-color: var(--lantern); }
 #compass.is-auto { border-color: var(--matsu); box-shadow: 0 0 16px rgb(111 220 180 / .35); }
 .compass-auto { font-style: normal; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: rgb(255 196 107 / .2); color: var(--lantern); }

@@ -11,8 +11,8 @@ const ids = [
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
   'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
-  'omicho_brunch icoca_charger shinkansen_gate shinkansen_train tsuruga_wrong_exit tsuruga_thunderbird thunderbird_train osaka_exit_gate',
-  'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
+  'omicho_brunch walk_to_station icoca_charger shinkansen_gate shinkansen_train tsuruga_wrong_exit tsuruga_thunderbird thunderbird_train osaka_exit_gate',
+  'kaiyukan_notice metro_ride kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
   'customs_kiosk baggage_drop security_boarding kix_gate_scan return_flight'
 ]
 function inBounds(w,x,z,r=.32) {
@@ -262,7 +262,7 @@ test('realistic proportions stay in Kansai and indoor lighting includes the room
   for(let day=1;day<=7;day++) {
     const w=buildDayWorld(day)
     assert.deepEqual(w.zones.filter(z=>z.realistic).map(z=>z.id),day===1?['d1_kix_arrival']:[])
-    assert.deepEqual(w.zones.filter(z=>z.light).map(z=>z.id),day===1?['d1_kix_arrival','d1_hearton_room','d1_uniqlo_store']:[])
+    assert.deepEqual(w.zones.filter(z=>z.light).map(z=>z.id),day===1?['d1_kix_arrival','d1_osaka_b2','d1_hearton_room','d1_uniqlo_store']:[])
     if(day===1) {
       const hemi=w.group.children.find(o=>o.isHemisphereLight), sun=w.group.children.find(o=>o.isDirectionalLight)
       const read=()=>[hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity]

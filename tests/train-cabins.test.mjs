@@ -5,7 +5,7 @@ import { isFree, nearestInteractable, resolveMove } from '../src/game/controller
 
 const cabins = [
   { day: 1, zoneId: 'd1_haruka_platform', id: 'd1_haruka_board', seat: '7A', center: [-7.5, -8] },
-  { day: 5, zoneId: 'd5_kanazawa', id: 'd5_shinkansen_train', seat: '12E', center: [-10, -25], gate: [0, -18] },
+  { day: 5, zoneId: 'd5_kanazawa', id: 'd5_shinkansen_train', seat: '12E', center: [-7.2, -42], gate: [0, -18] },
   { day: 5, zoneId: 'd5_tsuruga', id: 'd5_thunderbird_train', seat: '9D', center: [-10, -26], gate: [-4, -19] }
 ]
 

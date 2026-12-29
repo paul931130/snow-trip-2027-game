@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { paint } from './materials.js'
 import { portrait, stridePose, createFigure, suitcaseParts } from './people.js'
 
 // Local +Z is forward. Keep removable clothing separate from the permanent face.
@@ -11,13 +12,28 @@ export function createCompanion(initialAppearance = {}) {
   const sphere = new T.SphereGeometry(1, 12, 8)
   const cube = new T.BoxGeometry()
   const skin = 0xe8b494, hair = 0x382432, ink = 0x241927, rose = 0xb95853
-  const wool = 0x215e62, shadow = 0x164256, cream = 0xffeed2, gold = 0xffbd53
+  // 冬衣用染色羊毛和毛線的顏色，不用玩偶般的高彩度
+  const wool = 0x3a5557, lining = 0x26383d, denim = 0x2b3647, cream = 0xe9dcc6, gold = 0xffbd53, horn = 0x6f5136
+  const knit = 0x94564c, rib = 0xa8695c, knitDark = 0x733f3b
   const plum = 0x942347, silk = 0xc94160, boot = 0x633e38
 
+  // 斜紋毛料的細凹凸，只有走近才看得到
+  const twill = paint(64, 64, c => {
+    c.fillStyle = '#808080'; c.fillRect(0, 0, 64, 64)
+    for (let y = 0; y < 64; y += 4) for (let x = 0; x < 64; x += 8) {
+      c.fillStyle = '#c4c4c4'; c.fillRect((x + y) % 64, y, 5, 2)
+      c.fillStyle = '#4a4a4a'; c.fillRect((x + y + 5) % 64, y, 3, 3)
+    }
+  })
+  twill.wrapS = twill.wrapT = T.RepeatWrapping
+  twill.repeat.set(9, 7)
   function cloth(color) {
-    if (!palette.has(color)) palette.set(color, new T.MeshStandardMaterial({
-      color, roughness: color === gold ? .42 : .97, metalness: color === gold ? .45 : 0
-    }))
+    if (!palette.has(color)) {
+      const material = new T.MeshStandardMaterial({ color, roughness: color === gold ? .42 : .97, metalness: color === gold ? .45 : 0 })
+      if (color === wool) Object.assign(material, { bumpMap: twill, bumpScale: 1.2 })
+      if ([knit, rib, knitDark].includes(color)) Object.assign(material, { bumpMap: twill, bumpScale: 2.6 })
+      palette.set(color, material)
+    }
     return palette.get(color)
   }
   function attach(parent, obj, x, y, z) {
@@ -93,31 +109,37 @@ export function createCompanion(initialAppearance = {}) {
   flower(pin, -.206, .223, .2, .033, rose)
   for (let i = 0; i < 4; i++) oval(pin, gold, -.31, .074 - i * .034, .17, .011, .019, .011)
 
-  oval(hat, rose, 0, .194, -.014, .337, .226, .32)
-  weave(hat, plum, .96, [.1,.31], [.114,.35], [.19,.35], [.21,.319])
+  oval(hat, knit, 0, .2, -.014, .327, .222, .31)
+  weave(hat, knitDark, .96, [.1,.312], [.114,.34], [.19,.34], [.21,.312])
   for (let i = 0; i < 32; i++) {
     const a = i * Math.PI / 16
-    oval(hat, silk, .348 * Math.sin(a), .154, .334 * Math.cos(a), .012, .05, .012)
+    oval(hat, rib, .338 * Math.sin(a), .154, .325 * Math.cos(a), .012, .05, .012)
   }
-  oval(hat, cream, -.04, .441, 0, .097, .091, .097)
-  strip(hat, cream, .069, .152, .334, .056, .063, .012).rotation.y = .2
-  oval(hat, silk, .069, .152, .342, .014, .014, .006)
+  oval(hat, cream, -.02, .43, 0, .072, .066, .072)
 
-  weave(coat, wool, .8, [.415,0], [.42,.247], [.46,.268], [.8,.213],
-    [.931,.224], [1.024,.187], [1.064,.09], [1.066,0])
-  weave(coat, shadow, .8, [.432,.262], [.464,.271])
-  for (let i = 0; i < 4; i++) {
-    strip(coat, shadow, 0, .57 + i * .112, .207 - i * .011, .106, .018, .017)
-    oval(coat, gold, .019, .57 + i * .112, .221 - i * .011, .025, .012, .01)
+  // 及膝上的直筒毛料大衣：肩線俐落、下襬微開，單排牛角釦
+  weave(coat, wool, .76, [.36,0], [.365,.238], [.4,.243], [.62,.222], [.8,.206],
+    [.931,.214], [1.008,.186], [1.05,.098], [1.056,0])
+  weave(coat, lining, .76, [.358,.236], [.372,.245])
+  strip(coat, lining, .034, .7, .166, .007, .62, .012).rotation.x = -.055
+  for (let i = 0; i < 4; i++) oval(coat, horn, .058, .5 + i * .125, .181 - i * .0085, .013, .014, .007)
+  for (const s of [-1, 1]) {
+    strip(coat, lining, s * .128, .56, .141, .092, .02, .014).rotation.set(0, s * .52, s * .08)
+    const lapel = strip(coat, wool, s * .062, .965, .142, .078, .17, .02)
+    lapel.rotation.set(-.42, s * .2, s * .42)
   }
-  weave(collar, cream, .87, [.962,.159], [1.03,.193], [1.126,.159])
-  oval(collar, gold, .132, .844, .15, .033, .033, .012)
-  strip(collar, rose, .132, .844, .164, .022, .022, .005).rotation.z = Math.PI / 4
-  oval(scarf, rose, 0, 1.05, 0, .277, .093, .232).rotation.z = -.1
-  const tail = joint(scarf, 'fringe', -.119, 1.025, .209)
-  strip(tail, rose, 0, -.168, 0, .104, .336, .042)
-  for (const y of [-.278, -.308]) strip(tail, cream, 0, y, .022, .105, .011, .005)
-  for (let i = -2; i <= 2; i++) strip(tail, plum, i * .021, -.355, 0, .012, .04, .021)
+  weave(coat, wool, .84, [1.0,.128], [1.05,.142], [1.095,.126], [1.1,.108])
+  weave(collar, cream, .87, [.99,.118], [1.05,.112], [1.126,.104], [1.13,.09])
+  // 圍巾繞兩圈，貼著脖子，前面垂一條
+  for (const [y, wide, tilt] of [[1.005, .19, -.09], [1.062, .172, .1]]) {
+    const wrap = weave(scarf, y < 1.05 ? knit : rib, .86, [-.045,wide-.06], [-.034,wide-.012], [0,wide], [.034,wide-.014], [.046,wide-.06])
+    wrap.position.y = y
+    wrap.rotation.z = tilt
+  }
+  const tail = joint(scarf, 'fringe', -.085, 1.0, .165)
+  strip(tail, knit, 0, -.17, .004, .11, .34, .026)
+  for (const y of [-.262, -.29]) strip(tail, cream, 0, y, .019, .111, .009, .003)
+  for (let i = -3; i <= 3; i++) strip(tail, knitDark, i * .016, -.356, .004, .008, .036, .014)
 
   weave(kimono, silk, .82, [.155,0], [.155,.236], [.21,.243], [.77,.202],
     [.937,.231], [1.038,.184], [1.09,.09], [1.09,0])
@@ -141,10 +163,10 @@ export function createCompanion(initialAppearance = {}) {
     const thigh=joint(body,'hip',s*.081,.851)
     const shin=joint(thigh,'knee',0,-.397)
     const trouser=joint(thigh,'trouser')
-    weave(trouser,shadow,1,[-.417,.059],[-.35,.064],[-.19,.077],[-.05,.084],[0,.079])
+    weave(trouser,denim,1,[-.417,.059],[-.35,.064],[-.19,.077],[-.05,.084],[0,.079])
     const calf=joint(shin,'calf')
-    weave(calf,shadow,1,[-.383,.052],[-.225,.058],[-.095,.069],[0,.059])
-    oval(calf,shadow,0,0,0,.059,.059,.059)
+    weave(calf,denim,1,[-.383,.052],[-.225,.058],[-.095,.069],[0,.059])
+    oval(calf,denim,0,0,0,.059,.059,.059)
     const shoe=joint(shin,'boot')
     oval(shoe,boot,0,-.39,.033,.054,.053,.112)
     oval(shoe,boot,0,-.349,0,.057,.074,.062)
@@ -160,18 +182,22 @@ export function createCompanion(initialAppearance = {}) {
     const arm=joint(body,'shoulder',s*.15,1.275)
     arm.rotation.z=s*.132
     const sleeve=joint(arm,'sleeve')
-    oval(sleeve,wool,0,-.125,0,.06,.165,.068)
-    oval(sleeve,wool,-s*.02,-.02,0,.062,.05,.07)
-    oval(sleeve,wool,0,-.352,.024,.055,.164,.06).rotation.x=-.18
-    oval(sleeve,shadow,0,-.479,.047,.046,.028,.049)
+    // 上臂和前臂兩節直筒袖，手肘微彎
+    weave(sleeve,wool,1.08,[-.262,.047],[-.12,.053],[-.02,.057],[.028,.046],[.046,0])
+    const cuffed=weave(sleeve,wool,1.05,[-.24,0],[-.238,.043],[-.1,.047],[.012,.047],[.03,0])
+    cuffed.position.y=-.255
+    cuffed.rotation.x=-.2
+    const hem=weave(sleeve,lining,1.05,[-.243,.044],[-.222,.0455])
+    hem.position.y=-.255
+    hem.rotation.x=-.2
     const drape=joint(arm,'furisode')
     oval(drape,silk,0,-.248,.022,.081,.336,.12)
     oval(drape,plum,0,-.501,.026,.065,.095,.114)
     flower(drape,0,-.35,.14,.03,cream)
     const hand=oval(arm,skin,0,-.527,.061,.033,.056,.037)
     const mitten=joint(arm,'mitten')
-    oval(mitten,rose,0,-.533,.061,.044,.062,.051)
-    oval(mitten,rose,-s*.032,-.516,.089,.016,.033,.021)
+    oval(mitten,knit,0,-.533,.061,.04,.06,.046)
+    oval(mitten,knit,-s*.032,-.516,.089,.016,.033,.021)
     oval(mitten,cream,0,-.485,.048,.049,.018,.055)
     limbs.push({s,arm,thigh,shin,cuff,sleeve,drape,hand,mitten,shoe,tabi,trouser,calf})
   }
@@ -196,7 +222,7 @@ export function createCompanion(initialAppearance = {}) {
       attach(parent,new T.Mesh(geometry,material),0,0,0).castShadow=true
     }
   }
-  for(const layer of [hat,coat,tail,pin,kimono,...limbs.map(l=>l.drape)]) stitch(layer)
+  for(const layer of [hat,coat,tail,pin,kimono,...limbs.flatMap(l=>[l.drape,l.sleeve,l.mitten,l.shoe,l.calf])]) stitch(layer)
 
   const appearance = {}
   function setAppearance(opts = {}) {
@@ -243,7 +269,7 @@ export function createCompanion(initialAppearance = {}) {
     if (on === realistic) return
     realistic = on
     if (on && !figure) {
-      figure = createFigure({ coat: wool, pants: 0x2a2f3d, hair, skin: 0xe6b793, shoes: boot, longHair: true, suitcase: caseColor, height: 1.62 })
+      figure = createFigure({ coat: wool, pants: denim, hair, skin: 0xe6b793, shoes: boot, longHair: true, suitcase: caseColor, height: 1.62 })
       figure.root.name = '旅伴（真實比例）'
       group.add(figure.root)
     }
@@ -315,6 +341,7 @@ export function createCompanion(initialAppearance = {}) {
       group.clear()
       for (const geo of shapes) geo.dispose()
       for (const material of palette.values()) material.dispose()
+      twill.dispose()
       shapes.clear()
       palette.clear()
     }

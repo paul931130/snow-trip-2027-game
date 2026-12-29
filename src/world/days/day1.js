@@ -12,6 +12,7 @@ import { buildWalkableFlightBoarding, buildWalkableTrainCabin } from '../cabins.
 import { buildTaoyuanHall, buildKansaiEntry } from '../airport.js'
 import { buildKansaiArrival } from '../kansai.js'
 import { buildUmedaStreet } from '../umeda.js'
+import { buildUmekita } from '../umekita.js'
 
 const ink=0x162941
 
@@ -25,7 +26,12 @@ function roomDoor() {
   box(g,0x78554b,0,1.24,.31,1.56,2.48,.09)
   box(g,ink,.57,1.1,.387,.16,.39,.07)
   rod(g,0xf7c688,[.36,1.07,.465],[.63,1.07,.465],.035)
-  sign(g,'客室 ↑ ELEVATOR',0,2.51,.44,1.67,.41,ink)
+  // 房門內側：貓眼、防盜鏈和避難路線圖，不是電梯招牌
+  rod(g,0xb9a27c,[0,1.52,.355],[0,1.52,.375],.02)
+  box(g,0xb9a27c,.6,1.45,.38,.2,.035,.03)
+  box(g,0xf4f1e6,-.05,1.78,.365,.42,.3,.012)
+  sign(g,'避難経路図',-.05,1.87,.375,.36,.08,0x2f6b4a)
+  for(const [x,y,w,h] of [[-.05,1.74,.36,.05],[-.17,1.69,.05,.1],[.08,1.69,.05,.1]]) box(g,0x9fb8a6,x,y,.374,w,h,.006)
   return g
 }
 
@@ -66,8 +72,8 @@ function harukaPlatform(zone) {
 }
 
 export default function day1(ctx) {
-  buildTaoyuanHall(ctx.zone({id:'d1_tpe_hall',title:'桃園機場 T1 入口 → 報到託運 → 安檢・證照查驗',
-    index:0,minX:-14,maxX:14,minZ:-31,maxZ:11.5,spawn:[0,9.6,0],snowy:false,backdrop:'flight-day',
+  buildTaoyuanHall(ctx.zone({id:'d1_tpe_hall',title:'桃園機場 T1 入口 → 1F 報到託運 → 3F 安檢・證照查驗',
+    index:0,minX:-14,maxX:14,minZ:-44,maxZ:11.5,spawn:[0,9.6,0],snowy:false,backdrop:'flight-day',
     sky:{background:0x7fbdf0,fogColor:0xc4def2,fogNear:34,fogFar:120}}))
 
   const z0=ctx.zone({id:'d1_tpe_flight',title:'桃園機場 T1 登機門 → 空橋 → 14:40 飛往關西客艙',
@@ -83,17 +89,18 @@ export default function day1(ctx) {
 
   buildKansaiArrival(ctx.zone({id:'d1_kix_arrival',title:'關西機場 T1 到達大廳 1F → 2F 連絡通路 → 關西空港站改札・HARUKA 每小時 :16／:46 發車',
     index:3,minX:-16,maxX:22,minZ:-64,maxZ:8,spawn:[7,5.6,.32],snowy:false,realistic:true,
-    floorType:'arrivaltile',backdrop:'airport-bay',
+    floorType:'arrivaltile',backdrop:'bay-night',
     light:{sky:0xfff4e7,ground:0x8c857d,ambient:1.4,sun:.3},
     sky:{background:0x161d33,fogColor:0x3f3c3b,fogNear:46,fogFar:190}}))
 
   harukaPlatform(ctx.zone({id:'d1_haruka_platform',title:'關西空港站 JR 4 番線月台 → 特急 HARUKA',
-    index:4,minX:-14,maxX:12,minZ:-26,maxZ:10,spawn:[0,6,0],snowy:false,floorType:'stationtile',backdrop:'airport-bay',
+    index:4,minX:-14,maxX:12,minZ:-26,maxZ:10,spawn:[0,6,0],snowy:false,floorType:'stationtile',backdrop:'bay-night',
     sky:{background:0x161d33,fogColor:0x26324d,fogNear:34,fogFar:130}}))
 
-  umekita(ctx.zone({id:'d1_osaka_b2',title:'JR大阪駅 B2 うめきた地下月台 → 手扶梯上 1F 西口',
+  buildUmekita(ctx.zone({id:'d1_osaka_b2',title:'JR大阪駅 B2 うめきた地下月台 24 番線 → 改札內通道 → 1F 西口',
     index:5,minX:-12,maxX:12,minZ:-26,maxZ:8,spawn:[0,5,0],floorType:'stationtile',indoor:true,
-    sky:{background:0x111a2c,fogColor:0x1a263e,fogNear:28,fogFar:100}}))
+    light:{sky:0xf6f8fc,ground:0x8e8c88,ambient:1.95,sun:.12},
+    sky:{background:0x111418,fogColor:0x1b1d21,fogNear:30,fogFar:95}}))
 
   buildUmedaStreet(ctx.zone({id:'d1_osaka_umeda',title:'JR大阪駅 1F 西口 → KITTE 大阪 → 哈頓西梅田大廳',
     index:6,minX:-18,maxX:24,minZ:-44,maxZ:8,spawn:[0,6,0],floorType:'stationtile',backdrop:'osaka-night',
@@ -105,56 +112,7 @@ export default function day1(ctx) {
 
   uniqlo(ctx.zone({id:'d1_uniqlo_store',title:'UNIQLO UMEDA｜21:00 閉店',
     index:8,minX:-13,maxX:13,minZ:-26,maxZ:8,spawn:[0,5,0],floorType:'terrazzo',backdrop:'osaka-night',
-    light:{sky:0xffffff,ground:0xe2e6ef,ambient:2.1,sun:.4}}))
-}
-
-function umekita({group,put,solid,mark,paving,setGroundHeight}) {
-  const slate=0x293745, led=glow(0xc6efff)
-  setGroundHeight((x,z)=>z<=-12 ? 3 : Math.abs(x)<=1.1 ? Math.max(0,(-2-z)*.3) : 0)
-  box(group,slate,0,7,-9,25,.3,35)
-  for(const z of [8.1,-26.1]) box(group,slate,0,3.5,z,25,7,.2)
-  for(const s of [-1,1]){
-    box(group,slate,s*12.1,3.5,-9,.2,7,34)
-    for(const z of [5,-2,-9,-16,-23]){
-      const x=s*4.5
-      box(group,slate,x,3.4,z,.72,6.8,.72)
-      box(group,led,x,6.45,z,1,.1,1)
-      solid(x,z,.72,.72,'月台柱')
-      box(group,led,s*2.6,6.8,z,.19,.08,6.6)
-    }
-  }
-  const train=vehicle('haruka')
-  delete train.tick
-  put(train,-8,-2,0,0,0,-.38)
-  box(group,0x171e29,-9,.01,-2,6,.02,20)
-  solid(-9,-2,6,20,'HARUKA 軌道')
-  paving(-5.55,-2,.42,20)
-  for(const x of [-3,3]) rod(group,slate,[x,3.8,-1],[x,6.9,-1],.035)
-  sign(group,'JR大阪駅 B2 うめきた地下月台｜エスカレーターで 1F 西口へ ↑',0,3.42,-1,8.8,.86,ink)
-
-  box(group,slate,0,1.4,-19,24,2.8,14)
-  box(group,surface('stationtile',8,5),0,2.9,-19,24,.2,14)
-  const glass=new T.MeshStandardMaterial({color:0x96eaff,transparent:true,opacity:.38,depthWrite:false})
-  const slope=Math.atan(.3), length=Math.hypot(10,3)
-  for(const s of [-1,1]){
-    const x=s*1.25
-    box(group,glass,x,2,-7,.16,1,length).rotation.x=slope
-    rod(group,slate,[x,1,-2],[x,4,-12],.085)
-    rod(group,led,[x,.12,-2],[x,3.12,-12],.036)
-    solid(x,-7,.2,10,'手扶梯玻璃護欄')
-    // Close the exposed landing edge on both sides of the escalator.
-    box(group,glass,s*6.625,3.5,-12,10.75,1,.12)
-    box(group,slate,s*6.625,4,-12,10.75,.08,.14)
-    solid(s*6.625,-12,10.75,.16,'上層平台護欄')
-  }
-  for(let i=0;i<40;i++){
-    const y=(i+.5)*.075,z=-2-(i+.5)*.25
-    box(group,0x52616d,0,y-.065,z,2.35,.13,.25)
-    box(group,0xfcc533,0,y+.003,z+.1,2.28,.008,.035)
-  }
-  bake(group)
-  const exit=put(gate('うめきた地下口｜1F西口へ'),0,-18,3,2,0,3)
-  mark('d1_osaka_umekita_exit','JR大阪站 梅北地下口改札','gate',exit,0,-16)
+    light:{sky:0xffffff,ground:0xb8b5b0,ambient:1.3,sun:.3}}))
 }
 
 function heartonRoom({group,put,solid,mark}) {
@@ -171,7 +129,7 @@ function heartonRoom({group,put,solid,mark}) {
   solid(0,4.2,11,.55,'入口牆')
   box(group,plaster,0,3,4.2,3.36,.4,.2)
   const door=put(roomDoor(),0,4.2,0,0,Math.PI)
-  mark('d1_leave_room','出門前往 UNIQLO 梅田街區（徒歩 5 分）','transit',door,0,3)
+  mark('d1_leave_room','出門前往 UNIQLO UMEDA（LINKS UMEDA 1・2 樓）','transit',door,0,3)
   for(const x of [-3.9,-1.3,1.3,3.9]) box(group,ink,x,1.8,-6,.07,2,.16)
   // Indoor zones omit the automatic horizon. Build a lit skyline beyond the sill.
   const city=new T.Group(), cool=glow(0xaadfff)

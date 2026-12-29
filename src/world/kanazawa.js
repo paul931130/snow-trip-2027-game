@@ -202,6 +202,43 @@ export function sidePine(tree,s) {
   return tree
 }
 
+/**
+ * 霞ヶ池：從唐崎松旁邊往東展開的大片水面，中間有小島，岸邊的石頭頂著雪。
+ * 官方順路上，徽軫燈籠、唐崎松、內橋亭都在這座池邊：https://shiro-niwa.pref.ishikawa.lg.jp/kenrokuen-garden/course.html
+ */
+export function kasumiPond({group,solid}) {
+  const [cx,cz,rx,rz]=[17.5,-49.5,7.5,8.5]
+  const water=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshStandardMaterial({map:pondMap(),roughness:.2}))
+  water.rotation.x=-Math.PI/2
+  water.scale.set(rx,rz,1)
+  water.position.set(cx,.02,cz)
+  water.name='霞ヶ池'
+  group.add(water)
+  const {crown,finish}=scenery(group), roll=dice(77), snow=0xdfe5ea
+  for(let i=0;i<46;i++) {
+    const a=i*Math.PI/23, r=.32+.5*roll(), wave=1+.03*Math.sin(a*5)
+    const x=cx+rx*wave*Math.cos(a), z=cz+rz*wave*Math.sin(a)
+    crown(0x2b2a25,x,.06,z,r*1.15,.62*r,r)
+    crown(snow,x,.42*r+.04,z,r*1.12,.44*r,r)
+    if(i%3===0) crown(snow,x+.5*Math.cos(a),.02,z+.5*Math.sin(a),1.5,.2,1.2)
+  }
+  // 池中小島：石頭圍一圈，上面是積雪的松
+  const [ix,iz]=[19.2,-51]
+  crown(0x4a4c45,ix,.02,iz,2.3,.42,1.7)
+  crown(snow,ix,.16,iz,2.1,.46,1.5)
+  for(let i=0;i<13;i++) {
+    const a=i*.483, r=.24+.2*roll()
+    crown(0x2b2a25,ix+2.25*Math.cos(a),.08,iz+1.66*Math.sin(a),r*1.2,r,r)
+    crown(snow,ix+2.25*Math.cos(a),.08+r*.7,iz+1.66*Math.sin(a),r*1.1,r*.45,r)
+  }
+  finish()
+  plant(group,cedarMap(.75),[[ix-.7,.3,iz,3.4,0xdfe5e8],[ix+.6,.3,iz+.3,2.6,0xb4bec2],[ix+.2,.3,iz-.6,3,0xf4f6f7]],{name:'池中小島的松',shadow:false})
+  for(let i=0;i<7;i++) {
+    const z=cz-rz+(i+.5)*rz*2/7, half=rx*Math.sqrt(1-((z-cz)/rz)**2)
+    solid(cx,z,half*2+.9,rz*2/7,'霞ヶ池')
+  }
+}
+
 export function winterGarden(group) {
   tufts=undefined
   const {block,crown,finish}=scenery(group)

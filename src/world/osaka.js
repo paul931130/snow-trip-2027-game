@@ -1,8 +1,9 @@
 import * as T from 'three'
-import { kit, boards, bystanders, floorFinish, railSign, infoScreen, joints, speckle, fill, text } from './fitout.js'
+import { kit, boards, gateRow, bystanders, floorFinish, railSign, infoScreen, joints, speckle, fill, text } from './fitout.js'
+import { facades } from './facades.js'
 
-// 依 2014–2025 年現場照片：御堂筋線梅田站的白磚柱與格柵天花，
-// 以及心齋橋筋拱廊的深色弧頂、白色扇形肋、兩側連續燈管與直式袖看板。
+// 梅田（M16）和心齋橋（M19）相隔三站，分成兩個場景。依 2014–2025 年現場照片：
+// 御堂筋線梅田站的白磚柱與格柵天花，以及心齋橋筋拱廊的深色弧頂、白色扇形肋、兩側連續燈管與直式袖看板。
 // 店名都是虛構的通用字樣，不仿真實品牌。
 const tile = 0x9f9d96, steel = 0x7d8084, dark = 0x17191c, cream = 0xa9a393
 
@@ -23,24 +24,24 @@ const poster = (tone, head, sub, ink = '#fff') => (c, w, h) => {
   text(c, sub, w * .07, h * .55, h * .11, ink, { max: w * .86, weight: '600' })
 }
 
-export function osakaStreet(zone) {
+/** 梅田駅（M16）地下改札口。往心齋橋要先過這裡的改札、搭三站。 */
+export function umedaConcourse(zone) {
   const { group, solid } = zone
-  const { slab, lamp, bar, tube, finish } = kit(group, '梅田與心齋橋')
-  const signs = boards(group, '大阪招牌', { density: 120 })
+  const { slab, lamp, bar, tube, finish } = kit(group, '梅田地下連絡通道')
+  const signs = boards(group, '梅田招牌', { density: 120 })
 
   // —— 梅田地下連絡通道 ——
-  // Both finishes share the larger arcade reflection backing and meet at z = -11.
   const y = .0065
-  floorFinish(group, { y, backing: false, z: -.75, w: 52, d: 20.5, tile: [5, 5], color: 0x6b645a, roughness: .36, shine: .1,
+  floorFinish(group, { y, z: -5.75, w: 52, d: 30.5, tile: [5, 5], color: 0x6b645a, roughness: .36, shine: .1,
     draw: c => {
       speckle(c, 9000, '#ffffff18', '#00000026')
       c.strokeStyle = '#463f37'; c.lineWidth = 2
       for (let i = -512; i <= 1024; i += 128) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 512, 512); c.moveTo(i, 512); c.lineTo(i + 512, 0); c.stroke() }
     } })
-  slab(0x5f6163, 0, 4.98, -.75, 52, .14, 20.5)
-  for (let i = 0; i < 82; i++) slab(0x8f9190, 0, 4.86, 9.4 - i * .25, 52, .1, .15)
-  for (let z = 7.5; z > -10; z -= 3.6) for (const x of [-18, -11.6, -4.2, 4.2, 11.6, 18]) lamp(0xfafaf4, x, 4.79, z, 3.4, .05, .2, { gain: 1.6 })
-  for (const z of [5, -2, -9]) slab(0xa8a69e, 0, 4.62, z, 52, .5, .95)
+  slab(0x5f6163, 0, 4.98, -5.75, 52, .14, 30.5)
+  for (let i = 0; i < 122; i++) slab(0x8f9190, 0, 4.86, 9.4 - i * .25, 52, .1, .15)
+  for (let z = 7.5; z > -20; z -= 3.6) for (const x of [-18, -11.6, -4.2, 4.2, 11.6, 18]) lamp(0xfafaf4, x, 4.79, z, 3.4, .05, .2, { gain: 1.6 })
+  for (const z of [5, -2, -9, -16]) slab(0xa8a69e, 0, 4.62, z, 52, .5, .95)
   for (const s of [-1, 1]) {
     for (const z of [5, -2, -9]) {
       const x = s * 8
@@ -60,8 +61,11 @@ export function osakaStreet(zone) {
       slab(dark, s * 22.16, 1.95, z, .06, 1.75, 3.2)
       signs.add(poster(['#35657f', '#9c3f35', '#4c6b4a', '#7b5a86'][(k + (s > 0 ? 1 : 0)) % 4], ['冬のセール', '年始 初売り', '大阪の味', '夜景クルーズ'][(k + (s > 0 ? 2 : 0)) % 4], ['WINTER SALE', 'NEW YEAR', 'TASTE OSAKA', 'NIGHT VIEW'][(k + (s > 0 ? 2 : 0)) % 4]), s * 22.12, 1.95, z, 3, 1.55, { yaw: -s * Math.PI / 2, scale: .6 })
     }
-    // 通道與商店街之間：兩側的店面牆與上方招牌帶
-    slab(cream, s * 14.4, 4, -10.72, 15.6, 1.9, .2)
+    // 改札兩側的地下街店面
+    slab(cream, s * 14.9, 4, -10.72, 14.6, 1.9, .2)
+    slab(0x24211f, s * 14.9, 1.6, -10.74, 14.6, 3.2, .16)
+    solid(s * 14.9, -10.72, 14.6, .4, '地下街店面')
+    for (let k = 0; k < 5; k++) lamp([0xffe9c4, 0xf3f6ff, 0xffd9a0][(k + (s > 0 ? 1 : 0)) % 3], s * (9 + k * 2.9), 1.35, -10.63, 2.4, 2.3, .03, { gain: .62 })
     slab(dark, s * 14.4, 3.55, -10.6, 15.4, .62, .1)
   }
   slab(tile, 0, 2.4, 9.1, 46, 4.8, .2)
@@ -78,17 +82,97 @@ export function osakaStreet(zone) {
     signs.add(draw, x, y, z + .108, w, h)
   }
   // 原橫幅的柱位不動，柱面做成導引柱
-  for (const [x, z] of [[-11.7, .82], [11.7, .82], [-11.7, -12.18], [11.7, -12.18]]) { solid(x, z, .27, .27, '柱'); slab(0x2b2d31, x, 1.5, z, .24, 3, .24) }
+  for (const [x, z] of [[-11.7, .82], [11.7, .82]]) { solid(x, z, .27, .27, '柱'); slab(0x2b2d31, x, 1.5, z, .24, 3, .24) }
   hang(metroSign, 0, 3.85, 1, 6.6, .8)
   hang(railSign([{ w: 1.3, main: '梅田　地下街', sub: 'Umeda Underground' }, { bg: '#f4e500', main: 'JR 大阪駅', sub: 'JR Osaka Sta.', arrow: '→' }]), -5.6, 3.72, -3.9, 5.2, .66)
-  hang(railSign([{ main: '商店街　百貨店', sub: 'Shopping Arcade', arrow: '↑' }, { bg: '#f4e500', main: '出口', sub: 'Exit 5–8', arrow: '→' }]), 5.4, 3.72, -3.9, 5.2, .66)
-  hang(infoScreen('御堂筋線　次の電車', [[['なかもず', '#fff', .04], ['10:42', '#ffd24a', .62]], [['千里中央', '#fff', .04], ['10:44', '#ffd24a', .62]]], { band: '#b3202b' }), 12.8, 3.5, -3.9, 2.8, .95)
+  hang(railSign([{ main: '御堂筋線　改札', sub: 'Midosuji Line', arrow: '↑' }, { bg: '#f4e500', main: '出口', sub: 'Exit 5–8', arrow: '→' }]), 5.4, 3.72, -3.9, 5.2, .66)
+  hang(infoScreen('御堂筋線　次の電車', [[['なかもず', '#fff', .04], ['10:42', '#ffd24a', .62]], [['箕面萱野', '#fff', .04], ['10:44', '#ffd24a', .62]]], { band: '#b3202b' }), 12.8, 3.5, -3.9, 2.8, .95)
   for (const s of [-1, 1]) for (let k = 0; k < 5; k++) signs.add((c, w, h) => {
     fill(c, ['#8f2a2a', '#efe9da', '#24506b', '#e8d9b0', '#38553f'][k], 0, 0, w, h)
     text(c, [['くすり', '喫茶', 'めがね', 'お好み焼', '本'], ['みやげ', 'うどん', '靴修理', '甘味処', '花']][s > 0 ? 1 : 0][k], w / 2, h * .53, h * .66, k % 2 ? '#3a2417' : '#fff', { align: 'center', max: w * .9 })
   }, s * (8.4 + k * 3), 3.55, -10.54, 2.8, .56, { scale: .7 })
 
-  // —— 心齋橋筋拱廊 ——
+  // 改札列：左邊往中央線（海遊館方面），右邊往心齋橋
+  const row = { slab, lamp }
+  for (const s of [-1, 1]) gateRow(row, s * 5.09, s, 2, -9)
+  gateRow(row, 2.11, -1, 3, -9)
+  slab(0x9fb0b6, -1.68, .6, -9, .84, 1.2, .06)
+  solid(0, -9, 15.2, 1.9, '御堂筋線 改札')
+  hang(railSign([{ w: 1.5, bg: '#0b6b3a', fg: '#fff', main: '大阪港（海遊館）方面', sub: 'Osakako　本町で中央線のりかえ' }]), -3.6, 3.3, -8.1, 4.4, .7)
+  hang(railSign([{ w: .5, bg: '#d6242f', fg: '#fff', main: '1', sub: '' }, { w: 2, main: '心斎橋・なんば方面', sub: 'Shinsaibashi, Namba　3 駅' }]), 3.6, 3.3, -8.1, 4.4, .7)
+  // 改札內：盡頭是往兩個月台的樓梯
+  slab(tile, 0, 2.4, -20.6, 52, 4.8, .2)
+  slab(0x9a2730, 0, 3.6, -20.48, 52, .16, .04)
+  for (const [i, x] of [3.8, -3.8].entries()) {
+    slab(0x101114, x, 1.35, -20.47, 4.4, 2.7, .04)
+    for (let k = 0; k < 6; k++) slab(0x6c6a66, x, .1 + k * .04, -20.4 - k * .01, 4.2, .02, .04)
+    signs.add(railSign([{ w: .5, bg: '#d6242f', fg: '#fff', main: String(i + 1), sub: '' }, { w: 2.4, main: i ? '箕面萱野・新大阪方面' : 'なかもず・天王寺方面', sub: i ? 'for Minoh-kayano' : 'for Nakamozu', arrow: '↓' }]), x, 3.05, -20.4, 4.4, .62)
+  }
+  signs.finish()
+
+  const back = Math.PI
+  bystanders(group, [
+    ['pack', -2.6, 3.4, back], ['case', 5.4, 2.2, back + .2], ['long', 6.3, -3.4, .3], ['phone', 9.2, -3.6, -.8], ['stand', -10.4, 1.4, 1.2], ['long', -11.2, -4.8, 2.2], ['phone', 13.5, 3.2, -1.6], ['pack', -15.2, 4.8, .9],
+    ['pack', 3.2, -12.6, back], ['long', 1.4, -14.8, back], ['case', -4.4, -13.4, back], ['stand', -2.6, -17, .2], ['long', 5.2, -17.8, back]
+  ])
+  finish({ mirror: true })
+}
+
+/** 百貨店一樓的免稅櫃檯：拱廊右側的室內，兩道玻璃牆中間是入口。 */
+function taxFreeHall({ slab, lamp, signs, solid }) {
+  const [front, rear, near, far, top] = [6.2, 17.2, -35.2, -45.2, 3.1], mid = (near + far) / 2
+  const wall = 0xc9c6bd
+  slab(0x8b8579, front, 1.55, -34.3, .16, 3.1, 1.8)
+  for (const z of [near, far]) {
+    slab(wall, (front + rear) / 2, top / 2, z, rear - front, top, .16)
+    solid((front + rear) / 2, z, rear - front, .3, '免稅櫃檯側牆')
+  }
+  slab(wall, rear, top / 2, mid, .16, top, near - far)
+  solid(rear, mid, .3, near - far, '免稅櫃檯後牆')
+  slab(0xdedcd4, (front + rear) / 2, top + .05, mid, rear - front, .1, near - far)
+  slab(0xb9b2a4, (front + rear) / 2, .022, mid, rear - front - .1, .004, near - far - .2)
+  for (const x of [8.4, 11.6, 14.8]) for (const z of [-37.4, -40.2, -43]) lamp(0xfffaf0, x, top - .01, z, 1.8, .03, .5, { gain: 1.3 })
+  for (const [z, d] of [[-36.8, 3.2], [-43.6, 3.2]]) {
+    slab(0x7f98a3, front, 1.5, z, .05, 2.9, d)
+    for (const e of [-1, 0, 1]) slab(0x2b2f35, front, 1.5, z + e * d / 2, .09, 3, .07)
+    solid(front, z, .3, d, '玻璃牆')
+  }
+  for (const z of [-36.6, -43.8]) { slab(0x3a3128, 14.6, 1.1, z, 4, 2.2, .5); for (let k = 0; k < 7; k++) slab([0xb5483a, 0x2f6b6b, 0xd9b04a][k % 3], 13 + k * .53, 1.35, z + (z > mid ? -.3 : .3), .34, .42, .14) }
+  slab(0x23262b, front - .1, 3.35, mid, .16, .7, 10)
+  signs.add((c, w, h) => { fill(c, '#23262b', 0, 0, w, h); text(c, '百貨店 1F　免税カウンター', w * .04, h * .54, h * .56, '#f3efe4', { max: w * .62 }); text(c, 'TAX REFUND', w * .7, h * .54, h * .42, '#ffcf6a', { max: w * .27 }) }, front - .19, 3.35, mid, 9.8, .62, { yaw: -Math.PI / 2 })
+  signs.add((c, w, h) => { fill(c, '#a31f35', 0, 0, w, h); text(c, '2026.11〜 新免税（リファンド方式）', w / 2, h * .34, h * .36, '#fff', { align: 'center', max: w * .94 }); text(c, '税込会計・レシート単位判定　TAX REFUND', w / 2, h * .74, h * .22, '#ffe6b8', { align: 'center', max: w * .94 }) }, 9.4, 2.1, far + .1, 5.4, .84)
+}
+
+/** 心齋橋筋：從長堀通的地下鐵出口走進拱廊。 */
+export function shinsaibashi(zone) {
+  const { group, solid } = zone
+  const { slab, lamp, bar, tube, finish } = kit(group, '心齋橋筋')
+  const signs = boards(group, '心齋橋招牌', { density: 120 })
+  const y = .0065
+
+  // 長堀通：柏油路、斑馬線，對面和兩側是大樓
+  floorFinish(group, { y, backing: false, z: -2.5, w: 60, d: 17, tile: [6, 6], color: 0x4a4b4d, roughness: .7, draw: c => speckle(c, 12000, '#ffffff16', '#00000026') })
+  for (let i = 0; i < 8; i++) slab(0xc9cac6, -4.2 + i * 1.2, .017, -4.2, .6, .012, 3.6)
+  slab(0x8f8c86, 0, .02, -8.4, 60, .018, 4.3)
+  slab(0x8f8c86, 0, .02, 3.4, 60, .018, 7)
+  group.add(facades('shopfront', [
+    ...[-1, 1].map(s => ({ x: s * 14.4, z: -10.95, w: 16.6, d: .4, h: 4.7, sides: 's' })),
+    { x: 0, z: 14, w: 64, d: 8, h: 4.8, sides: 'n' }
+  ]))
+  group.add(facades('day', [
+    ...[-1, 1].map(s => ({ x: s * 14.4, z: -10.95, w: 16.6, d: .4, y: 4.7, h: 20, sides: 's' })),
+    ...[-1, 1].map(s => ({ x: s * 40, z: -20, w: 30, d: 20, h: 34 })),
+    { x: 0, z: 14, w: 64, d: 8, y: 4.8, h: 26, sides: 'n' }
+  ]))
+  // 地下鐵出口
+  slab(0x2d3036, -7, 1.3, 3.6, .16, 2.6, 4.4); slab(0x2d3036, -4.4, .55, 3.6, .16, 1.1, 4.4)
+  slab(0x1a1c20, -5.7, .03, 3.6, 2.5, .03, 4.2); slab(0x3a3d43, -5.7, 2.72, 3.6, 3, .24, 5)
+  for (const z of [1.5, 5.7]) tube(steel, [-4.4, 0, z], [-4.4, 2.6, z], .06)
+  for (let k = 0; k < 7; k++) slab(0x6c6a66, -5.7, .05, 1.8 + k * .6, 2.4, .02, .08)
+  solid(-5.7, 3.6, 3, 4.6, '地下鐵出口')
+  signs.add((c, w, h) => { fill(c, '#1c3f9e', 0, 0, w, h); text(c, 'M19　心斎橋駅', w * .06, h * .38, h * .42, '#fff', { max: w * .7 }); text(c, 'Shinsaibashi Sta.　御堂筋線', w * .06, h * .78, h * .2, '#fff', { max: w * .7 }); fill(c, '#f4e500', w * .8, h * .14, w * .16, h * .72); text(c, '出口', w * .88, h * .53, h * .3, '#1b1b1b', { align: 'center' }) }, -5.7, 2.72, 1.08, 2.9, .6, { yaw: Math.PI })
+  signs.add((c, w, h) => { fill(c, '#1c3f9e', 0, 0, w, h); text(c, 'M19　心斎橋駅', w / 2, h * .54, h * .5, '#fff', { align: 'center', max: w * .9 }) }, -4.18, 2.72, 3.6, 3.6, .5, { yaw: Math.PI / 2 })
+
   floorFinish(group, { y, z: -37, w: 52, d: 52, tile: [6, 6], color: 0x66645f, roughness: .5, shine: .06,
     draw: c => {
       speckle(c, 7000, '#ffffff12', '#00000020'); joints(c, 85.33, 42.67, '#4b4945', 2, 42.67)
@@ -97,6 +181,7 @@ export function osakaStreet(zone) {
   const eave = [5.95, 5.9], crown = [2.35, 8.35], ridge = [0, 8.8]
   const curve = t => { const a = t * Math.PI / 2; return [crown[0] + (eave[0] - crown[0]) * Math.cos(a) , eave[1] + (crown[1] - eave[1]) * Math.sin(a)] }
   const FROM = -10.6, TO = -61.6, bays = 17
+  // 拱廊：深色弧頂、白色扇形肋、兩側連續燈管
   for (const s of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const [x, y] = curve(i / 6), [u, v] = curve((i + 1) / 6)
@@ -142,7 +227,7 @@ export function osakaStreet(zone) {
       } else lamp(bg, x, y, zz, w, h, .22, { gain: .9 })
     }
     // 兩側橫丁：天花、盡頭店面（可行走範圍外）
-    for (const [a, b] of [[-10.7, -18], [-34, -62]]) {
+    for (const [a, b] of s < 0 ? [[-10.7, -18], [-34, -62]] : [[-10.7, -18], [-45.4, -62]]) {
       slab(0x3a3836, s * 14.6, 4.62, (a + b) / 2, 17, .12, a - b)
       slab(0x5b544a, s * 22.4, 2.3, (a + b) / 2, .2, 4.6, a - b)
       for (let z = a - 1.6; z > Math.max(b, -48); z -= 3.1) {
@@ -154,9 +239,6 @@ export function osakaStreet(zone) {
     }
     slab(0x5b544a, s * 14.6, 2.3, -47.3, 16.8, 4.6, .2)
     for (const z of [-15.6, -29, -42.4]) tube(0x555555, [s * 2.6, 6.7, z], [s * 2.6, 8.2, z], .02)
-    // 免稅櫃台前的門柱
-    solid(s * 5.45, -37.18, .27, .27, '柱')
-    slab(0x8f8a7e, s * 5.45, 1.9, -37.18, .24, 3.8, .24)
   }
   // 橫跨走道的布旗
   for (const [i, z] of [-15.6, -29, -42.4].entries()) {
@@ -171,12 +253,11 @@ export function osakaStreet(zone) {
     signs.add(cloth, 0, 5.95, z - .02, 5.4, 1.5, { yaw: Math.PI, scale: .4 })
     tube(0x555555, [-5.9, 6.72, z], [5.9, 6.72, z], .025)
   }
-  // 入口橫額（遊戲提示用的名稱）
-  slab(dark, 0, 4.42, -12, 7.6, .82, .2)
-  for (const x of [-3.4, 3.4]) tube(steel, [x, 4.8, -12], [x, 7.2, -12], .03)
-  signs.add((c, w, h) => { fill(c, '#23262b', 0, 0, w, h); text(c, '心斎橋・梅田アーケード商店街', w / 2, h * .42, h * .48, '#f3efe4', { align: 'center', max: w * .92 }); text(c, 'SHOPPING ARCADE', w / 2, h * .82, h * .17, '#d9b46a', { align: 'center' }) }, 0, 4.42, -11.89, 7.4, .72)
-  slab(dark, 0, 3.4, -37.18, 11, .84, .2)
-  signs.add((c, w, h) => { fill(c, '#a31f35', 0, 0, w, h); text(c, '2026.11〜 新免税（リファンド方式）', w / 2, h * .34, h * .4, '#fff', { align: 'center', max: w * .94 }); text(c, '税込会計・レシート単位判定　TAX REFUND', w / 2, h * .76, h * .26, '#ffe6b8', { align: 'center', max: w * .94 }) }, 0, 3.4, -37.07, 10.8, .76)
+  // 入口橫額
+  slab(dark, 0, 5.4, -10.5, 12.2, 1.5, .3)
+  for (const s of [-1, 1]) slab(0x8f8a7e, s * 5.95, 2.4, -10.5, .4, 4.8, .5)
+  signs.add((c, w, h) => { fill(c, '#23262b', 0, 0, w, h); text(c, '心斎橋筋商店街', w / 2, h * .4, h * .5, '#f3efe4', { align: 'center', max: w * .92 }); text(c, 'SHINSAIBASHI-SUJI', w / 2, h * .82, h * .2, '#d9b46a', { align: 'center' }) }, 0, 5.4, -10.34, 11.8, 1.36)
+  taxFreeHall({ slab, lamp, signs, solid })
   // 盡頭：街口的天光
   slab(0x2a2c2e, 0, 7.4, -61.8, 13, 3, .2)
   signs.add((c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#dfe8ee'); g.addColorStop(1, '#a7aeb0'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 14; i++) fill(c, ['#8c949a', '#a9a295', '#77808a'][i % 3], w * i / 14, h * (.25 + i * 7 % 5 * .08), w / 14, h) }, 0, 3, -61.6, 12, 6, { scale: .3 })
@@ -184,8 +265,7 @@ export function osakaStreet(zone) {
 
   const back = Math.PI
   bystanders(group, [
-    // 地下通道
-    ['pack', -2.6, 3.4, back], ['case', 3.4, 2.2, back + .2], ['long', 6.3, -3.4, .3], ['phone', 9.2, -3.6, -.8], ['stand', -10.4, 1.4, 1.2], ['long', -11.2, -4.8, 2.2], ['phone', 13.5, 3.2, -1.6], ['pack', -15.2, 4.8, .9],
+    ['pack', -1.6, -7.6, back], ['long', 4.4, -8.4, 1.4], ['case', 8.6, -7.8, -1.2], ['phone', -9.4, -8.2, .6], ['stand', 7.6, 4.2, back],
     // 商店街：多半背對玩家往前走的方向，也有迎面來的
     ['pack', -1.6, -15.4, back], ['long', -.7, -15.7, back + .1], ['stand', 1.5, -18.6, .1], ['case', -3.5, -18.4, back - .2],
     ['long', 3.3, -20.9, .2], ['phone', -4.1, -21.8, 1.5], ['stand', -1.3, -22.6, back], ['pack', 1, -23.6, back + .15], ['long', 1.9, -23.9, back],

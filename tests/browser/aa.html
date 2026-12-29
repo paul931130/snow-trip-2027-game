@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>去鋸齒檢查</title>
+<script type="module">
+import * as T from 'three'
+import { createPostFx } from '/src/game/postfx.js'
+
+// 黑底上一塊斜的灰板：邊緣有過渡色的像素越多，去鋸齒越有作用
+window.blended = samples => {
+  const renderer = new T.WebGLRenderer({ antialias: true })
+  renderer.setSize(400, 400, false)
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 1, .1, 10)
+  scene.background = new T.Color(0)
+  camera.position.z = 3
+  const plate = new T.Mesh(new T.PlaneGeometry(1.6, 1.6), new T.MeshBasicMaterial({ color: 0x909090 }))
+  plate.rotation.z = .2
+  scene.add(plate)
+  const fx = createPostFx(renderer, scene, camera, { samples })
+  fx.setSize(400, 400, 1)
+  fx.render()
+  const copy = document.createElement('canvas')
+  copy.width = copy.height = 400
+  const c = copy.getContext('2d')
+  c.drawImage(renderer.domElement, 0, 0)
+  const { data } = c.getImageData(0, 0, 400, 400), full = data[(200 * 400 + 200) * 4]
+  let count = 0
+  for (let i = 0; i < data.length; i += 4) if (data[i] > full * .15 && data[i] < full * .8) count++
+  fx.dispose()
+  renderer.dispose()
+  return { full, count }
+}
+</script>

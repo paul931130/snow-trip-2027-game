@@ -1,10 +1,14 @@
 import * as T from 'three'
 import { box, rod, ball, surface } from '../materials.js'
-import { vehicle, lockers, sign } from '../landmarks.js'
+import { vehicle, lockers, sign, machiya } from '../landmarks.js'
 import { marketScenery, shirakawago, snowTrail } from '../shirakawago.js'
 import { stall, stop } from '../shops.js'
 import { ambientPerson } from '../npcs.js'
 import { overcast } from '../snowScenery.js'
+import { buildRiverBridge } from '../cabins.js'
+import { exposeRiver } from '../heritage.js'
+import { weathered } from '../takayama.js'
+import { fuse } from '../kanazawa.js'
 
 function trail({setGroundHeight,group,solid,mark,put}) {
   const path = put(new T.Group(),0,0)
@@ -69,46 +73,55 @@ function channel(ctx,x,z,width,length) {
   }
 }
 
+// 朝市在宮川東岸，鍛冶橋到彌生橋之間；巴士中心在西岸的高山站旁，要往西過橋走回去。
+// 位置：https://www.kankou-gifu.jp/spot/detail_1241.html ，4 番のりば：https://www.nouhibus.co.jp/bustrip/jo0032/
 function morning(ctx) {
   const market=ctx.zone({
-    id:'d3_takayama_morning', title:'高山宮川朝市河畔 → 高山濃飛巴士中心',
-    index:0, offset:[-260,0], minX:-16,maxX:16,minZ:-32,maxZ:8,
-    spawn:[-4,4,0], snowy:true, backdrop:null,
+    id:'d3_takayama_morning', title:'高山宮川朝市（東岸）→ 鍛冶橋 → 高山濃飛巴士中心',
+    index:0, offset:[-260,0], minX:-21,maxX:16,minZ:-32,maxZ:8,
+    spawn:[9.4,4,0], snowy:true, backdrop:null,
     sky:{background:0xc6d0da,fogColor:0xd3dae1,fogNear:22,fogFar:110}
   })
-  const {group,side,mark,put,solid,paving}=market
+  const {group,mark,put,solid,paving}=market
   marketScenery(group)
-  channel(market,-12,-12,6,40)
-  market.banner('宮川朝市　→ 濃飛バスセンター',-3)
-  for(const z of [-1,-6,-11,-16]) {
-    const shop=side(stall(z===-6?'snack':'fruit'),-6.5,z,4,2)
+  const bridge=buildRiverBridge(market,{x:0,z:1.5,spanAxis:'x',width:4.4,span:7.4,riverLength:74,woodColor:0x85827b,waterColor:0x2f4a50,label:'鍛冶橋・宮川'})
+  market.setGroundHeight(bridge.heightAt)
+  exposeRiver(bridge)
+  market.banner('宮川朝市',-2.2,3.4,3.7,0x7d2f2a,9.6,7.4)
+  // 攤位背對河，對面是町家
+  for(const z of [-5,-10,-15,-20]) {
+    const shop=put(stall(z===-10?'snack':'fruit'),6.2,z,2,4,Math.PI/2)
     for(const s of [-1,1]) {
       box(shop,0xfaf9f3,0,3.1,s*.61,4.35,.1,1.32).rotation.x=s*.31
     }
-    if(z===-1) mark('d3_miyagawa_market','宮川朝市','shop',shop,-4,z)
-    else ctx.npc('vendor',market.ox-4.7,z)
+    if(z===-5) mark('d3_miyagawa_market','宮川朝市','shop',shop,8.6,z)
+    else market.npc('vendor',7.9,z)
   }
-  for(let i=0;i<8;i++) box(group,0xf8f5ea,1,.01,-16+i*.45,5,.01,.24)
-  box(group,0x294059,6,3.55,-16,5,.24,15)
-  box(group,surface('snow'),6,3.72,-16,5.1,.14,15.1)
+  for(const [i,z] of [-5,-12,-19].entries()) put(fuse(weathered(machiya(['味噌・醤油','さるぼぼ','飛騨の匠'][i]))),14.6,z,5,6.1,-Math.PI/2)
+  sign(group,'← 鍛冶橋を渡って　高山駅・濃飛バスセンター　徒歩約10分',9.6,2.9,-28.6,6.6,.62,0x493226)
+  for(const x of [6.6,12.6]) { rod(group,0x503d31,[x,0,-28.7],[x,3.2,-28.7],.07); solid(x,-28.7,.2,.2,'路標') }
+
+  for(let i=0;i<8;i++) box(group,0xf8f5ea,-7.4,.01,-6.4+i*.45,5,.01,.24)
+  box(group,0x294059,-12,3.55,-16,5,.24,15)
+  box(group,surface('snow'),-12,3.72,-16,5.1,.14,15.1)
   for(const z of [-9,-16,-23]) {
-    box(group,0x748290,4,1.75,z,.22,3.5,.22)
-    solid(4,z,.25,.25,'上屋')
+    box(group,0x748290,-10,1.75,z,.22,3.5,.22)
+    solid(-10,z,.25,.25,'上屋')
   }
-  sign(group,'高山濃飛バスセンター｜予約制',6,3.33,-8.42,5,.65,0x22496d)
-  paving(6,-16,.64,15)
-  for(const x of [10,14]) put(vehicle('bus'),x,-16,2.8,11)
+  sign(group,'高山濃飛バスセンター｜④番のりば 予約制',-12,3.33,-8.42,5,.65,0x22496d)
+  paving(-12,-16,.64,15)
+  for(const x of [-16,-20]) put(vehicle('bus'),x,-16,2.8,11)
   mark('d3_direct_kanazawa_trap','直達金澤班次','trap',
-    put(stop('金澤直達｜不停白川鄉'),7,-12,1,1,-Math.PI/2),5.25,-12)
+    put(stop('④番 金澤直達\n不停白川鄉'),-13,-12,1,1,Math.PI/2),-11.25,-12)
   mark('d3_bus_to_shirakawa','濃飛巴士往白川鄉','transit',
-    put(stop('09:50 白川郷'),7,-20,1,1,-Math.PI/2),5.25,-20)
+    put(stop('④番 09:50\n白川郷'),-13,-20,1,1,Math.PI/2),-11.25,-20)
 }
 
 export default function day3(ctx) {
   overcast(ctx.group)
   morning(ctx)
   const village=ctx.zone({
-    id:'d3_shirakawago',title:'白川鄉合掌聚落・相逢橋與城山展望台',
+    id:'d3_shirakawago',title:'白川鄉合掌聚落與城山展望台',
     index:1,offset:[0,0],minX:-14,maxX:18,minZ:-75,maxZ:6,
     spawn:[1.5,-10,0],snowy:true,floorType:'snow',backdrop:null,
     sky:{background:0xc4d0dc,fogNear:26,fogFar:150,fogColor:0xd3dbe2}
@@ -152,7 +165,7 @@ export default function day3(ctx) {
     for(const x of [11,13,15]) rod(group,0x554537,[x,0,z],[x,1,z],.07)
     rod(group,0x554537,[11,1,z],[15,1,z],.06)
   }
-  sign(group,'相逢橋',13,.75,-40,1.5,.39,0x443022)
+  sign(group,'用水路の橋',13,.75,-40,1.5,.39,0x443022)
   let houseIndex=0
   for(const [x,z,yaw] of [[7.8,-28,-1.42],[7.4,-36.5,-1.78],[8,-47,-1.33],
     [-7,-55,1.31],[6,-56,-1.66],[-7,-65,1.52],[13,-5,-.64],[-6,2,2.91]]) {
