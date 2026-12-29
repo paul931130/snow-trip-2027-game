@@ -68,3 +68,11 @@ test('Umeda and Shinsaibashi are joined by the Midosuji line, which now ends at 
   assert.equal(out.nextZone, 'd6_osaka')
   assert.equal(out.ride.scene, 'tunnel')
 })
+
+test('the night village stays cheap: four live lamps and merged houses', t => {
+  const w = open(t, 2, 'd2_hidanosato')
+  let lamps = 0, meshes = 0
+  w.group.traverseVisible(o => { if (o.isPointLight || o.isSpotLight) lamps++; if (o.isMesh) meshes++ })
+  assert.equal(lamps, 4)
+  assert.ok(meshes < 420, `${meshes} 個網格`)
+})

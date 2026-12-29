@@ -4,6 +4,7 @@ import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModif
 import { ball, box, glow, rod, surface, volumetricCone } from '../materials.js'
 import { vehicle, sign, machine, machiya, gassho } from '../landmarks.js'
 import { stall, stop } from '../shops.js'
+import { fuse } from '../kanazawa.js'
 
 function snowLamp() {
   const g=new T.Group()
@@ -237,6 +238,7 @@ export default function day2({world,group,ticks,zone,npc}) {
       light.position.set(...at)
       light.target.position.set(0,4.2,0)
       if(x===12) house.add(light,light.target)
+      fuse(house)
       paintLights(house,x===12?[near]:[near,light])
       // 雪夜點燈體積光柱
       const beam=volumetricCone(0xffc980,2.8,6.8,.13)

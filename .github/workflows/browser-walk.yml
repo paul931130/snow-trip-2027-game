@@ -12,6 +12,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  edges:
+    name: 去鋸齒
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/browser/aa.mjs
+
   walk:
     name: Day ${{ matrix.day }}・${{ matrix.size }}
     runs-on: ubuntu-latest

@@ -8,6 +8,7 @@ import { overcast } from '../snowScenery.js'
 import { buildRiverBridge } from '../cabins.js'
 import { exposeRiver } from '../heritage.js'
 import { weathered } from '../takayama.js'
+import { fuse } from '../kanazawa.js'
 
 function trail({setGroundHeight,group,solid,mark,put}) {
   const path = put(new T.Group(),0,0)
@@ -96,7 +97,7 @@ function morning(ctx) {
     if(z===-5) mark('d3_miyagawa_market','宮川朝市','shop',shop,8.6,z)
     else market.npc('vendor',7.9,z)
   }
-  for(const [i,z] of [-5,-12,-19].entries()) put(weathered(machiya(['味噌・醤油','さるぼぼ','飛騨の匠'][i])),14.6,z,5,6.1,-Math.PI/2)
+  for(const [i,z] of [-5,-12,-19].entries()) put(fuse(weathered(machiya(['味噌・醤油','さるぼぼ','飛騨の匠'][i]))),14.6,z,5,6.1,-Math.PI/2)
   sign(group,'← 鍛冶橋を渡って　高山駅・濃飛バスセンター　徒歩約10分',9.6,2.9,-28.6,6.6,.62,0x493226)
   for(const x of [6.6,12.6]) { rod(group,0x503d31,[x,0,-28.7],[x,3.2,-28.7],.07); solid(x,-28.7,.2,.2,'路標') }
 

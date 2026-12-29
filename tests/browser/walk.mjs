@@ -3,60 +3,19 @@
 //   node tests/browser/walk.mjs <第幾天> <1440x900|390x844> <輸出資料夾>
 // 只用 Node 內建的 WebSocket 接 DevTools protocol。機器上沒有顯示卡，畫面由軟體算，
 // 所以這裡的速度不代表手機或電腦上的速度。
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ROUTE } from '../route.mjs'
+import { openChrome, run, stopAll, until } from './chrome.mjs'
 
 const [day, size = '1440x900', out = 'browser-shots'] = process.argv.slice(2)
 const [width, height] = size.split('x').map(Number), phone = width < 760
 const URL_BASE = process.env.GAME_URL ?? 'http://127.0.0.1:4179/'
-const CHROME = process.env.CHROME ?? 'google-chrome'
 if (!ROUTE[day] || !width || !height) throw new Error('用法：walk.mjs <1-7> <寬x高> <輸出資料夾>')
 mkdirSync(out, { recursive: true })
 
 const problems = [], log = line => console.log(`[Day ${day} ${size}] ${line}`)
-const children = []
-function run(command, args) {
-  const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] })
-  child.stderr.on('data', data => { child.tail = ((child.tail ?? '') + data).slice(-4000) })
-  child.on('error', error => { child.tail = String(error) })
-  children.push(child)
-  return child
-}
-async function until(what, seconds, check) {
-  const end = Date.now() + seconds * 1000
-  for (;;) {
-    const value = await check()
-    if (value) return value
-    if (Date.now() > end) throw new Error(`等了 ${seconds} 秒：${what}`)
-    await sleep(200)
-  }
-}
-
-async function connect(url) {
-  const socket = new WebSocket(url), waiting = new Map(), listeners = []
-  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => reject(new Error('接不上 Chrome')) })
-  let id = 0
-  socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data)
-    if (!message.id) return listeners.forEach(listener => listener(message.method, message.params))
-    const { resolve, reject } = waiting.get(message.id)
-    waiting.delete(message.id)
-    message.error ? reject(new Error(message.error.message)) : resolve(message.result)
-  }
-  socket.onclose = () => { for (const { reject } of waiting.values()) reject(new Error('Chrome 斷線了')) }
-  return {
-    on: listener => listeners.push(listener),
-    send: (method, params = {}) => new Promise((resolve, reject) => {
-      waiting.set(++id, { resolve, reject })
-      socket.send(JSON.stringify({ id, method, params }))
-    })
-  }
-}
-
 let page, shots = 0
 async function evaluate(expression) {
   const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
@@ -139,18 +98,7 @@ async function main() {
   run(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4179', '--strictPort'])
   await until('遊戲的網頁沒有起來', 30, () => fetch(URL_BASE).then(r => r.ok, () => false))
 
-  const profile = mkdtempSync(join(tmpdir(), 'trip-chrome-'))
-  const chrome = run(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--hide-scrollbars',
-    '--no-first-run', '--no-default-browser-check', '--disable-background-networking', `--window-size=${width},${height}`, 'about:blank'])
-  const portFile = join(profile, 'DevToolsActivePort')
-  const port = await until('Chrome 沒有起來', 40, () => {
-    if (chrome.exitCode !== null) throw new Error(`Chrome 關掉了：${chrome.tail}`)
-    return existsSync(portFile) && readFileSync(portFile, 'utf8').split('\n')[0]
-  })
-  const target = await until('Chrome 沒有分頁', 10, async () =>
-    (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page'))
-  page = await connect(target.webSocketDebuggerUrl)
+  page = await openChrome(width, height)
   page.on((method, params) => {
     if (method === 'Runtime.exceptionThrown') problems.push(`例外：${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`)
     if (method === 'Runtime.consoleAPICalled' && ['error', 'assert'].includes(params.type)) {
@@ -205,7 +153,7 @@ try {
   problems.push(error.message)
   if (page) await shoot('failed').catch(() => {})
 }
-for (const child of children) child.kill()
+stopAll()
 for (const problem of new Set(problems)) console.log(`::error::Day ${day} ${size}：${problem.replaceAll('\n', ' ')}`)
 log(problems.length ? '沒有過' : `走完了，${shots} 張照片`)
 process.exit(problems.length ? 1 : 0)

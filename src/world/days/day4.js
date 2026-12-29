@@ -1,4 +1,4 @@
-import { agedTimber, fuse, winterGarden, winterPond, karasakiPine, sidePine, teaHouse, chayaLane } from '../kanazawa.js'
+import { agedTimber, fuse, winterGarden, winterPond, kasumiPond, karasakiPine, sidePine, teaHouse, chayaLane } from '../kanazawa.js'
 import { overcast } from '../snowScenery.js'
 import * as T from 'three'
 import { box, ball, rod, glow } from '../materials.js'
@@ -89,6 +89,7 @@ export default function day4({group:day,zone,redraw,npc}) {
   banner('ひがし茶屋街　東茶屋街',-25,4,4,0x7a392a,20.4,5.6)
   waterPavilion(garden,0,-41.1)
   winterGarden(group)
+  kasumiPond(garden)
   put(winterPond(pond(3.9,6)),0,-46)
   put(bridge(),0,-46)
   for(const s of [-1,1]) {
