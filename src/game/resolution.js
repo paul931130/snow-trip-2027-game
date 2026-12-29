@@ -10,7 +10,7 @@ const GAIN = 0.94      // 降了至少要快 6%，不然還原
  * 降了沒變快（例如手機省電模式鎖 30 幀）就還原，之後不再調整。
  */
 export function createResolutionGovernor({ effects: hasEffects = false } = {}) {
-  let scale = 1, effects = hasEffects, before = 0, undo = null, total = 0, count = 0, skip = 30, settled = false
+  let scale = 1, effects = hasEffects, keepEffects = false, tryingEffects = false, before = 0, undo = null, total = 0, count = 0, skip = 30, settled = false
   const change = () => {
     skip = 10
     return scale
@@ -25,7 +25,7 @@ export function createResolutionGovernor({ effects: hasEffects = false } = {}) {
       scale = 1
       before = total = count = 0
       skip = 30
-      settled = false
+      settled = keepEffects = false
     },
     sample(dt) {
       // 切分頁、載入造成的長停頓不算
@@ -36,15 +36,18 @@ export function createResolutionGovernor({ effects: hasEffects = false } = {}) {
       const average = total / count
       total = count = 0
       if (undo && average > before * GAIN) {
-        settled = true
+        // 關後製沒用只代表不是它拖慢的，還要再試解析度；連解析度也沒用才停
+        if (tryingEffects) keepEffects = true
+        else settled = true
         undo()
         undo = null
         return change()
       }
       undo = null
-      if (average <= SLOW || (!effects && scale <= FLOOR)) return null
+      if (average <= SLOW || (scale <= FLOOR && (!effects || keepEffects))) return null
       before = average
-      if (effects) {
+      tryingEffects = effects && !keepEffects
+      if (tryingEffects) {
         effects = false
         undo = () => { effects = true }
       } else {
