@@ -16,7 +16,8 @@ try {
   await until('測試網頁沒有載入', 60, () => evaluate('!!window.blended').catch(() => false))
   const [none, two, four] = [await evaluate('blended(0)'), await evaluate('blended(2)'), await evaluate('blended(4)')]
   console.log(`邊緣過渡像素：沒有取樣 ${none.count}，手機 2 倍 ${two.count}，電腦 4 倍 ${four.count}（灰板亮度 ${four.full}）`)
-  if (!(four.full > 40 && two.count > none.count + 100 && four.count > two.count)) failed = '去鋸齒沒有作用'
+  // 有些驅動沒有 2 倍，會直接給 4 倍，所以兩個可以一樣多
+  if (!(four.full > 40 && two.count > none.count + 100 && four.count >= two.count)) failed = '去鋸齒沒有作用'
 } catch (error) { failed = error.message }
 stopAll()
 if (failed) console.log(`::error::${failed.replaceAll('\n', ' ')}`)
