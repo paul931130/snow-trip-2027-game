@@ -112,7 +112,7 @@ export default function day1(ctx) {
 
   uniqlo(ctx.zone({id:'d1_uniqlo_store',title:'UNIQLO UMEDA｜21:00 閉店',
     index:8,minX:-13,maxX:13,minZ:-26,maxZ:8,spawn:[0,5,0],floorType:'terrazzo',backdrop:'osaka-night',
-    light:{sky:0xffffff,ground:0xe2e6ef,ambient:2.1,sun:.4}}))
+    light:{sky:0xffffff,ground:0xb8b5b0,ambient:1.3,sun:.3}}))
 }
 
 function heartonRoom({group,put,solid,mark}) {

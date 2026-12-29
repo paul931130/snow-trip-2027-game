@@ -167,7 +167,7 @@ export function shirakawago(group) {
 function valley(batch,group) {
   const roll=dice(1009)
   const {block,drift,peak,finish}=batch(group,'荻町遠景')
-  block(0xc3ccd4,2,-.37,-34,170,.6,205)
+  block(0xd6dce1,2,-.37,-34,170,.6,205)
   sheet(group,troddenSnowMap({dirt:.4}),2,-34.5,34,83,{y:.0015,name:'踩過的雪地'})
   skyDome(group,'alps-snow',{x:2,z:-34})
   const view={x:2,z:-46}
@@ -186,7 +186,7 @@ function valley(batch,group) {
       put(block,0x54473c,s*w*.27,h+rise*.46,0,length,.2*k,d*1.12,-s*slope)
       put(block,frost,s*w*.29,h+rise*.46+.2*k,0,length,.26*k,d*1.13,-s*slope)
       for(const u of [-.24,.24]) put(block,0x9fa3a1,u*w,h*.55,s*d*.505,w*.26,h*.42,.04)
-      if(thatched) put(block,0xa9aba7,0,h+rise*.3,s*d*.505,w*.3,rise*.18,.04)
+      if(thatched) put(block,0xa9aba7,0,h+rise*.3,s*d*.51,w*.3,rise*.16,.05)
     }
     put(block,frost,0,h+rise+.15*k,0,.5*k,.26*k,d*1.14)
   }
@@ -195,9 +195,13 @@ function valley(batch,group) {
     hut(2+s*(22+roll()*13),0,-86+i*7.4+roll()*2,.9+roll()*.35,roll()*3.1,roll()<.62)
   }
   // 南邊的聚落：沿著路往谷底越來越密
-  for(let i=0;i<46;i++) {
-    const t=i/46, z=-86-t*36
-    hut(-28+roll()*62,t*2.2,z,.72-t*.26,.4+roll()*2.4,roll()<.6)
+  // 荻町的合掌屋為了讓兩面屋頂都曬得到太陽，屋脊大致都朝南北，從展望台看過去是一排排三角形
+  const placed=[]
+  for(let i=0;i<400 && placed.length<58;i++) {
+    const t=placed.length/58, z=-86-t*42+roll()*3, x=-30+roll()*64, k=1.3-t*.72
+    if(placed.some(p=>Math.hypot(p[0]-x,(p[1]-z)*.8)<3.6*(p[2]+k)/1.7)) continue
+    placed.push([x,z,k])
+    hut(x,t*2.6,z,k,.1+(roll()-.5)*.3,roll()<.8)
   }
   // 田埂和雪堆，讓大片雪地有高低
   for(let i=0;i<70;i++) {
@@ -212,10 +216,10 @@ function valley(batch,group) {
     cedars.push([2+43*r*Math.cos(a),-.6+(i%8)*.5,-46+80*r*Math.sin(a),6+roll()*8,[0xd6dde2,0xaeb9c0,0xf2f5f7][i%3]])
   }
   for(const s of sides) for(let i=0;i<26;i++) {
-    const spot=[2+s*(17.3+roll()*3.4),-.1,-84+i*3.7,2.6+roll()*(s<0?7:3.4)]
+    const z=-84+i*3.7, spot=[2+s*(17.3+roll()*3.4),-.1,z,(2.6+roll()*(s<0?7:3.4))*(z<-52?.6:1)]
     ;(roll()<.36?bare:cedars).push([...spot,0xe3e8ec])
   }
-  for(let i=0;i<22;i++) cedars.push([-26+roll()*60,.2,-80-roll()*34,1.6+roll()*3,0xd5dce2])
+  for(let i=0;i<16;i++) cedars.push([-26+roll()*60,.2,-80-roll()*40,1.2+roll()*1.8,0xd5dce2])
   // 展望台右前方那棵枝頭積雪的樹
   bare.push([-13.6,-.1,-52.5,11,0xffffff],[-13.9,-.1,-45,9,0xf0f3f5])
   // Bound the rotated card box by its half diagonal (X stretches up to 1.12).

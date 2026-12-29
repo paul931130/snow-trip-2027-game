@@ -396,13 +396,13 @@ export function createController(options) {
   let yaw = 0, pitch = 0, turn = 0, ground = 0, elapsed = 0, phase = 0, lastStepCycle = 0, motion = 0
   let enabled = true, onSlope = false, drag = null, frame = 0, last = 0, running = false
   let shadowAge = Infinity, shadowFrames = 0
-  let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoRetries = 0, autoGoal = null
+  let autoPath = null, autoIdx = 0, autoStuckTime = 0, autoRetries = 0, autoWaits = 0, autoGoal = null
   const people = []
 
   function stopAutoWalk() {
     if (!autoPath) return
     autoPath = autoGoal = null
-    autoIdx = autoStuckTime = autoRetries = 0
+    autoIdx = autoStuckTime = autoRetries = autoWaits = 0
     options.onAutoWalkChange?.(false)
   }
   function toggleAutoWalk() {
@@ -561,14 +561,25 @@ export function createController(options) {
 
     const mult = options.getSpeedMultiplier?.({ onSlope }) ?? 1
     let autoDirX = 0, autoDirZ = 0, isAuto = false
-    if (enabled && autoPath && autoIdx < autoPath.length) {
+    if (enabled && autoPath) {
       while (autoIdx < autoPath.length) {
         const wp = autoPath[autoIdx]
         const dist = Math.hypot(wp.x - player.x, wp.z - player.z)
         if (dist < 0.32) autoIdx++
         else break
       }
-      if (autoIdx >= autoPath.length) {
+      if (autoIdx >= autoPath.length && autoWaits < 10 && autoGoal && nearby?.id !== targetId &&
+          Math.hypot(autoGoal.x - player.x, autoGoal.z - player.z) > 1.2) {
+        // 只走得到半路，多半是閘門還在開：停一下再重新找路，不要把人留在門外
+        velocity.x = velocity.z = 0
+        autoStuckTime += dt
+        if (autoStuckTime > 0.3) {
+          autoStuckTime = 0
+          autoWaits++
+          const path = computePath(world, player, autoGoal.x, autoGoal.z, people)
+          if (path) { autoPath = path; autoIdx = 0 }
+        }
+      } else if (autoIdx >= autoPath.length) {
         if (autoGoal) yaw = wrap(autoGoal.yaw ?? yaw)
         velocity.x = velocity.z = 0
         stopAutoWalk()

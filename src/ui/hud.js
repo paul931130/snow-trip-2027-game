@@ -30,7 +30,7 @@ function meter(selector, value, max = 100) {
   el.querySelector('output').textContent = value
 }
 
-export function renderHud(state, { targetId, muted, showPending = false }) {
+export function renderHud(state, { targetId, targetLabel, muted, showPending = false }) {
   text('#hud-date', `${state.date}${state.city}`)
   if (!$('#hud-title').textContent) text('#hud-title', state.dayTitle)
   text('#hud-clock', state.clock)
@@ -46,7 +46,7 @@ export function renderHud(state, { targetId, muted, showPending = false }) {
   document.body.classList.toggle('show-pending', showPending)
   const done = state.objectives.filter(o => o.completed).length
   const next = state.objectives.find(o => o.id === targetId)
-  text('#objective-next', state.dayComplete ? '查看結算' : next?.label ?? '自由探索')
+  text('#objective-next', state.dayComplete ? '查看結算' : next?.label ?? targetLabel ?? '自由探索')
   text('#objective-count', `（${done}/${state.objectives.length}）`)
   $('#objective-list').replaceChildren(...state.objectives.map(o => h('li', {
     class: o.completed ? 'is-done' : o.missed ? 'is-missed' : o.id === targetId ? 'is-next' : ''
@@ -112,8 +112,9 @@ export function createFrameHud() {
         text('#compass-label', target.label)
         text('#compass-distance', `${Math.round(target.distance)} m`)
         if (!waypoint.hidden) {
-          place(waypoint, target.screen.x, target.screen.y)
-          waypoint.firstElementChild.textContent = target.label
+          text('#waypoint span', target.label)
+          const half = waypoint.offsetWidth / 2 + 8
+          place(waypoint, Math.max(half, Math.min(w - half, target.screen.x)), target.screen.y)
         }
       }
     }

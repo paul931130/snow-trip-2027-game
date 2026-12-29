@@ -1,5 +1,6 @@
 import { sanmachi, winterStreet, mountainVillage, frozenPond, winterHouse, takayamaHills, snowyStreets, bonfire, weathered } from '../takayama.js'
 import * as T from 'three'
+import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js'
 import { ball, box, glow, rod, surface, volumetricCone } from '../materials.js'
 import { vehicle, sign, machine, machiya, gassho } from '../landmarks.js'
 import { stall, stop } from '../shops.js'
@@ -43,6 +44,63 @@ function busCenter(town,x,z){
   sign(g,'高山濃飛バスセンター',x+2.56,3.35,z,4.6,.6,0x22496d,0xffffff,Math.PI/2)
   sign(g,'④番のりば　白川郷・金沢',x+2.2,2.55,z+1.5,2.6,.4,0x22496d,0xffffff,Math.PI/2)
   town.put(vehicle('bus'),x-1.4,z,2.8,6.4).scale.z=.58
+}
+
+/** 把投射燈的光先算好，存成自發光，之後不用每幀再算。lamps 是還沒放進場景的投射燈，位置用屋子座標 */
+function paintLights(house,lamps){
+  house.updateWorldMatrix(true,true)
+  const p=new T.Vector3(), n=new T.Vector3(), m=new T.Matrix4(), tint=new T.Color(), to=new T.Vector3()
+  const lights=lamps.map(({color,intensity,distance,angle,penumbra,position,target})=>{
+    const from=house.localToWorld(position.clone())
+    return {color,intensity,distance,from,aim:house.localToWorld(target.position.clone()).sub(from).normalize(),
+      edge:Math.cos(angle),core:Math.cos(angle*(1-penumbra))}
+  })
+  const shade=(out,i)=>{
+    tint.setRGB(0,0,0)
+    for(const {color,intensity,distance,from,aim,edge,core} of lights){
+      const d=Math.max(1,to.copy(from).sub(p).length())
+      const cone=T.MathUtils.smoothstep(-to.normalize().dot(aim),edge,core)
+      const k=cone*Math.max(0,n.dot(to))*Math.max(0,1-(d/distance)**4)**2*intensity/(d*d*Math.PI)
+      tint.r+=color.r*k; tint.g+=color.g*k; tint.b+=color.b*k
+    }
+    tint.toArray(out,i*3)
+  }
+  const painted=new Map(), finer=new TessellateModifier(1.1,4)
+  house.traverse(mesh=>{
+    if(!mesh.isMesh || !mesh.material.isMeshStandardMaterial || mesh.material.transparent) return
+    // 大片屋頂只有四個角，光圈落在中間會不見，先切細
+    const g=mesh.geometry=mesh.isInstancedMesh ? mesh.geometry.clone() : finer.modify(mesh.geometry)
+    const {position,normal}=g.attributes
+    if(mesh.isInstancedMesh){
+      const glow=new Float32Array(mesh.count*3)
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,m)
+        m.premultiply(mesh.matrixWorld)
+        p.setFromMatrixPosition(m)
+        n.set(0,1,0).transformDirection(m)
+        shade(glow,i)
+      }
+      g.setAttribute('lampGlow',new T.InstancedBufferAttribute(glow,3))
+    } else {
+      const glow=new Float32Array(position.count*3)
+      for(let i=0;i<position.count;i++){
+        p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld)
+        n.fromBufferAttribute(normal,i).transformDirection(mesh.matrixWorld)
+        shade(glow,i)
+      }
+      g.setAttribute('lampGlow',new T.BufferAttribute(glow,3))
+    }
+    if(!painted.has(mesh.material)){
+      const lit=mesh.material.clone()
+      lit.onBeforeCompile=shader=>{
+        shader.vertexShader='attribute vec3 lampGlow;\nvarying vec3 vLamp;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLamp=lampGlow;')
+        shader.fragmentShader='varying vec3 vLamp;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vLamp*diffuseColor.rgb;')
+      }
+      lit.customProgramCacheKey=()=>'lamp-glow'
+      painted.set(mesh.material,lit)
+    }
+    mesh.material=painted.get(mesh.material)
+  })
 }
 
 export default function day2({world,group,ticks,zone,npc}) {
@@ -169,14 +227,20 @@ export default function day2({world,group,ticks,zone,npc}) {
   for(const s of [-1,1]){
     for(const [x,z] of [[12,-8],[12.5,-23]]){
       const house=night.put(winterHouse(gassho(true),s,x),s*x,z,8,8,-s*(x===12.5 ? 1.02 : .79))
-      // 投射燈從側前方打在茅草屋頂上，屋簷下保持暗
+      // 投射燈從側前方打在茅草屋頂上，屋簷下保持暗。每多一盞燈，畫面上每個像素都要多算一次，
+      // 所以只有前排兩棟用真的燈，後排兩棟把燈光直接畫在屋頂上
+      const at=[s*(x===12.5?6.4:-5.4),.4,x===12.5?1.6:4.6]
+      const near=house.children.find(o=>o.isSpotLight)
+      near.target.removeFromParent()
+      near.removeFromParent()
       const light=new T.SpotLight(0xffc27a,400,17,.62,.8)
-      light.position.set(s*(x===12.5?6.4:-5.4),.4,x===12.5?1.6:4.6)
+      light.position.set(...at)
       light.target.position.set(0,4.2,0)
-      house.add(light,light.target)
+      if(x===12) house.add(light,light.target)
+      paintLights(house,x===12?[near]:[near,light])
       // 雪夜點燈體積光柱
       const beam=volumetricCone(0xffc980,2.8,6.8,.13)
-      beam.position.set(light.position.x,5.2,light.position.z)
+      beam.position.set(at[0],5.2,at[2])
       house.add(beam)
     }
     for(let i=0;i<8;i++) night.solid(s*6,-5-i*1.9,.46,.46,'')
@@ -194,8 +258,6 @@ export default function day2({world,group,ticks,zone,npc}) {
   const taxi=night.put(vehicle('taxi'),5,-36,2.25,5.19)
   sign(taxi,'計程車招呼站　TAXI',0,2.72,.13,2.81,.52,0x125144)
   rod(taxi,0x32333d,[1.08,0,.03],[1.08,2.71,.03],.042)
-  taxi.add(new T.PointLight(0xffcc86,5,5))
-  taxi.children.at(-1).position.set(0,1.7,1.7)
   for(const s of [-.65,.65]){
     const headBeam=volumetricCone(0xfff1c4,1.15,4.8,.15)
     headBeam.position.set(s,.68,-2.55)

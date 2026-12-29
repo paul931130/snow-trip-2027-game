@@ -96,7 +96,7 @@ function boot() {
     controller.setWorldState({ clock: state.clock, queue: state.queue, icocaBalance: state.icocaBalance })
     const target = targetId()
     controller.setTarget(target)
-    renderHud(state, { targetId: target, muted: isMuted(), showPending })
+    renderHud(state, { targetId: target, targetLabel: world.interactables.find(i => i.id === target)?.label, muted: isMuted(), showPending })
     markCurrentDay(onTitle ? null : state.currentDay)
   }
   function applyVisuals(updates) {

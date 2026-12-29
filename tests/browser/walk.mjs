@@ -69,26 +69,70 @@ async function press(code) {
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key })
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
 }
+const targetLabel = () => evaluate(`document.querySelector('#compass').hidden ? null : document.querySelector('#compass-label').textContent`)
+/** 搭車、過安檢的動畫蓋滿畫面時，等它播完。 */
+const settle = () => until('換場動畫沒有播完', 120, () => evaluate(
+  `![...document.body.children].some(el => el.style.position === 'fixed' && +el.style.zIndex >= 9997)`))
+
+// 照片的兩個粗略數字：偏白＝幾乎全白的像素比例；平滑＝明暗分明的邊緣有多少比例有過渡色（沒有去鋸齒時很低）
+const MEASURE = `async src => {
+  const image = await createImageBitmap(await (await fetch(src)).blob())
+  const canvas = new OffscreenCanvas(image.width, image.height), c = canvas.getContext('2d')
+  c.drawImage(image, 0, 0)
+  const top = Math.round(image.height * .2), rows = Math.round(image.height * .5), w = image.width
+  const { data } = c.getImageData(0, top, w, rows), luma = i => .299 * data[i * 4] + .587 * data[i * 4 + 1] + .114 * data[i * 4 + 2]
+  let white = 0, edges = 0, smooth = 0
+  for (let y = 0; y < rows; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, a = luma(i - 1), b = luma(i), d = luma(i + 1)
+    if (b > 240) white++
+    if (Math.abs(d - a) < 90) continue
+    edges++
+    const t = (b - a) / (d - a)
+    if (t > .15 && t < .85) smooth++
+  }
+  return [white / (rows * w), edges ? smooth / edges : 0].map(v => Math.round(v * 100))
+}`
 async function shoot(name) {
   // 等兩幀，確定拍到的是換好的畫面
   await evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(1))))')
-  const { data } = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })
+  const { data } = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 })
   writeFileSync(join(out, `day${day}-${size}-${String(++shots).padStart(2, '0')}-${name}.jpg`), Buffer.from(data, 'base64'))
+  const [white, smooth] = await evaluate(`(${MEASURE})('data:image/jpeg;base64,${data}')`)
+  const wide = await evaluate(`['#compass', '#waypoint', '#prompt'].filter(q => { const el = document.querySelector(q), r = el.getBoundingClientRect(); return !el.hidden && r.width && (r.left < -1 || r.right > innerWidth + 1) })`)
+  if (wide.length) problems.push(`${name}：${wide.join('、')} 超出畫面`)
+  log(`　照片 ${name}　偏白 ${white}%　邊緣平滑 ${smooth}%`)
 }
 
-/** 按 G 自動走到目標，停下來時要按得到這一站的「互動」。 */
-async function walkTo(id) {
-  for (let tries = 0; tries < 5; tries++) {
+/** 按 G 自動走到目標。按得到「互動」就停；選做的站，指南針指著別處就跳過。 */
+async function walkTo(id, label) {
+  const deadline = Date.now() + 600_000
+  let idle = 0
+  while (Date.now() < deadline) {
+    await settle()
     const at = await game('getState()')
-    if (at.nearbyInteractable === id) return
+    if (at.nearbyInteractable === id) return true
+    const target = await targetLabel()
+    if (target && target !== label && !at.objectives.some(o => o.id === id)) return false
     await press('KeyG')
-    await sleep(300)
-    await until(`走到 ${id}`, 240, () => evaluate(`!document.querySelector('#compass').classList.contains('is-auto')`))
+    const started = await until('自動走開始', 6, () => evaluate(`document.querySelector('#compass').classList.contains('is-auto')`)).catch(() => false)
+    if (started) await until(`走到 ${id}`, 600, () => evaluate(`!document.querySelector('#compass').classList.contains('is-auto')`))
+    else if (++idle > 8) break
   }
   const at = await game('getState()')
-  if (at.nearbyInteractable === id) return
   await shoot(`stuck-${id}`)
-  throw new Error(`走不到 ${id}：停在 ${at.zone} 的 ${at.playerPos.x.toFixed(1)}, ${at.playerPos.z.toFixed(1)}，旁邊是 ${at.nearbyInteractable}`)
+  throw new Error(`走不到 ${id}：停在 ${at.zone} 的 ${at.playerPos.x.toFixed(1)}, ${at.playerPos.z.toFixed(1)}，旁邊是 ${at.nearbyInteractable}，指南針指向 ${await targetLabel()}`)
+}
+
+/** 按 E，直到遊戲真的有反應。 */
+async function interact() {
+  const snapshot = async () => { const { playerPos, nearbyInteractable, ...rest } = await game('getState()'); return JSON.stringify(rest) }
+  const before = await snapshot()
+  await settle()
+  for (let i = 0; i < 6; i++) {
+    await press('KeyE')
+    if (await until('互動', 5, async () => await snapshot() !== before).catch(() => false)) return
+  }
+  throw new Error('按了 E 沒有反應')
 }
 
 async function main() {
@@ -127,17 +171,17 @@ async function main() {
   let zone = null
   for (const step of ROUTE[day]) {
     const [id, choice] = [step].flat()
+    await settle()
     const before = await game('getState()')
     if (before.zone !== zone) {
       zone = before.zone
       await sleep(700)
       await shoot(zone ?? 'start')
     }
-    const started = Date.now()
-    await walkTo(id)
+    const started = Date.now(), { label } = (await game('listInteractables()')).find(item => item.id === id)
+    if (!await walkTo(id, label)) { log(`${id} 是選做，自動走沒有經過`); continue }
     await shoot(id)
-    await press('KeyE')
-    await sleep(250)
+    await interact().catch(error => { throw new Error(`${id}：${error.message}`) })
     if (choice !== undefined) {
       const { modal } = await game('getState()')
       if (modal !== id) throw new Error(`${id} 沒有打開選單，打開的是 ${modal}`)
@@ -145,7 +189,8 @@ async function main() {
       if (result.error) throw new Error(`${id}：${result.message}`)
     }
     log(`${id}（${Math.round((Date.now() - started) / 1000)} 秒）`)
-    await sleep(400)
+    await settle()
+    await sleep(600)
     if (step !== ROUTE[day].at(-1)) await game('closeModal()')
   }
   const end = await game('getState()')
