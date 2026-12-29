@@ -262,7 +262,7 @@ test('realistic proportions stay in Kansai and indoor lighting includes the room
   for(let day=1;day<=7;day++) {
     const w=buildDayWorld(day)
     assert.deepEqual(w.zones.filter(z=>z.realistic).map(z=>z.id),day===1?['d1_kix_arrival']:[])
-    assert.deepEqual(w.zones.filter(z=>z.light).map(z=>z.id),day===1?['d1_kix_arrival','d1_hearton_room','d1_uniqlo_store']:[])
+    assert.deepEqual(w.zones.filter(z=>z.light).map(z=>z.id),day===1?['d1_kix_arrival','d1_osaka_b2','d1_hearton_room','d1_uniqlo_store']:[])
     if(day===1) {
       const hemi=w.group.children.find(o=>o.isHemisphereLight), sun=w.group.children.find(o=>o.isDirectionalLight)
       const read=()=>[hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity]

@@ -2,7 +2,7 @@ import { ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Shape, Vector2 } fr
 import { box, rod, surface, glow } from '../materials.js'
 import { tsuzumimon, arcadeCanopy, vendingMachine, streetLamp, machine, gate, sign } from '../landmarks.js'
 import { buildWalkableTrainCabin } from '../cabins.js'
-import { bake } from '../fitout.js'
+import { bake, gateRow, kit } from '../fitout.js'
 import { seafoodShop, marketArcade, tsurugaHall, osakaGateHall } from '../tsuruga.js'
 
 function escalator() {
@@ -45,9 +45,20 @@ function concourse({group,solid},start,end){
   }
 }
 
-function platformGate(zone,world,machineGate,z,x=0){
+function platformGate(zone,world,machineGate,z,x=0,lanes=[0,0]){
+  // 走得過的是中間這一道，左右各排幾道固定的改札
+  let ends=[x-1.5,x+1.5]
+  if(lanes[0]+lanes[1]){
+    const row=kit(zone.group,'乗換改札列')
+    ends=lanes.map((n,i)=>{
+      const s=i?1:-1, end=gateRow(row,x+s*1.49,s,n,z)
+      zone.solid((x+s*1.5+end)/2,z,Math.abs(end-x)-1.5,1.9,'自動改札列')
+      return end
+    })
+    row.finish()
+  }
   // Close the gaps beside the ticket machines up to the train and station walls.
-  for(const [a,b] of [[-15,-11.8],[-8.2,x-1.5],[x+1.5,15]]){
+  for(const [a,b] of [[-15,-11.8],[-8.2,ends[0]],[ends[1],15]]){
     const mid=(a+b)/2
     zone.solid(mid,z,b-a,.14,'月台欄杆')
     for(const y of [.35,1.12]) box(zone.group,0x526479,mid,y,z,b-a,.09,.12)
@@ -124,7 +135,7 @@ export default function day5({zone,world,ticks}){
   exit.setVisualState({label:'東口・西口'})
   transferHall.mark('d5_tsuruga_wrong_exit','敦賀一般出口','trap',exit,5,-15)
   transferHall.paving(-7.75,-21.5,.3,20)
-  const transfer=platformGate(transferHall,world,gate('サンダーバード'),-19,-4)
+  const transfer=platformGate(transferHall,world,gate('サンダーバード'),-19,-4,[2,10])
   transfer.setVisualState({label:'特急　大阪'})
   transferHall.mark('d5_tsuruga_thunderbird','雷鳥號轉乘改札','gate',transfer,-4,-17)
   buildWalkableTrainCabin(transferHall,{

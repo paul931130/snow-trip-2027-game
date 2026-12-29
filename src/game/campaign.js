@@ -20,7 +20,7 @@ const HARUKA_MINUTES = [16, 46]
 
 export const REALITY_CHECKS = {
   1: ['起飛前 2–3 小時到桃園機場，行動電源放隨身行李；報到櫃檯和登機門以當日看板為準。出發前填好 Visit Japan Web 並截圖 QR code。',
-    'HARUKA 每小時 :16、:46 發車，約 47 分鐘到大阪站 B2 梅北地下月台，站內往 1F 西口，經 KITTE 步行約 3 分鐘到哈頓。', '梅田 UNIQLO 預計 21:00 打烊，先放行李再集中採買，當天確認分店時間。'],
+    'HARUKA 每小時 :16、:46 發車，約 47 分鐘到大阪站 B2 梅北地下月台 24 番線，走改札內通道往 1F 西口，經 KITTE 步行約 3 分鐘到哈頓。', '梅田 UNIQLO 預計 21:00 打烊，先放行李再集中採買，當天確認分店時間。'],
   2: ['新大阪搭新幹線到名古屋，轉 09:39 ひだ 5 號，岐阜換向後往高山。', '味藏天國預留 16:30 到店看 EPARK 發券情況，飛驒之里冬季點燈 2027/1/9 開始，免費夜間接駁車末班 19:50 回高山站西口，提早排隊，客滿或錯過就搭計程車。'],
   3: ['09:50 往白川鄉、15:55 往金澤都先訂位，寄物櫃滿可問手荷物預かり所。', '冬季先確認步道開放狀態，優先搭和田家旁接駁小巴（成人單程 ¥300，現金），注意午休與停駛公告。'],
   4: ['2027/1/11 是成人の日，為和服著裝和攝影預留排隊時間。', '花戀兼六元町到兼六園桂坂口步行約 3 分鐘，先拍雪吊，再過淺野川大橋逛東茶屋街。'],
@@ -35,7 +35,7 @@ export const DAYS = [null,
       ['d1_tpe_gate_scan', '登機門掃描登機證'], ['d1_board_plane', '走空橋進 L2 艙門，入座 14A'], ['d1_kix_immigration', '關西機場入境審查'],
       ['d1_kix_baggage', '領取託運行李'], ['d1_kix_customs', '通過海關，前往到達大廳'],
       ['d1_haruka_gate', '過 JR 改札下 4 番線月台'], ['d1_haruka_board', '搭 JR 特急 HARUKA 往大阪'],
-      ['d1_osaka_umekita_exit', '搭手扶梯過梅北地下口改札上 1F 西口'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
+      ['d1_osaka_umekita_exit', '搭手扶梯，走改札內通道從 1F 西口出站'], ['d1_hotel_hearton', '哈頓西梅田入住、放行李'],
       ['d1_gear_thermal', '買發熱衣'], ['d1_gear_beanie', '買毛帽'], ['d1_gear_scarf_gloves', '買手套圍巾'],
       ['d1_gear_socks', '買羊毛襪'], ['d1_sleep_finish', '回房休息']] },
   { date: '1/9（六）', city: '高山', title: '味藏天國整理券＆飛驒之里點燈', start: '08:00', temperature: -2, weather: '雪',
@@ -80,13 +80,13 @@ const NEEDS = {
   d7_return_flight: [['d7_kix_gate_scan'], '進空橋前先在 Gate 22 掃描登機證。'],
   d1_osaka_umekita_exit: [['d1_haruka_board'], '先搭 HARUKA 到大阪站。'],
   d1_leave_room: [['d1_hotel_hearton'], '先到哈頓西梅田辦理入住。'],
-  d1_hotel_hearton: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
-  d1_go_uniqlo_street: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
-  d1_return_hotel: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
-  d1_gear_thermal: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
-  d1_gear_beanie: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
-  d1_gear_scarf_gloves: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
-  d1_gear_socks: [['d1_osaka_umekita_exit'], '先從大阪站梅北地下口出站。'],
+  d1_hotel_hearton: [['d1_osaka_umekita_exit'], '先從大阪站西口出站。'],
+  d1_go_uniqlo_street: [['d1_osaka_umekita_exit'], '先從大阪站西口出站。'],
+  d1_return_hotel: [['d1_osaka_umekita_exit'], '先從大阪站西口出站。'],
+  d1_gear_thermal: [['d1_osaka_umekita_exit'], '先從大阪站西口出站。'],
+  d1_gear_beanie: [['d1_osaka_umekita_exit'], '先從大阪站西口出站。'],
+  d1_gear_scarf_gloves: [['d1_osaka_umekita_exit'], '先從大阪站西口出站。'],
+  d1_gear_socks: [['d1_osaka_umekita_exit'], '先從大阪站西口出站。'],
   d1_sleep_finish: [['d1_haruka_board', 'd1_hotel_hearton'], '先到哈頓西梅田辦理入住，才有房間可以休息。'],
   d2_takayama_hotel: [['d2_hida_arrival'], '先在高山站下車。'],
   d2_sanmachi_stroll: [['d2_hida_arrival'], '先在高山站下車。'],
@@ -399,7 +399,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
     },
     d1_osaka_umekita_exit(id) {
       complete(id)
-      return toast('梅北地下口出站', '搭手扶梯上 1F 西口。', '過斑馬線就到哈頓西梅田了！',
+      return toast('大阪站西口出站', '月台在 B2，走改札內通道就到 1F 西口，不用先出梅北地下口。', '過斑馬線就到哈頓西梅田了！',
         'gate_open', marked(id, { open: true }), { nextZone: 'd1_osaka_umeda' })
     },
     d1_hotel_hearton(id) {

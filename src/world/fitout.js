@@ -156,6 +156,17 @@ export function joints(c, w, h, color, line = 2, stagger = 0) {
   }
 }
 
+/** 一排固定的自動改札：從 from 往 dir（±1）排 count 道，回傳排到哪裡。k 是 kit()，y 是地面高度。 */
+export function gateRow({ slab, lamp }, from, dir, count, z, y = 0) {
+  for (let i = 0; i < count; i++) {
+    const edge = from + dir * i * 1.12, x = edge + dir * .95
+    slab(0xc93349, edge + dir * .39, y + .56, z, .76, .44, .05)
+    slab(0x24272c, x, y + .5, z, .34, 1, 1.9); slab(0xb9bcbe, x, y + .52, z, .35, .72, 1.92, { kind: 'gloss' })
+    slab(0x1f6f73, x, y + .98, z, .36, .08, 1.9); lamp(0x6fe0a0, x, y + .86, z + .96, .24, .06, .01)
+  }
+  return from + dir * count * 1.12
+}
+
 /** 同一區所有招牌畫進一張圖集，只花一次繪製。draw(c, w, h) 的單位是像素。 */
 export function boards(group, name, { size = 2048, density = 150 } = {}) {
   const items = []

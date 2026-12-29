@@ -13,7 +13,7 @@ const rituals = new Map([
   ['d1_kix_immigration', ['scan_pass', '關西機場', '入境審查 QR 掃描']],
   ['d1_kix_baggage', ['baggage', '關西機場', '行李轉盤提領']],
   ['d1_kix_customs', ['scan_pass', '關西機場', '海關電子申報通關']],
-  ['d1_osaka_umekita_exit', ['icoca_gate', 'JR 大阪站 B2', '梅北地下口出站']],
+  ['d1_osaka_umekita_exit', ['icoca_gate', 'JR 大阪站 1F', '西口改札出站']],
   ['d1_haruka_gate', ['icoca_gate', '關西空港站', 'HARUKA 進站刷票']],
   ['d5_shinkansen_gate', ['icoca_gate', '金澤站', '北陸新幹線進站']],
   ['d5_tsuruga_thunderbird', ['icoca_gate', '敦賀站', '轉乘特急雷鳥']],

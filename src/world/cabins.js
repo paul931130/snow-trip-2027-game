@@ -17,7 +17,8 @@ export function buildWalkableTrainCabin(zCtx, {
   car.name = name
   const block = (dx, dz, w, d, label) => zCtx.solid(x + dx, z + dz, w, d, label)
   const ink = 0x182b40, steel = 0xaebbc4, light = glow(0xfff3d4)
-  const glass = glow(livery === 'haruka' ? 0x537da4 : 0xa1d2e4)
+  const night = livery === 'haruka' // 這班車晚上開：從外面看車窗是亮的，坐在裡面看出去是黑的
+  const glass = night ? glow(0x141d30) : glow(0xa1d2e4), lit = glow(0xd9b57c)
   const bullet = livery === 'shinkansen'
   const front = bullet ? 6.4 : 10
   const mid = (front - 10) / 2
@@ -91,6 +92,7 @@ export function buildWalkableTrainCabin(zCtx, {
     for (const side of [-1, 1]) {
       box(car, ink, side * 1.74, 1.49, dz, .15, .91, 1.23)
       box(car, glass, side * 1.74, 1.49, dz, .16, .78, 1.1)
+      if (night) box(car, lit, side * 1.815, 1.49, dz, .03, .74, 1.06)
       box(car, ink, side * 1.18, .23, dz, .78, .43, .52)
       for (const dx of [.72, 1.18, 1.64]) box(car, ink, side * dx, .7, dz, .07, .09, .62)
       for (const dx of [.95, 1.41]) {

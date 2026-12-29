@@ -16,22 +16,16 @@ function westExit(group, solid) {
   box(group, navy, 0, 4, 6, 9, .38, 3)
   for (const s of [-1, 1]) sign(group, 'JR大阪駅 1F 西口', 0, 3.52, 6 + s * 1.5, 7, .86, 0x154493, 0xffffff, s < 0 ? Math.PI : 0)
 
-  // Double-height glazed atrium under the KITTE tower.
-  group.add(facades('louvre', [{ x: -11, z: -4.5, w: 9, d: 13, y: 7, h: 42 }]))
+  // KITTE 大阪低樓層：一樓落地店面、深色雨庇，往上是直條百葉外牆
+  // 外觀照片：https://commons.wikimedia.org/wiki/File:Kitte_Osaka_2024-04.jpg
+  group.add(facades('shopfront', [{ x: -11, z: -4.5, w: 9, d: 13, h: 4.8 }]))
+  group.add(facades('louvre', [{ x: -11, z: -4.5, w: 9, d: 13, y: 4.8, h: 44 }]))
   solid(-11, -4.5, 9, 13, 'KITTE 大阪')
-  const glass = new T.MeshStandardMaterial({ color: 0x79bbd3, transparent: true, opacity: .35, roughness: .08, depthWrite: false })
-  box(group, glass, -11, 3.5, -4.5, 9, 7, 13)
-  box(group, navy, -11, 3.45, -4.5, 5, 6.9, 9)
-  for (let z = -11; z <= 2; z += 1.625) {
-    box(group, steel, -6.5, 3.5, z, .1, 7, .1)
-    box(group, warm, -8, 3.4, z - .2, .13, 6.8, .13)
-  }
-  for (let x = -15.5; x <= -6.5; x += 1.5) box(group, steel, x, 3.5, 2, .1, 7, .1)
-  for (const y of [.18, 4, 6.95]) {
-    box(group, warm, -11, y, -4.5, 9.14, .08, 13.14)
-  }
-  sign(group, 'KITTE 大阪', -11, 4.8, 2.15, 6, 1.45, 0x231f20, 0xffefd5)
-  sign(group, 'KITTE 大阪（JP タワー大阪）', -6.34, 4.8, -4.5, 9, 1.3, 0x231f20, 0xffefd5, Math.PI / 2)
+  box(group, 0x2b2f36, -10.6, 4.72, -4.1, 9.8, .26, 13.8)
+  for (let z = -10; z <= 2; z += 3) box(group, warm, -6.1, 4.58, z, .5, .03, .16)
+  for (let z = -11; z <= 2; z += 3.25) box(group, 0x3b4048, -6.45, 2.3, z, .14, 4.6, .14)
+  sign(group, 'KITTE OSAKA', -11, 5.55, 2.08, 4.2, .8, 0x24272d, 0xf3f1ea)
+  sign(group, 'KITTE OSAKA', -6.42, 5.55, -4.5, 4.2, .8, 0x24272d, 0xf3f1ea, Math.PI / 2)
 
   box(group, steel, 11, 4.55, -4.5, 6, 1, 13)
   for (const z of [-9, -4, 1]) {
@@ -41,7 +35,7 @@ function westExit(group, solid) {
   }
   for (const x of [9, 10.4, 11.6, 13]) box(group, 0x919ba8, x, 5.21, -4.5, .12, .18, 13)
   for (let z = -11; z <= 2; z++) box(group, 0x283242, 11, 5.09, z, 5.6, .08, .26)
-  sign(group, 'JR 高架線路 / 西口', 7.85, 4.55, -5, 5.8, .85, 0x154493, 0xffffff, -Math.PI / 2)
+  sign(group, 'JR大阪駅 西口', 7.85, 4.55, -5, 4.2, .85, 0x154493, 0xffffff, -Math.PI / 2)
 }
 
 function surroundings(group) {
