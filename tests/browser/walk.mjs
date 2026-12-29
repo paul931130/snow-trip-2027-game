@@ -118,7 +118,7 @@ async function main() {
   await sleep(4500) // 等開場的日期幕收起來
   let zone = null
   for (const step of ROUTE[day]) {
-    const [id, choice] = [step].flat()
+    let [id, choice] = [step].flat()
     await settle()
     const before = await game('getState()')
     if (before.zone !== zone) {
@@ -126,8 +126,15 @@ async function main() {
       await sleep(700)
       await shoot(zone ?? 'start')
     }
-    const started = Date.now(), { label } = (await game('listInteractables()')).find(item => item.id === id)
-    if (!await walkTo(id, label)) { log(`${id} 是選做，自動走沒有經過`); continue }
+    const started = Date.now(), items = await game('listInteractables()'), labelOf = key => items.find(item => item.id === key).label
+    if (!await walkTo(id, labelOf(id))) {
+      log(`${id} 是選做，自動走沒有經過`)
+      if (step !== ROUTE[day].at(-1)) continue
+      // 當天最後一步有兩種走法時，照遊戲指的那一種走完
+      const target = await targetLabel()
+      id = items.find(item => item.label === target).id
+      if (!await walkTo(id, target)) throw new Error(`最後一步走不到 ${id}`)
+    }
     await shoot(id)
     await interact().catch(error => { throw new Error(`${id}：${error.message}`) })
     if (choice !== undefined) {
