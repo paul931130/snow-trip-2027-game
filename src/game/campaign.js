@@ -608,6 +608,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
 
     // Day 5
     d5_walk_to_station(id) {
+      skip('d5_omicho_brunch') // 離開市場就回不去了，指南針要接著指下一站
       step(15, -3)
       complete(id)
       return toast('走到金澤站', '從武藏辻沿大馬路走，市場到車站官方寫徒步 15 分鐘。', '看到鼓門了！', 'click', marked(id), { nextZone: 'd5_kanazawa' })
@@ -626,7 +627,7 @@ export function createCampaign({ pendingStore = null, pendingConfig = {}, day, m
     d5_shinkansen_gate(id) {
       skip('d5_omicho_brunch')
       complete(id)
-      return toast('15:19 早特7 新幹線eチケット', '驗票完成，穿過改札走到左側月台，從停靠的北陸新幹線車門上車。',
+      return toast('15:19 早特7 新幹線eチケット', '驗票完成，搭手扶梯上月台，左側 13 番線就是往敦賀的新幹線。',
         s.icocaBalance < ICOCA_FARE ? '大阪出站會扣 ¥2,310，目前餘額不足，出站前記得補儲值！' : '找 15:19 往敦賀的新幹線。',
         'gate_open', marked(id, { open: true }))
     },

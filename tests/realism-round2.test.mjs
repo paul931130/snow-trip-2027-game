@@ -76,3 +76,12 @@ test('the night village stays cheap: four live lamps and merged houses', t => {
   assert.equal(lamps, 4)
   assert.ok(meshes < 420, `${meshes} 個網格`)
 })
+
+test('leaving the market without brunch moves the guidance on to the station', () => {
+  const game = createCampaign()
+  game.loadDay(5)
+  assert.equal(game.interact('d5_walk_to_station').nextZone, 'd5_kanazawa')
+  const { objectives } = game.getState()
+  assert.equal(objectives.find(o => o.id === 'd5_omicho_brunch').missed, true)
+  assert.equal(objectives.find(o => !o.completed && !o.missed).id, 'd5_icoca_charger')
+})
