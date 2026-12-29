@@ -109,6 +109,8 @@ function assemble(dayNumber, pendingConfig) {
       const target = zones.find(z => z.id === id)
       if (!target) return null
       world.activeZone = target.id
+      // 其他區整個不畫：它們的燈不隱藏的話，每個材質都要多算那些燈
+      for (const z of zones) z.root.visible = z === target
       Object.assign(bounds, target.bounds)
       Object.assign(sky, target.sky)
       world.snowy = !!target.snowy
@@ -264,6 +266,7 @@ function assemble(dayNumber, pendingConfig) {
       indoor,
       realistic,
       light,
+      root: zGroup,
       spawn: {
         position: [ox + spawn[0], 0, oz + spawn[1]],
         yaw: spawn[2] ?? 0

@@ -93,8 +93,8 @@ function crossing({ group, put, mark }) {
   }
   const post = put(new T.Group(), 7, -11, .3, .3)
   rod(post, navy, [0, 0, 0], [0, 3, 0], .09)
-  sign(post, 'UNIQLO 梅田　徒歩 5 分 ▶', 0, 2.55, .12, 4.3, .7, 0xb11828)
-  mark('d1_go_uniqlo_street', '跨街口前往 UNIQLO 梅田（先放行李較輕鬆）', 'transit', post, 6, -10)
+  sign(post, 'UNIQLO UMEDA｜LINKS UMEDA 1・2F ▶', 0, 2.55, .12, 4.3, .7, 0xb11828)
+  mark('d1_go_uniqlo_street', '跨街口前往 UNIQLO UMEDA（先放行李較輕鬆）', 'transit', post, 6, -10)
 }
 
 function hearton({ group, put, mark, npc, solid }) {

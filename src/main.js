@@ -82,6 +82,8 @@ function boot() {
       if (world.activeZone === 'd1_hearton_room' && next?.startsWith('d1_gear_')) return 'd1_leave_room'
       if (world.activeZone === 'd1_uniqlo_store' && (next === 'd1_sleep_finish' || next === 'd1_hotel_hearton')) return 'd1_return_hotel'
     }
+    if (world.activeZone === 'd5_omicho' && next !== 'd5_omicho_brunch') return 'd5_walk_to_station'
+    if (world.activeZone === 'd6_umeda') return 'd6_metro_ride'
     // 上車前要先領回行李，這一步不在目標清單裡
     return next === 'd3_bus_to_kanazawa' && state.luggageStored ? 'd3_coin_locker' : next
   }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, rod } from './materials.js'
+import { escalatorUp } from './levels.js'
 import { vehicle } from './landmarks.js'
 import { gate } from './machines.js'
 import { kit, boards, gateRow, bystanders, floorFinish, railSign, infoScreen, joints, speckle, fill, text, bake, FONT } from './fitout.js'
@@ -39,25 +39,6 @@ const platformBoard = (number, badge, line, english) => (c, w, h) => {
   text(c, badge, w * .49, h * .255, h * .15, '#fff', { max: w * .42 })
   text(c, line, w * .47, h * .52, h * .2, '#26282b', { max: w * .47 })
   text(c, english, w * .47, h * .76, h * .13, '#26282b', { max: w * .47, weight: '600' })
-}
-
-function escalator(group, solid) {
-  const glass = new T.MeshStandardMaterial({ color: 0xb9c6ca, transparent: true, opacity: .3, roughness: .1, depthWrite: false })
-  const slope = Math.atan(.3), length = Math.hypot(10, UP)
-  for (const s of [-1, 1]) {
-    const x = s * 1.25
-    box(group, glass, x, 2, -7, .06, 1, length).rotation.x = slope
-    box(group, 0xa3a6a8, x, 1.44, -7, .24, .24, length).rotation.x = slope
-    rod(group, 0x1d1e21, [x, 1.02, -2], [x, 4.02, -12], .055)
-    solid(x, -7, .2, 10, '手扶梯玻璃護欄')
-    solid(s * 6.625, -12, 10.75, .16, '電梯與洗手間牆')
-  }
-  for (let i = 0; i < 40; i++) {
-    const y = (i + .5) * .075, z = -2 - (i + .5) * .25
-    box(group, 0x4c4f52, 0, y - .065, z, 2.3, .13, .25)
-    box(group, 0xa88a35, 0, y + .003, z + .115, 2.26, .008, .016)
-  }
-  box(group, 0xa3a6a8, 0, .006, -1.55, 2.3, .012, .9)
 }
 
 function platform(group, solid, signs) {
@@ -206,7 +187,8 @@ export function buildUmekita({ group, put, solid, mark, paving, setGroundHeight 
   solid(9, -2, 6, 20, '23 番線 軌道')
   for (const x of [-5.2, 5.2]) paving(x, -2, .32, 20)
 
-  escalator(group, solid)
+  escalatorUp({ group, solid }, { z: -2, rise: UP })
+  for (const s of [-1, 1]) solid(s * 6.625, -12, 10.75, .16, '電梯與洗手間牆')
   bake(group)
   bystanders(group, [
     ['case', 2.6, .6, Math.PI + .2], ['phone', 4.7, 6.6, 1.4], ['stand', -2.4, 7.2, .4], ['pack', 3, 9.6, Math.PI],

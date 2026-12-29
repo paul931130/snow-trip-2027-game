@@ -24,8 +24,8 @@ const OPTIMAL = {
     ['d3_gassho_village', 'return'], 'd3_coin_locker', 'd3_bus_to_kanazawa'],
   4: [['d4_karen_kimono', KIMONO_OK], 'd4_higashi_chaya', 'd4_kenrokuen_yukitsuri',
     ['d4_photo_spot', 'both_yukitsuri'], 'd4_kimono_return'],
-  5: ['d5_omicho_brunch', ['d5_icoca_charger', 2000], 'd5_shinkansen_gate', 'd5_shinkansen_train', 'd5_tsuruga_thunderbird', 'd5_thunderbird_train', 'd5_osaka_exit_gate'],
-  6: ['d6_kaiyukan_notice', 'd6_coupon_counter', 'd6_pick_consumables', 'd6_pick_clothes',
+  5: ['d5_omicho_brunch', 'd5_walk_to_station', ['d5_icoca_charger', 2000], 'd5_shinkansen_gate', 'd5_shinkansen_train', 'd5_tsuruga_thunderbird', 'd5_thunderbird_train', 'd5_osaka_exit_gate'],
+  6: ['d6_kaiyukan_notice', 'd6_metro_ride', 'd6_coupon_counter', 'd6_pick_consumables', 'd6_pick_clothes',
     ['d6_taxfree_register', { checkout: 'separate', coupons: true }]],
   7: ['d7_customs_kiosk', 'd7_baggage_drop', 'd7_security_boarding', 'd7_kix_gate_scan', 'd7_return_flight']
 }
@@ -560,12 +560,12 @@ test('Day 5: Osaka fare adjustment works with an empty wallet, then charges once
 test('Day 5: exact fare is enough only charged at Osaka', () => {
   const game = practice(5, { icocaBalance: 2310 })
   assert.equal(game.getState().objectives.find(o => o.id === 'd5_icoca_charger').completed, true)
-  run(game, OPTIMAL[5].slice(2, -1))
+  run(game, OPTIMAL[5].slice(3, -1))
   assert.equal(game.getState().icocaBalance, 2310)
   assert.equal(game.interact('d5_osaka_exit_gate').type, 'dayComplete')
   assert.equal(game.getState().icocaBalance, 0)
   const short = practice(5, { icocaBalance: 2309 })
-  assert.equal(run(short, OPTIMAL[5].slice(2)).type, 'modal')
+  assert.equal(run(short, OPTIMAL[5].slice(3)).type, 'modal')
 })
 test('Day 5: an empty wallet cannot soft-lock the ICOCA charger', () => {
   const game = practice(5, { yen: 0 })
@@ -577,7 +577,7 @@ test('Day 5: wrong Tsuruga exit after the gate', () => {
   const game = practice(5)
   game.interact('d5_tsuruga_wrong_exit')
   assert.ok(!hit(game, 'd5_wrong_exit'))
-  run(game, [...OPTIMAL[5].slice(0, 4), 'd5_tsuruga_wrong_exit'])
+  run(game, [...OPTIMAL[5].slice(0, 5), 'd5_tsuruga_wrong_exit'])
   assert.ok(hit(game, 'd5_wrong_exit'))
   run(game, ['d5_tsuruga_thunderbird', 'd5_thunderbird_train'])
   assert.equal(game.getState().clock, '18:09')
@@ -593,7 +593,7 @@ test('Day 6: aquarium trap wastes two hours', () => {
 test('Day 6: mixed checkout and unused coupons are separate pitfalls', () => {
   for (const [checkout, coupons] of [['mixed', true], ['separate', false], ['mixed', false]]) {
     const game = practice(6)
-    run(game, [...OPTIMAL[6].slice(0, 4), ['d6_taxfree_register', { checkout, coupons }]])
+    run(game, [...OPTIMAL[6].slice(0, 5), ['d6_taxfree_register', { checkout, coupons }]])
     assert.equal(hit(game, 'd6_mixed_checkout'), checkout === 'mixed')
     assert.equal(hit(game, 'd6_coupons_unused'), !coupons)
   }
@@ -839,7 +839,7 @@ test('Day 4: reminders are optional and the garden can come first', () => {
 })
 
 test('transit leads to the zone containing the next stop', () => {
-  for (const day of [1, 2, 3, 5, 7]) {
+  for (const day of [1, 2, 3, 5, 6, 7]) {
     const world = buildDayWorld(day)
     const game = practice(day)
     let zone = world.zones[0].id
@@ -848,7 +848,7 @@ test('transit leads to the zone containing the next stop', () => {
       assert.equal(world.interactables.find(i => i.id === id).zoneId, zone, id)
       const out = run(game, [step])
       if (out.nextZone) zone = out.nextZone
-      if ((out.nextZone && !['d7_security_boarding', 'd1_tpe_security', 'd1_kix_customs', 'd1_haruka_gate', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', 'd1_leave_room', 'd1_return_hotel'].includes(id)) || ['d3_bus_to_kanazawa', 'd7_return_flight'].includes(id)) {
+      if ((out.nextZone && !['d7_security_boarding', 'd1_tpe_security', 'd1_kix_customs', 'd1_haruka_gate', 'd1_osaka_umekita_exit', 'd1_hotel_hearton', 'd1_leave_room', 'd1_return_hotel', 'd5_walk_to_station'].includes(id)) || ['d3_bus_to_kanazawa', 'd7_return_flight'].includes(id)) {
         assert.ok(out.ride.label && ['flight', 'snow', 'city', 'tunnel'].includes(out.ride.scene), id)
       }
     }

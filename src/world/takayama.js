@@ -170,9 +170,9 @@ export function weathered(house,tint=0x8c7f78) {
 }
 
 export function snowyStreets(group) {
-  sheet(group,troddenSnowMap({dirt:.8,base:'#ced6dd'}),2,-18,48,60,{y:.0015,name:'高山・踩過的雪'})
+  sheet(group,troddenSnowMap({dirt:.8,base:'#ced6dd'}),2,-11,48,74,{y:.0015,name:'高山・踩過的雪'})
   // 站前到宮川的主要道路已除雪
-  sheet(group,wetAsphaltMap(),-6,-5,4.6,26,{y:.0045,roughness:.36,name:'站前濕路面'})
+  sheet(group,wetAsphaltMap(),-6,2.5,4.6,41,{y:.0045,roughness:.36,name:'站前濕路面'})
   const lane=wetAsphaltMap({slush:.7})
   for(const [x,w] of [[-4.9,6.4],[8.6,5.8]])
     sheet(group,lane,x,-14,4,w,{y:.006,roughness:.36,yaw:Math.PI/2,name:'鍛冶橋通濕路面'})

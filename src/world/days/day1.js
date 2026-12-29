@@ -72,8 +72,8 @@ function harukaPlatform(zone) {
 }
 
 export default function day1(ctx) {
-  buildTaoyuanHall(ctx.zone({id:'d1_tpe_hall',title:'桃園機場 T1 入口 → 報到託運 → 安檢・證照查驗',
-    index:0,minX:-14,maxX:14,minZ:-31,maxZ:11.5,spawn:[0,9.6,0],snowy:false,backdrop:'flight-day',
+  buildTaoyuanHall(ctx.zone({id:'d1_tpe_hall',title:'桃園機場 T1 入口 → 1F 報到託運 → 3F 安檢・證照查驗',
+    index:0,minX:-14,maxX:14,minZ:-44,maxZ:11.5,spawn:[0,9.6,0],snowy:false,backdrop:'flight-day',
     sky:{background:0x7fbdf0,fogColor:0xc4def2,fogNear:34,fogFar:120}}))
 
   const z0=ctx.zone({id:'d1_tpe_flight',title:'桃園機場 T1 登機門 → 空橋 → 14:40 飛往關西客艙',
@@ -129,7 +129,7 @@ function heartonRoom({group,put,solid,mark}) {
   solid(0,4.2,11,.55,'入口牆')
   box(group,plaster,0,3,4.2,3.36,.4,.2)
   const door=put(roomDoor(),0,4.2,0,0,Math.PI)
-  mark('d1_leave_room','出門前往 UNIQLO 梅田街區（徒歩 5 分）','transit',door,0,3)
+  mark('d1_leave_room','出門前往 UNIQLO UMEDA（LINKS UMEDA 1・2 樓）','transit',door,0,3)
   for(const x of [-3.9,-1.3,1.3,3.9]) box(group,ink,x,1.8,-6,.07,2,.16)
   // Indoor zones omit the automatic horizon. Build a lit skyline beyond the sill.
   const city=new T.Group(), cool=glow(0xaadfff)

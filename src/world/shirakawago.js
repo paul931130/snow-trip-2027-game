@@ -248,8 +248,8 @@ export function snowTrail(path,height) {
 export function marketScenery(group) {
   skyDome(group,[[0,'#a5b6c9'],[.6,'#c6d0da'],[1,'#dde3e8']],{z:-12})
   sheet(group,troddenSnowMap({dirt:.8,base:'#ced6dd'}),0,-12,40,48,{y:.0015,name:'朝市・踩過的雪'})
-  sheet(group,wetAsphaltMap({slush:.7}),1,-12,5,40,{y:.0045,roughness:.36,name:'巴士中心濕路面'})
-  sheet(group,wetAsphaltMap({slush:.5,base:'#55534f'}),-5.2,-10,5.4,30,{y:.003,roughness:.42,name:'朝市濕石板'})
+  sheet(group,wetAsphaltMap({slush:.7}),-7.4,-11,5,38,{y:.0045,roughness:.36,name:'巴士中心濕路面'})
+  sheet(group,wetAsphaltMap({slush:.5,base:'#55534f'}),9.6,-10,5.2,36,{y:.003,roughness:.42,name:'朝市濕石板'})
   ridge(group,forestMap(.18),{z:-12,rx:42,rz:46,height:17,depth:24,seed:23,repeat:6,rough:.34,crest:.9,name:'朝市近山'})
   ridge(group,forestMap(.62),{z:-12,rx:66,rz:68,height:36,depth:22,seed:7,repeat:5,name:'飛驒遠山'})
   const roll=dice(5), trees=[]

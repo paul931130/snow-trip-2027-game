@@ -11,8 +11,8 @@ const ids = [
   'hida_arrival takayama_hotel sanmachi_stroll ajikura_ticket hidanosato_lightup night_bus_trap taxi_return',
   'miyagawa_market bus_to_shirakawa direct_kanazawa_trap coin_locker shuttle_bus observatory_view gassho_village bus_to_kanazawa',
   'karen_kimono thin_shoes_trap higashi_chaya kenrokuen_yukitsuri photo_spot kimono_return',
-  'omicho_brunch icoca_charger shinkansen_gate shinkansen_train tsuruga_wrong_exit tsuruga_thunderbird thunderbird_train osaka_exit_gate',
-  'kaiyukan_notice kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
+  'omicho_brunch walk_to_station icoca_charger shinkansen_gate shinkansen_train tsuruga_wrong_exit tsuruga_thunderbird thunderbird_train osaka_exit_gate',
+  'kaiyukan_notice metro_ride kaiyukan_trap coupon_counter pick_consumables pick_clothes taxfree_register',
   'customs_kiosk baggage_drop security_boarding kix_gate_scan return_flight'
 ]
 function inBounds(w,x,z,r=.32) {

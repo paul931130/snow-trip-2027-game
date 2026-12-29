@@ -37,7 +37,7 @@ function fixtures(group) {
 
 // 依 2014、2022 年現場照片：斜面白色百葉天花（弧形遮光板與天窗光縫）、
 // 內傾的白色板牆與斜柱、懸挑白色量體、會映出倒影的深灰花崗岩地板。
-export function departureHall(zone) {
+export function departureHall(zone, upper, edge) {
   const { group } = zone
   // 機艙用的雲海會穿過透明地板，這一區不需要
   group.getObjectByName('backdrop-flight-day')?.removeFromParent()
@@ -94,8 +94,17 @@ export function departureHall(zone) {
   lamp(0xc3d3df, 14.32, 4, -15, .04, 7.6, 32, { gain: .8 })
   for (let y = .8; y < 8; y += 1.15) slab(0x7f8587, 14.16, y, -15, .12, .07, 32)
   for (let z = 1; z > -31; z -= 1.66) slab(0x7f8587, 14.16, 4, z, .1, 7.8, .06)
-  slab(white, 0, 4.9, -31.05, 29, 9.8, .2)
-  slab(shade, 0, 3.3, -30.93, 29, .03, .02)
+  // 1 樓盡頭：3 樓樓板下的牆；手扶梯從中間穿上去
+  for (const s of [-1, 1]) {
+    slab(white, s * 7.7, 1.75, edge - .02, 12.7, 3.5, .16)
+    slab(shade, s * 7.7, 3.05, edge + .08, 12.7, .03, .02)
+    for (const [i, x] of [3.4, 7.2, 11].entries()) {
+      slab(0x23272c, s * x, 1.35, edge + .08, 3.2, 2.3, .04)
+      signs.add(infoScreen(['旅客服務', '外幣兌換', '旅行平安保險'][i], [[[['Information', 'Currency Exchange', 'Insurance'][i], '#fff', .06]]], { band: '#17478f' }), s * x, 1.5, edge + .12, 2.9, 1.5, { scale: .7 })
+    }
+  }
+  slab(white, 0, 9, edge - 1.4, 29, 3.2, .2)
+  securityFloor(upper, edge)
 
   // 報到島：白色量體壓在行李櫃台上方
   for (const s of [-1, 1]) {
@@ -104,9 +113,6 @@ export function departureHall(zone) {
     slab(0x2b2d2f, x, 3.78, -13.8, 6.3, .06, 1.6)
     lamp(0xffefd0, x, 3.74, -13.3, 5.6, .03, .22, { gain: 1.5 })
     signs.add(infoScreen(s < 0 ? '關西 KIX　14:40　報到中' : '其他航班　Check-in', [[[s < 0 ? '櫃台' : '東京 NRT', '#fff', .04], [s < 0 ? '以當日看板為準' : '15:05', '#ffd24a', .4]]], { band: '#1f2fb8' }), x, 4.35, -12.88, 3.6, .84)
-    // 安檢隔牆的白板與導引
-    slab(white, s * 8.84, 3.2, -22.78, 10.2, 6.4, .06)
-    for (let y = .8; y < 6.4; y += .8) slab(shade, s * 8.84, y, -22.74, 10.2, .015, .01)
   }
   // 航班看板：深色直立螢幕併排
   slab(0x14171b, 0, 5, -8.6, 5.3, 1.6, .2)
@@ -117,18 +123,48 @@ export function departureHall(zone) {
     [['15:20', '#fff', .02], ['曼谷 BKK', '#ffd24a', .18], ['On time', '#9fb4c8', .62], ['T1', '#fff', .88]],
     [['櫃檯・登機門：以當日看板為準', '#c9d3dd', .02]]
   ], { band: '#1f2fb8' }), 0, 5, -8.49, 5.1, 1.44, { scale: 1.2 })
-  slab(0x14171b, 0, 4.5, -22.6, 7.4, .86, .16)
-  signs.add(railSign([{ w: 2, bg: '#17478f', fg: '#fff', main: '出境安檢・證照查驗', sub: 'Security & Passport Control' }, { bg: '#ffd400', main: '登機門', sub: 'Gates', arrow: '↑' }]), 0, 4.5, -22.51, 7.2, .76)
+  slab(0x14171b, 0, 3.7, -16.4, 8.6, .86, .16)
+  for (const x of [-3.6, 3.6]) tube(0x8f9394, [x, 4.1, -16.4], [x, ceil(x) - .2, -16.4], .04)
+  signs.add(railSign([{ w: .8, bg: '#ffd400', main: '3F', sub: '', arrow: '↑' }, { w: 2.2, bg: '#17478f', fg: '#fff', main: '出境安檢・證照查驗', sub: 'Security & Passport Control' }]), 0, 3.7, -16.31, 8.4, .76)
   signs.finish()
   const back = Math.PI
   bystanders(group, [
     ['case', -3.2, 4.6, back], ['long', 3.4, 5.4, back + .3], ['pack', 8.2, 8.4, .4], ['case', 9.4, 9, -.5],
     ['case', -7.5, -8.8, back], ['pack', -6.6, -9.9, back], ['case', -8.1, -10.3, back + .1], ['long', 6.4, -10.6, back], ['case', 7.6, -9.2, back], ['stand', 8.4, -10.2, back],
     ['phone', 12.6, -4.4, -1.4], ['long', 12.4, -7, -1.7], ['case', 12.7, -12.6, -1.5], ['stand', -12, -5.8, 1.4], ['phone', -12.4, -17, 1.6],
-    ['pack', -1, -18.6, back], ['case', .9, -19.8, back], ['stand', 2.6, -17.2, back + .2], ['long', -2.7, -16.4, back],
+    ['pack', -3.4, -20.6, 1.2], ['stand', 4.2, -22.4, back + .2], ['case', 9.6, -25.4, -1.2], ['long', -8.8, -26.8, back],
     ['stand', -15.4, -7.4, 1.5], ['long', -15.4, -12.6, 1.5], ['stand', -15.4, -17.6, 1.5]
   ])
   finish({ mirror: true })
+}
+
+/** 3 樓：平天花、白牆，安檢線前面排隊的人。 */
+function securityFloor(upper, edge) {
+  const { group } = upper, to = -44, mid = (edge + to) / 2, depth = edge - to
+  const { slab, lamp, finish } = kit(group, '桃園 3 樓安檢')
+  const signs = boards(group, '桃園 3 樓導引牌')
+  const white = 0xb6b8b6, shade = 0x9a9c9b
+  slab(0x8f9190, 0, -.09, mid, 28.4, .16, depth)
+  floorFinish(group, { z: mid, w: 28, d: depth, tile: [4.8, 4.8], color: 0x55575a, roughness: .3,
+    draw: c => { speckle(c, 14000, '#ffffff1c', '#00000030', 1.8); joints(c, 170.6, 128, '#3b3d40', 1.5) } })
+  slab(0xcfd1cf, 0, 3.55, mid - .6, 28.4, .14, depth - 1.2)
+  for (const x of [-10.5, -6.3, -2.1, 2.1, 6.3, 10.5]) lamp(0xffffff, x, 3.46, mid - .6, .18, .04, depth - 2, { gain: 1.3 })
+  for (const s of [-1, 1]) {
+    slab(white, s * 14.1, 1.75, mid, .24, 3.7, depth)
+    slab(shade, s * 13.96, .15, mid, .04, .3, depth)
+    slab(0xb9c6ca, s * 7.65, .55, edge + .02, 12.6, 1.1, .04)
+    slab(0x8f9496, s * 7.65, 1.12, edge + .02, 12.7, .07, .1)
+    slab(white, s * 8.84, 1.7, -35.78, 10.2, 3.4, .06)
+    for (let y = .8; y < 3.4; y += .8) slab(shade, s * 8.84, y, -35.74, 10.2, .015, .01)
+    signs.add(infoScreen('請先取出 3C 產品', [[['行動電源隨身攜帶', '#ffd24a', .06]], [['液體 100 ml 以下', '#fff', .06]]], { band: '#17478f' }), s * 6.6, 2, -35.7, 3, 1.2)
+  }
+  slab(white, 0, 1.75, to, 28.4, 3.7, .2)
+  slab(0x14171b, 0, 3.02, -32.4, 7.4, .72, .16)
+  signs.add(railSign([{ w: 2, bg: '#17478f', fg: '#fff', main: '出境安檢・證照查驗', sub: 'Security & Passport Control' }, { bg: '#ffd400', main: '登機門', sub: 'Gates', arrow: '↑' }]), 0, 3.02, -32.31, 7.2, .64)
+  signs.finish()
+  const back = Math.PI
+  bystanders(group, [['pack', -1.2, -33.4, back], ['case', -2.4, -32.6, back], ['stand', 2.4, -32.8, back + .2], ['long', -5.6, -33.8, back + .4], ['phone', 9.4, -32.4, -1.2], ['case', 1.2, -39.6, back], ['pack', -2.8, -41, back]])
+  finish()
 }
 
 // 弧形遮光板：每格一片四分之一圓弧，全部一次繪製
