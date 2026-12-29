@@ -70,6 +70,8 @@ async function walkTo(id, label) {
     await settle()
     const at = await game('getState()')
     if (at.nearbyInteractable === id) return true
+    // 指南針的字每幀才換一次，畫面慢的時候要等它換成新的目標再看
+    await evaluate('new Promise(done => { let n = 4; (function wait() { n-- ? requestAnimationFrame(wait) : done(1) })() })')
     const target = await targetLabel()
     if (target && target !== label && !at.objectives.some(o => o.id === id)) return false
     await press('KeyG')
